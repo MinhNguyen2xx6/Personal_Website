@@ -1922,6 +1922,335 @@ button, input, select {
 }
 
 /* =========================================================
+   Topic Overview: Intro, Concept Pipeline SVG, Use Cases,
+   Performance / Security / Reliability Deep-Dive
+   ========================================================= */
+.overview-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.overview-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  box-shadow: var(--shadow-xs);
+  scroll-margin-top: 72px;
+}
+
+.overview-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.overview-card-title {
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.overview-card-sub {
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+  margin-bottom: 14px;
+}
+
+/* Concept Pipeline SVG Diagram */
+.concept-svg-wrap {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  overflow-x: auto;
+  background-image: radial-gradient(var(--border) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.concept-svg {
+  width: 100%;
+  min-width: 720px;
+  height: auto;
+  display: block;
+}
+
+.concept-edge {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.75;
+  transition: stroke 0.2s ease, opacity 0.2s ease, stroke-width 0.2s ease;
+}
+
+.concept-edge.dimmed {
+  opacity: 0.2;
+}
+
+.concept-edge.active {
+  stroke: var(--blue);
+  stroke-width: 2.3;
+  stroke-dasharray: 6 4;
+  animation: archFlow 1.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .concept-edge.active {
+    animation: none;
+  }
+}
+
+.concept-edge-pill {
+  fill: var(--bg-card);
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.concept-edge-pill.active {
+  stroke: var(--blue-border);
+  fill: var(--blue-bg);
+}
+
+.concept-edge-label {
+  font-family: var(--font-mono);
+  font-size: 9.8px;
+  fill: var(--text-secondary);
+  text-anchor: middle;
+}
+
+.concept-edge-label.active {
+  fill: var(--blue);
+  font-weight: 600;
+}
+
+.concept-node-group {
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.concept-node-group.dimmed {
+  opacity: 0.35;
+}
+
+.concept-node-box {
+  fill: var(--bg-card);
+  stroke: var(--border-strong);
+  stroke-width: 1.4;
+  transition: stroke 0.18s ease, filter 0.18s ease;
+}
+
+.concept-node-group:hover .concept-node-box,
+.concept-node-group.selected .concept-node-box {
+  stroke: var(--blue);
+  stroke-width: 2.2;
+  filter: drop-shadow(0 4px 10px rgba(35, 131, 226, 0.16));
+}
+
+.concept-node-accent-blue { fill: var(--blue); }
+.concept-node-accent-green { fill: var(--green); }
+.concept-node-accent-amber { fill: var(--amber); }
+.concept-node-accent-purple { fill: var(--purple); }
+.concept-node-accent-red { fill: var(--red); }
+.concept-node-accent-gray { fill: var(--text-secondary); }
+
+.concept-node-title {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 650;
+  fill: var(--text);
+}
+
+.concept-node-sub {
+  font-family: var(--font-sans);
+  font-size: 10px;
+  fill: var(--text-secondary);
+}
+
+.concept-detail-bar {
+  margin-top: 14px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.concept-relations-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.concept-rel-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  font-size: 0.77rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+
+.concept-rel-chip:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+/* Use Cases Grid */
+.usecases-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.usecase-box {
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.usecase-box.do {
+  background: var(--green-bg);
+  border-color: var(--green-border);
+}
+
+.usecase-box.dont {
+  background: var(--amber-bg);
+  border-color: var(--amber-border);
+}
+
+.usecase-box.scenarios {
+  background: var(--blue-bg);
+  border-color: var(--blue-border);
+}
+
+.usecase-box-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.usecase-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.usecase-list li {
+  font-size: 0.87rem;
+  line-height: 1.6;
+  padding-left: 16px;
+  position: relative;
+}
+
+.usecase-list li::before {
+  content: '•';
+  position: absolute;
+  left: 3px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+/* Production Aspects (Performance / Security / Reliability) */
+.aspects-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.aspects-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.aspect-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--blue);
+  border-radius: var(--radius-md);
+  padding: 15px 16px;
+}
+
+.aspect-card.perf { border-top-color: var(--blue); }
+.aspect-card.sec { border-top-color: var(--red); }
+.aspect-card.rel { border-top-color: var(--purple); }
+
+.aspect-card-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Chapter Jump Flash Animation */
+@keyframes flashTarget {
+  0% { box-shadow: 0 0 0 3px var(--blue); border-color: var(--blue); }
+  100% { box-shadow: none; }
+}
+
+.theory-section-card.flash-highlight {
+  animation: flashTarget 1.4s ease-out;
+}
+
+/* Quiz 200-Question Range Tabs */
+.q-range-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.q-range-btn {
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.q-range-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.q-range-btn.active {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+  font-weight: 600;
+}
+
+/* =========================================================
    Responsive Design
    ========================================================= */
 @media (max-width: 1080px) {
@@ -1939,6 +2268,9 @@ button, input, select {
   }
   .stage-nodes.triple {
     grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  }
+  .aspects-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -1961,6 +2293,9 @@ button, input, select {
   }
   .stage-nodes.dual,
   .stage-nodes.single {
+    grid-template-columns: 1fr;
+  }
+  .usecases-grid {
     grid-template-columns: 1fr;
   }
   .arch-inspector {

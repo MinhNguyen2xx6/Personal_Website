@@ -5,6 +5,197 @@
   "icon": "☸️",
   "category": "Orchestration",
   "description": "Điều phối container ở quy mô production: Control Plane, Pods, Deployments, Services, Ingress, Storage, ConfigMap/Secret, RBAC, Autoscaling và Troubleshooting.",
+  "overview": {
+    "intro": [
+      "Kubernetes (K8s) là nền tảng điều phối container (Container Orchestration) mã nguồn mở chuẩn công nghiệp, được thiết kế dựa trên triết lý **khai báo trạng thái mong muốn (Declarative Desired State)** và vòng lặp đối chiếu liên tục (**Reconciliation Loop**). Thay vì kỹ sư phải SSH vào từng máy chủ để khởi động, nâng cấp hay vá lỗi thủ công khi tiến trình chết, Kubernetes trừu tượng hóa toàn bộ cụm máy chủ (Worker Nodes) thành một bể tài nguyên tính toán hợp nhất, tự động lập lịch (scheduling), tự phục hồi (self-healing), cân bằng tải nội bộ (service discovery), nâng cấp không gián đoạn (rolling updates) và co giãn tự động (autoscaling) cho hàng trăm đến hàng chục nghìn container phân tán.",
+      "Trong kiến trúc DevOps và Platform Engineering hiện đại, Kubernetes đóng vai trò là **tầng hệ điều hành đám mây (Cloud-Native Operating System)** nằm giữa hạ tầng vật lý/Cloud (AWS, GCP, Azure, On-Premises) và tầng ứng dụng/CI-CD/GitOps. Nhờ bộ ba giao diện chuẩn mở rộng **CRI** (Container Runtime), **CNI** (Networking) và **CSI** (Storage) cùng hệ sinh thái Operator/CRD, Kubernetes giúp doanh nghiệp chuẩn hóa quy trình triển khai (GitOps với ArgoCD/Flux), tối ưu hóa mật độ sử dụng hạ tầng (bin-packing, Spot/Karpenter) và tránh phụ thuộc cứng vào một nhà cung cấp đám mây duy nhất (cloud portability)."
+    ],
+    "diagram": {
+      "title": "Sơ đồ liên kết kiến thức & luồng hoạt động của Kubernetes",
+      "subtitle": "Bấm vào từng khối để xem mối quan hệ giữa các thành phần và nhảy nhanh đến chương lí thuyết tương ứng.",
+      "nodes": [
+        {
+          "id": "kubectl-gitops",
+          "label": "kubectl / GitOps",
+          "sub": "YAML, Helm & ArgoCD",
+          "icon": "🚀",
+          "accent": "purple",
+          "row": 0,
+          "col": 0,
+          "sectionId": "helm-gitops-troubleshooting",
+          "relation": "Điểm khởi đầu của mọi thay đổi trạng thái mong muốn (Desired State): kỹ sư hoặc công cụ GitOps (ArgoCD/Flux) đóng gói manifest qua Helm/Kustomize và gửi yêu cầu REST API (kèm TLS & Auth token) tới kube-apiserver."
+        },
+        {
+          "id": "apiserver-etcd",
+          "label": "API Server & etcd",
+          "sub": "RBAC, Watch & State",
+          "icon": "🏛️",
+          "accent": "blue",
+          "row": 0,
+          "col": 1,
+          "sectionId": "k8s-architecture",
+          "relation": "Trung tâm thần kinh của Control Plane: kube-apiserver thực thi Authentication, RBAC Authorization và Admission Control trước khi lưu trạng thái xuống etcd (Raft consensus), đồng thời phát luồng sự kiện List-Watch tới Scheduler, Controllers, kubelet và kube-proxy."
+        },
+        {
+          "id": "scheduler-ctrl",
+          "label": "Scheduler & Ctrl",
+          "sub": "Placement & Reconcile",
+          "icon": "🧠",
+          "accent": "amber",
+          "row": 0,
+          "col": 2,
+          "sectionId": "scheduling-scaling",
+          "relation": "Các Controller (Deployment, ReplicaSet, StatefulSet, HPA) liên tục đối chiếu trạng thái thực tế với etcd để tạo/xóa Pod; kube-scheduler lọc và chấm điểm Worker Node (requests, Taints, Affinity, Topology Spread) rồi gán (bind) Pod lên Node tối ưu."
+        },
+        {
+          "id": "worker-kubelet",
+          "label": "Worker & kubelet",
+          "sub": "CRI, Probes & Cgroups",
+          "icon": "⚙️",
+          "accent": "gray",
+          "row": 0,
+          "col": 3,
+          "sectionId": "health-reliability",
+          "relation": "Agent chạy trên từng Worker Node theo dõi các Pod được bind về máy mình, gọi Container Runtime (containerd/CRI-O) khởi chạy container, gắn Volume (CSI/ConfigMap/Secret), thực thi Startup/Readiness/Liveness Probes và quản lý Graceful Shutdown/Eviction."
+        },
+        {
+          "id": "ingress-gateway",
+          "label": "Ingress / Gateway",
+          "sub": "L7 Routing & TLS",
+          "icon": "🌐",
+          "accent": "green",
+          "row": 1,
+          "col": 0,
+          "sectionId": "networking",
+          "relation": "Cổng vào tầng ứng dụng (L7 HTTP/HTTPS/gRPC) tiếp nhận lưu lượng từ bên ngoài qua Cloud Load Balancer, xử lý TLS termination, định tuyến theo host/path/header, chia tải Canary (Gateway API) rồi chuyển tiếp tới Service nội bộ."
+        },
+        {
+          "id": "service-coredns",
+          "label": "Service & CoreDNS",
+          "sub": "L4 VIP, DNS & NetPol",
+          "icon": "🔀",
+          "accent": "blue",
+          "row": 1,
+          "col": 1,
+          "sectionId": "networking",
+          "relation": "Lớp mạng và khám phá dịch vụ ổn định bên trong cluster: CoreDNS phân giải tên Service thành ClusterIP ảo, trong khi kube-proxy (IPVS/nftables) hoặc Cilium eBPF đồng bộ EndpointSlices từ API Server để cân bằng tải L4 tới các Pod Ready và thực thi NetworkPolicy."
+        },
+        {
+          "id": "pods-workloads",
+          "label": "Pods & Workloads",
+          "sub": "Deploy, STS & Jobs",
+          "icon": "📦",
+          "accent": "green",
+          "row": 1,
+          "col": 2,
+          "sectionId": "workloads",
+          "relation": "Đơn vị thực thi ứng dụng (stateless Deployment, stateful StatefulSet, node-level DaemonSet, batch Job/CronJob) do kubelet khởi chạy trên Worker Node, tiếp nhận traffic từ Service khi Readiness Probe đạt và nhận cấu hình/dữ liệu/tỉ lệ scale từ Config/PVC/HPA."
+        },
+        {
+          "id": "config-pvc-hpa",
+          "label": "Config / PVC / HPA",
+          "sub": "Secrets, CSI & Scale",
+          "icon": "💾",
+          "accent": "red",
+          "row": 1,
+          "col": 3,
+          "sectionId": "config-storage",
+          "relation": "Lớp cấu hình, lưu trữ bền vững và tự động co giãn gắn chặt với vòng đời Pod: tiêm biến môi trường/file từ ConfigMap & Secret (ESO), cấp phát đĩa bền vững qua StorageClass/PVC/CSI driver, và điều chỉnh số replica/tài nguyên tự động qua HPA/VPA/KEDA."
+        }
+      ],
+      "edges": [
+        {
+          "from": "kubectl-gitops",
+          "to": "apiserver-etcd",
+          "label": "REST / persist"
+        },
+        {
+          "from": "apiserver-etcd",
+          "to": "scheduler-ctrl",
+          "label": "reconcile"
+        },
+        {
+          "from": "scheduler-ctrl",
+          "to": "worker-kubelet",
+          "label": "schedule Node"
+        },
+        {
+          "from": "worker-kubelet",
+          "to": "pods-workloads",
+          "label": "run Pods"
+        },
+        {
+          "from": "ingress-gateway",
+          "to": "service-coredns",
+          "label": "L7 -> L4"
+        },
+        {
+          "from": "service-coredns",
+          "to": "pods-workloads",
+          "label": "route traffic"
+        },
+        {
+          "from": "config-pvc-hpa",
+          "to": "pods-workloads",
+          "label": "inject & scale"
+        },
+        {
+          "from": "apiserver-etcd",
+          "to": "service-coredns",
+          "label": "sync Endpoints"
+        },
+        {
+          "from": "worker-kubelet",
+          "to": "config-pvc-hpa",
+          "label": "mount CSI & CM"
+        }
+      ]
+    },
+    "useCases": {
+      "whenToUse": [
+        "**Hệ thống Microservices quy mô vừa và lớn (10+ dịch vụ độc lập)**: Nhiều team phát triển song song với chu kỳ release hàng ngày, cần cơ chế service discovery, rolling/canary rollout, cô lập namespace và tự phục hồi đồng nhất.",
+        "**Lưu lượng biến động mạnh cần co giãn đàn hồi (Elastic Scaling)**: Các ứng dụng e-commerce, fintech, gaming hay event-driven pipeline cần kết hợp HPA, KEDA (scale theo queue lag/Kafka/SQS) và Karpenter/Cluster Autoscaler để tăng giảm node trong vài chục giây.",
+        "**Nền tảng Multi-team / Internal Developer Platform (IDP)**: Doanh nghiệp muốn chuẩn hóa trải nghiệm triển khai cho hàng chục đội sản phẩm thông qua Helm/Kustomize, ArgoCD GitOps, RBAC, ResourceQuota và Policy-as-Code (Kyverno/CEL).",
+        "**Chiến lược Hybrid Cloud, Multi-Cloud hoặc On-Premises chuẩn hóa**: Tổ chức cần di chuyển workload linh hoạt giữa AWS EKS, GCP GKE, Azure AKS và data center nội bộ mà không phải viết lại toàn bộ quy trình vận hành.",
+        "**Tác vụ dữ liệu, AI/ML & GPU Orchestration**: Lập lịch batch jobs phân tán, training/inference trên cụm GPU đắt đỏ với Taints/Tolerations, Gang Scheduling (Kueue/Volcano), Fractional GPU/MIG và tận dụng Spot Instances để giảm chi phí."
+      ],
+      "whenNotToUse": [
+        "**Startup giai đoạn đầu hoặc ứng dụng Monolith nhỏ (< 5 services)**: Chi phí nhận thức và vận hành Control Plane, CNI, Ingress, nâng cấp phiên bản K8s mỗi năm lớn hơn nhiều so với giá trị mang lại — Docker Compose, PaaS (Render/Fly.io) hoặc AWS ECS/Cloud Run hiệu quả hơn nhiều.",
+        "**Đội ngũ chưa có kỹ sư nền tảng / SRE chuyên trách**: Vận hành Kubernetes production thiếu chuyên môn về Linux networking, bảo mật RBAC, backup etcd và observability dễ dẫn đến sự cố diện rộng và hóa đơn cloud tăng mất kiểm soát.",
+        "**Workload Serverless thuần sự kiện, chạy cực ngắn và thưa thớt**: Các hàm xử lý webhook, cron nhẹ hoặc API nhận vài request mỗi giờ sẽ tiết kiệm chi phí và đơn giản hơn nhiều khi chạy trên AWS Lambda, Cloudflare Workers hoặc Cloud Run scale-to-zero.",
+        "**Hệ thống kế thừa (Legacy) phụ thuộc chặt vào OS/phần cứng đặc thù**: Ứng dụng desktop/Windows đời cũ, giấy phép phần mềm gắn cứng địa chỉ MAC/CPU vật lý, hoặc hệ thống giao dịch siêu thấp độ trễ (HFT) yêu cầu bỏ qua hoàn toàn tầng ảo hóa mạng container."
+      ],
+      "realWorldScenarios": [
+        "**E-Commerce Flash Sale (10x Traffic Spike)**: Doanh nghiệp thương mại điện tử chạy trên EKS kết hợp Gateway API, KEDA scale worker theo độ dài hàng đợi RabbitMQ/Kafka, Karpenter tự động bổ sung Spot/On-Demand node trong ~45 giây và PodTopologySpread trải đều 3 AZ đảm bảo 99.99% uptime.",
+        "**Ngân hàng số & FinTech (Zero-Trust & Compliance)**: Triển khai cụm K8s Private với Cilium eBPF thực thi Default-Deny L3/L7 NetworkPolicy và mã hóa WireGuard, Pod Security Standards mức `restricted`, External Secrets Operator đồng bộ khóa từ Vault/KMS và Falco giám sát hành vi bất thường thời gian thực.",
+        "**Nền tảng SaaS B2B Multi-Tenant với GitOps**: Hàng trăm dịch vụ được đồng bộ tự động từ Git qua ArgoCD ApplicationSet, áp đặt ResourceQuota/LimitRange theo từng tenant namespace, triển khai Progressive Delivery (Canary 10% -> 50% -> 100%) với Argo Rollouts tự rollback khi tỷ lệ lỗi HTTP 5xx vượt ngưỡng.",
+        "**Hệ thống AI/ML Inference & Data Pipeline**: Tách biệt CPU NodePool cho API và GPU NodePool gắn Taint `nvidia.com/gpu=present:NoSchedule`, dùng Local NVMe PV cho model cache, StartupProbe thời gian dài để nạp LLM weights, và KEDA scale GPU replicas theo độ dài hàng đợi inference request."
+      ]
+    },
+    "productionAspects": {
+      "performance": [
+        "**Tối ưu hiệu năng `etcd` (Trái tim của Control Plane)**: Bắt buộc đặt `etcd` trên ổ NVMe SSD tốc độ cao riêng biệt để giữ `wal_fsync_duration_seconds` P99 < 10ms, cấu hình auto-compaction và defragmentation định kỳ, đồng thời kiểm soát kích thước DB (mặc định tối đa 2GB–8GB) bằng cách không lưu object quá lớn vào ConfigMap/CRD.",
+        "**Tầng mạng CNI & Service Dataplane tốc độ cao**: Ở quy mô lớn (> 1.000 Service/Pod), thay thế `kube-proxy` chế độ `iptables` (O(N) tuần tự) bằng **Cilium eBPF** hoặc `nftables`/`IPVS` (O(1) hash map); bật `EndpointSlices` và triển khai **NodeLocal DNSCache** để loại bỏ nghẽn `conntrack` và giảm độ trễ phân giải `ndots:5`.",
+        "**Tránh bẫy CPU CFS Throttling & tối ưu tài nguyên Node**: Với ứng dụng đa luồng nhạy cảm độ trễ (Go/Java/Node.js), cấu hình `memory.request == memory.limit` để tránh OOM bất ngờ nhưng cân nhắc nới lỏng hoặc bỏ `cpu.limit` (hoặc dùng cgroups v2 + Guaranteed Static CPU Manager cho workload siêu nhạy cảm độ trễ).",
+        "**Bảo vệ API Server bằng APF & Informer Cache**: Kích hoạt **API Priority and Fairness (APF)** để cô lập luồng gọi API của Controller hệ thống khỏi các client/operator gây bão request; tối ưu client dùng Protobuf, `List-Watch` Informer Cache và hạn chế polling trực tiếp không có `resourceVersion`.",
+        "**Giảm độ trễ Cross-AZ & tối ưu Bin-Packing**: Sử dụng `Topology Aware Routing` (`trafficDistribution: PreferClose`) để giữ lưu lượng dịch vụ trong cùng Availability Zone (giảm cả latency lẫn phí truyền dữ liệu cross-AZ), kết hợp Karpenter Consolidation và Descheduler để tránh phân mảnh tài nguyên trên Worker Nodes."
+      ],
+      "security": [
+        "**Đặc quyền tối thiểu (Least Privilege) cho RBAC & Workload Identity**: Tránh tuyệt đối `cluster-admin` hay wildcard `*`; vô hiệu hóa `automountServiceAccountToken: false` nếu Pod không gọi K8s API; sử dụng Bound Projected Token ngắn hạn kết hợp **AWS IRSA / EKS Pod Identity / GKE Workload Identity** thay vì lưu static cloud keys.",
+        "**Cứng hóa container theo Pod Security Standards (`restricted`)**: Ép buộc `runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [\"ALL\"]` và `seccompProfile.type: RuntimeDefault`; cấm tuyệt đối `privileged`, `hostNetwork`, `hostPID` và `hostPath` cho workload ứng dụng.",
+        "**Bảo mật chuỗi cung ứng (Supply Chain) & Admission Control**: Ghim image theo digest bất biến `@sha256:...`, quét CVE trong CI (Trivy/Grype), ký số bằng Cosign/Sigstore và xác thực ngay tại tầng Admission bằng **Kyverno** hoặc **ValidatingAdmissionPolicy (CEL)** tích hợp sẵn trong API Server.",
+        "**Phân đoạn mạng Zero-Trust & Mã hóa Secret**: Áp dụng `Default Deny` NetworkPolicy cho mọi namespace ứng dụng (kèm luật mở DNS tới `kube-system`), bật mã hóa `etcd` at-rest với **KMS v2** (envelope encryption) và quản lý vòng đời secret tập trung qua External Secrets Operator hoặc Secrets Store CSI Driver.",
+        "**Bảo vệ Control Plane & phát hiện xâm nhập Runtime**: Đặt API Server ở chế độ private endpoint, bật Kubernetes Audit Logging mức `Metadata` (tránh ghi nội dung Secret), bảo vệ endpoint `kubelet` bằng webhook auth và triển khai eBPF Runtime Security (Falco / Cilium Tetragon) để chặn hành vi leo thang đặc quyền sau khi bị xâm nhập."
+      ],
+      "reliability": [
+        "**Kiến trúc Multi-AZ High Availability chuẩn mực**: Triển khai cụm `etcd` số lẻ (3 hoặc 5 node) trải đều 3 AZ, kết hợp `PodTopologySpreadConstraints` (`maxSkew: 1`), `PodDisruptionBudget` (`minAvailable` / `maxUnavailable`) hợp lý và `StorageClass` đặt `volumeBindingMode: WaitForFirstConsumer` để tránh lỗi PV khác AZ với Pod.",
+        "**Zero-Downtime Deployment & Graceful Shutdown chuẩn xác**: Kết hợp `startupProbe`, `readinessProbe`, `livenessProbe` (không bao giờ kiểm tra dependency ngoài trong livenessProbe); cấu hình `preStop` sleep 5–15 giây để `kube-proxy`/ALB kịp gỡ endpoint trước khi ứng dụng nhận `SIGTERM` và đóng kết nối sạch sẽ trong `terminationGracePeriodSeconds`.",
+        "**Chống hiệu ứng Noisy Neighbor & bảo vệ Node khỏi sập dây chuyền**: Khai báo `kube-reserved` và `system-reserved` trên kubelet để giữ RAM/CPU cho OS và daemon hệ thống; áp đặt `ResourceQuota` + `LimitRange` theo namespace và gán `PriorityClass` cao cho workload cốt lõi (CoreDNS, Ingress, CNI, Payment).",
+        "**Chiến lược Backup, Disaster Recovery & Nâng cấp an toàn**: Tự động chụp snapshot `etcd` định kỳ ra Object Storage mã hóa (S3/GCS) kết hợp **Velero + CSI VolumeSnapshot** cho dữ liệu stateful; kiểm tra API bị loại bỏ (Pluto/kubent) trước mỗi đợt nâng cấp minor version và cân nhắc chiến lược Blue-Green Cluster cho hệ thống trọng yếu.",
+        "**Observability & FinOps bền vững**: Giám sát toàn diện 4 tầng (Node, Control Plane/etcd, K8s objects qua `kube-state-metrics`, và ứng dụng qua Prometheus/OpenTelemetry); áp dụng VPA chế độ `Off` (Recommendation) cùng OpenCost/Kubecost để cắt giảm tình trạng cấp phát dư thừa (over-provisioning) và cân đối giữa On-Demand với Spot Instances."
+      ]
+    }
+  },
   "theory": [
     {
       "id": "k8s-architecture",
@@ -1839,6 +2030,1406 @@
       ],
       "answer": 0,
       "explanation": "`kubelet` trên Worker Node cần credentials để pull từ private registry (qua `imagePullSecrets` gắn trên PodSpec hoặc trên `ServiceAccount`, hoặc IAM role node đối với ECR/GCR/ACR) và cần kết nối mạng thông suốt tới registry endpoint."
+    },
+    {
+      "id": 101,
+      "category": "Kiến trúc K8s",
+      "difficulty": "intermediate",
+      "question": "Chỉ số hiệu năng quan trọng nhất cần theo dõi trên cụm `etcd` production để đảm bảo đĩa lưu trữ đủ nhanh cho giao thức đồng thuận Raft (khuyến nghị P99 < 10ms) là gì?",
+      "options": [
+        "`etcd_disk_wal_fsync_duration_seconds`",
+        "`kubelet_pleg_relist_duration_seconds`",
+        "`apiserver_request_terminations_total`",
+        "`coredns_dns_requests_total`"
+      ],
+      "answer": 0,
+      "explanation": "`etcd` ghi mọi thay đổi trạng thái vào Write-Ahead Log (WAL) và gọi `fsync()` xuống đĩa trước khi xác nhận commit với cụm Raft. Nếu `etcd_disk_wal_fsync_duration_seconds` vượt ngưỡng 10–25ms (do dùng HDD hoặc SSD chia sẻ IOPS thấp), cụm sẽ liên tục mất heartbeat và bầu lại Leader (leader election storms)."
+    },
+    {
+      "id": 102,
+      "category": "Kiến trúc K8s",
+      "difficulty": "advanced",
+      "question": "Cụm Kubernetes đột ngột từ chối mọi thao tác ghi (`kubectl apply`, tạo Pod) với lỗi `etcdserver: mvcc: database space exceeded`. Trình tự xử lý chuẩn xác nhất để khôi phục quyền ghi cho cụm `etcd` là gì?",
+      "options": [
+        "Restart tất cả các Pod `kube-scheduler` và `kube-controller-manager` để giải phóng bộ nhớ đệm",
+        "Tăng tham số `--max-requests-inflight` trên `kube-apiserver` rồi chạy `kubectl rollout restart`",
+        "Xóa toàn bộ thư mục `/var/lib/etcd/member/wal` trên Leader node rồi khởi động lại dịch vụ `etcd`",
+        "Thực hiện compact lịch sử revision cũ (`etcdctl compact`), chống phân mảnh đĩa (`etcdctl defrag`) và gỡ cảnh báo (`etcdctl alarm disarm`)"
+      ],
+      "answer": 3,
+      "explanation": "Khi dung lượng cơ sở dữ liệu MVCC của `etcd` chạm ngưỡng quota (mặc định 2GB), `etcd` bật báo động `NOSPACE` và chuyển sang chế độ chỉ đọc. Bạn phải `compact` các revision lịch sử cũ, chạy `defrag` để thu hồi không gian vật lý thực sự, rồi `alarm disarm` để mở lại quyền ghi (và cấu hình `--auto-compaction-retention` để phòng tái diễn)."
+    },
+    {
+      "id": 103,
+      "category": "Kiến trúc K8s",
+      "difficulty": "advanced",
+      "question": "Cơ chế **API Priority and Fairness (APF)** sử dụng hai đối tượng `FlowSchema` và `PriorityLevelConfiguration` trên `kube-apiserver` nhằm giải quyết bài toán cốt lõi nào?",
+      "options": [
+        "Mã hóa dữ liệu truyền tải giữa `kube-apiserver` và `etcd` bằng mTLS",
+        "Cân bằng tải lưu lượng HTTP từ Internet vào các Service bên trong cluster",
+        "Phân loại và chia hạn ngạch hàng đợi cho các luồng API request để một client/operator lỗi không thể làm nghẽn và đánh sập yêu cầu quan trọng của Control Plane",
+        "Tự động nén lịch sử phiên bản của các đối tượng trong `etcd` mỗi 5 phút"
+      ],
+      "answer": 2,
+      "explanation": "Thay vì giới hạn tổng quát bằng cờ cũ `--max-requests-inflight`, APF phân loại request qua `FlowSchema` và phân bổ sức chứa đồng thời (concurrency seats) + hàng đợi công bằng qua `PriorityLevelConfiguration`. Nhờ đó, luồng heartbeat của `kubelet` hay `leader-election` luôn được ưu tiên bảo vệ ngay cả khi một controller ngoài gửi hàng nghìn request/giây."
+    },
+    {
+      "id": 104,
+      "category": "Kiến trúc K8s",
+      "difficulty": "basic",
+      "question": "Vai trò chính của container ẩn **`pause` (PodSandbox)** được tạo đầu tiên trong mỗi Kubernetes Pod là gì?",
+      "options": [
+        "Thu thập log stdout/stderr của tất cả các container và đẩy về Elasticsearch",
+        "Khởi tạo và nắm giữ các Linux Namespace dùng chung (đặc biệt là Network Namespace và IP của Pod) cũng như làm tiến trình PID 1 thu dọn zombie process nếu bật `shareProcessNamespace`",
+        "Thực thi các kiểm tra `livenessProbe` và `readinessProbe` thay cho `kubelet`",
+        "Lưu trữ tạm thời các bản sao Secret và ConfigMap trên ổ đĩa của Worker Node"
+      ],
+      "answer": 1,
+      "explanation": "Container `pause` cực nhẹ đóng vai trò neo giữ Network Namespace (địa chỉ IP, bảng định tuyến, cổng) cho cả Pod. Nhờ vậy, khi một container ứng dụng bên trong Pod bị crash và khởi động lại, địa chỉ IP và ngăn xếp mạng của Pod vẫn giữ nguyên không bị mất."
+    },
+    {
+      "id": 105,
+      "category": "Kiến trúc K8s",
+      "difficulty": "intermediate",
+      "question": "Tại sao khi bạn khởi động lại dịch vụ `containerd` hoặc `kubelet` trên một Worker Node đang hoạt động, các container ứng dụng bên trong Pod trên Node đó vẫn tiếp tục chạy mà không bị tắt đột ngột?",
+      "options": [
+        "Vì `kube-apiserver` tự động di chuyển nhanh các container sang Node khác trong lúc restart",
+        "Vì mỗi container/Pod được quản lý trực tiếp bởi một tiến trình tách biệt là `containerd-shim-runc-v2` (con của systemd/init), độc lập với vòng đời của daemon `containerd` và `kubelet`",
+        "Vì `etcd` giữ bản sao bộ nhớ RAM của các container trên Worker Node",
+        "Vì `kube-proxy` tạm thời giữ trạng thái tiến trình thay cho Container Runtime"
+      ],
+      "answer": 1,
+      "explanation": "Kiến trúc `containerd-shim` tách rời tiến trình quản lý container đang chạy khỏi daemon `containerd` và `kubelet`. Khi nâng cấp hoặc khởi động lại `containerd`/`kubelet`, shim vẫn giữ stdin/stdout và giám sát tiến trình container nên workload không bị downtime."
+    },
+    {
+      "id": 106,
+      "category": "Kiến trúc K8s",
+      "difficulty": "intermediate",
+      "question": "Đối tượng **`Lease`** nằm trong namespace `kube-node-lease` được Kubernetes đưa vào nhằm tối ưu hiệu năng cho cơ chế nào?",
+      "options": [
+        "Gửi tín hiệu nhịp tim (Node heartbeat) nhẹ mỗi 10 giây từ `kubelet` về Control Plane thay vì liên tục cập nhật toàn bộ đối tượng `Node` nặng nề chứa danh sách image và conditions",
+        "Cấp phát dải địa chỉ IP động cho các Pod mới tạo trên Worker Node",
+        "Cấp chứng chỉ TLS tự động cho Ingress Controller",
+        "Khóa độc quyền các PersistentVolume để tránh hai Pod mount cùng lúc"
+      ],
+      "answer": 0,
+      "explanation": "Trước khi có `NodeLease`, mỗi `kubelet` phải ghi đè toàn bộ object `NodeStatus` (có thể nặng hàng chục KB vì danh sách container images) mỗi 10 giây, gây áp lực cực lớn lên `etcd` và `kube-apiserver` ở cụm hàng nghìn Node. Đối tượng `Lease` chỉ nặng vài trăm byte nên giảm tải Control Plane đáng kể."
+    },
+    {
+      "id": 107,
+      "category": "Kiến trúc K8s",
+      "difficulty": "intermediate",
+      "question": "Cơ chế **`Finalizers`** trên một đối tượng Kubernetes (ví dụ `Namespace`, `PVC` hoặc `CustomResource`) hoạt động như thế nào khi bạn chạy `kubectl delete`?",
+      "options": [
+        "Xóa ngay lập tức bản ghi trong `etcd` rồi mới gửi thông báo bất đồng bộ cho các Controller",
+        "Chặn vĩnh viễn mọi người dùng không phải `cluster-admin` xóa đối tượng đó",
+        "Tự động sao lưu YAML của đối tượng vào `kube-system` trong vòng 24 giờ trước khi xóa",
+        "API Server chỉ điền trường `metadata.deletionTimestamp` (chuyển sang `Terminating`) và giữ lại đối tượng cho đến khi các Controller tương ứng dọn dẹp xong tài nguyên liên quan và tự gỡ bỏ tên Finalizer của mình khỏi danh sách"
+      ],
+      "answer": 3,
+      "explanation": "`Finalizers` là cơ chế khóa xóa bất đồng bộ đảm bảo dọn dẹp sạch tài nguyên bên ngoài (như xóa AWS NLB, gỡ đĩa EBS, xóa tài nguyên con). Nếu Controller phụ trách đã bị gỡ bỏ hoặc gặp lỗi, Finalizer không được gỡ và đối tượng sẽ bị kẹt mãi ở trạng thái `Terminating`."
+    },
+    {
+      "id": 108,
+      "category": "Kiến trúc K8s",
+      "difficulty": "advanced",
+      "question": "So với Client-Side Apply truyền thống (dựa trên annotation `kubectl.kubernetes.io/last-applied-configuration`), **Server-Side Apply (SSA)** giải quyết hạn chế lớn nào trong môi trường nhiều Controller/GitOps cùng quản lý một tài nguyên?",
+      "options": [
+        "Bỏ qua bước xác thực RBAC để tốc độ apply nhanh gấp 10 lần",
+        "Cho phép áp dụng file YAML mà không cần kết nối tới `etcd`",
+        "Theo dõi quyền sở hữu ở mức từng trường (field-level ownership) qua `metadata.managedFields` ngay trên API Server, giúp phát hiện xung đột chính xác và không làm ghi đè trường do HPA/Controller khác quản lý",
+        "Tự động chuyển đổi tất cả Helm Chart thành Kustomize overlay trên Control Plane"
+      ],
+      "answer": 2,
+      "explanation": "Client-Side Apply lưu bản JSON đầy đủ vào annotation (dễ vượt giới hạn kích thước và dễ gây xung đột khi nhiều công cụ cùng sửa một object). Server-Side Apply chuyển logic hợp nhất (merge) lên API Server và theo dõi từng field manager qua `managedFields`, rất quan trọng cho ArgoCD, Operators và HPA."
+    },
+    {
+      "id": 109,
+      "category": "Kiến trúc K8s",
+      "difficulty": "intermediate",
+      "question": "Tại sao chuyển đổi hệ điều hành Worker Node từ **cgroups v1** sang **cgroups v2** lại mang lại lợi ích lớn cho Kubernetes hiện đại (từ K8s 1.25+ GA)?",
+      "options": [
+        "Giúp loại bỏ hoàn toàn nhu cầu cài đặt CNI plugin cho mạng Pod",
+        "Cho phép một Pod chạy đồng thời cả container Linux và Windows trên cùng một kernel",
+        "Cung cấp phân cấp thống nhất (unified hierarchy), hỗ trợ các tính năng mới như MemoryQoS (memory.min/memory.high), Pressure Stall Information (PSI) và cải thiện bảo mật rootless/OOM handling",
+        "Tự động nhân đôi dung lượng RAM vật lý của Worker Node thông qua nén swap trong etcd"
+      ],
+      "answer": 2,
+      "explanation": "`cgroups v2` khắc phục sự phân mảnh controller của v1, cho phép quản lý tài nguyên hợp nhất (bao gồm page cache & writeback I/O), kích hoạt tính năng MemoryQoS của Kubernetes để điều tiết bộ nhớ mềm trước khi bị OOMKill đột ngột, và cung cấp số liệu PSI chính xác."
+    },
+    {
+      "id": 110,
+      "category": "Kiến trúc K8s",
+      "difficulty": "basic",
+      "question": "Tại sao các Controller trong Kubernetes được thiết kế theo mô hình **Level-Triggered** (đối chiếu trạng thái hiện tại với trạng thái mong muốn) thay vì thuần **Edge-Triggered** (chỉ phản ứng theo từng sự kiện riêng lẻ)?",
+      "options": [
+        "Vì Level-Triggered không cần kết nối mạng tới `kube-apiserver`",
+        "Vì trong hệ thống phân tán, sự kiện mạng có thể bị mất hoặc controller có thể khởi động lại; việc kiểm tra trạng thái thực tế giúp hệ thống luôn tự hội tụ (self-healing) về trạng thái mong muốn",
+        "Vì Edge-Triggered không hỗ trợ ngôn ngữ Go",
+        "Vì Level-Triggered đảm bảo Pod không bao giờ tiêu tốn quá 100MB RAM"
+      ],
+      "answer": 1,
+      "explanation": "Trong hệ thống phân tán, thông điệp sự kiện có thể bị rớt hoặc nhận sai thứ tự. Thiết kế Level-Triggered (dùng Watch để kích hoạt nhanh kết hợp resync định kỳ kiểm tra toàn bộ state thực tế) bảo đảm Controller luôn sửa sai được dù trước đó có bỏ lỡ sự kiện."
+    },
+    {
+      "id": 111,
+      "category": "Kiến trúc K8s",
+      "difficulty": "intermediate",
+      "question": "Trong kiến trúc Kubernetes, hai tham số **`--kube-reserved`** và **`--system-reserved`** trên `kubelet` có vai trò bảo vệ ổn định Node như thế nào?",
+      "options": [
+        "Dành riêng một phần CPU/RAM/ephemeral-storage cho hệ điều hành (sshd, systemd) và các daemon Kubernetes (kubelet, containerd) để tính `Node Allocatable`, ngăn Pod ứng dụng chiếm hết tài nguyên làm treo toàn bộ Node",
+        "Dự trữ trước các địa chỉ IP trong VPC cho tương lai khi mở rộng cluster",
+        "Giới hạn dung lượng tối đa mà `etcd` được phép dùng trên Control Plane",
+        "Cấp thêm bộ nhớ ảo Swap cho các Pod có QoS Class là `BestEffort`"
+      ],
+      "answer": 0,
+      "explanation": "Kubernetes tính `Allocatable = Capacity - kube-reserved - system-reserved - eviction-threshold`. Nếu không đặt dự trữ này, Pod ứng dụng có thể tiêu thụ sạch 100% RAM/CPU của máy chủ, làm chết `kubelet`/`containerd` khiến Node chuyển sang `NotReady`."
+    },
+    {
+      "id": 112,
+      "category": "Kiến trúc K8s",
+      "difficulty": "basic",
+      "question": "Sự kết hợp giữa **CustomResourceDefinition (CRD)** và một **Custom Controller** tạo nên mô hình kiến trúc phổ biến nào trong hệ sinh thái Kubernetes (ví dụ cho PostgreSQL, Kafka, Prometheus)?",
+      "options": [
+        "Sidecar Injection Pattern",
+        "Init Container Bootstrap Pattern",
+        "Ambassador Proxy Pattern",
+        "Operator Pattern — đóng gói tri thức vận hành chuyên sâu (backup, failover, nâng cấp, scale) thành vòng lặp tự động hóa khai báo"
+      ],
+      "answer": 3,
+      "explanation": "Operator mở rộng Kubernetes API bằng CRD (ví dụ `kind: PostgresCluster`) và dùng Custom Controller theo dõi CRD đó để tự động hóa các tác vụ Day-2 phức tạp như bầu primary, xoay vòng chứng chỉ, backup định kỳ và nâng cấp cụm có trạng thái."
+    },
+    {
+      "id": 113,
+      "category": "Kiến trúc K8s",
+      "difficulty": "advanced",
+      "question": "Khi một client gọi `LIST` tới `kube-apiserver` với tham số **`resourceVersion=\"0\"`**, hành vi đọc dữ liệu nào xảy ra và đánh đổi của nó là gì?",
+      "options": [
+        "API Server đọc trực tiếp từ Leader của `etcd` bằng Quorum Read, luôn mới nhất nhưng chậm nhất",
+        "API Server kích hoạt quá trình compact `etcd` trước khi trả kết quả",
+        "API Server từ chối yêu cầu với lỗi `410 Gone` vì `resourceVersion` phải lớn hơn 0",
+        "API Server trả về dữ liệu trực tiếp từ bộ nhớ **Watch Cache** của chính nó — giảm tải cực mạnh cho `etcd`, nhưng đánh đổi là dữ liệu có thể bị trễ nhẹ (slightly stale) so với bản ghi mới nhất trên `etcd`"
+      ],
+      "answer": 3,
+      "explanation": "Truy vấn không chỉ định `resourceVersion` sẽ đi thẳng tới `etcd` (quorum read), dễ làm quá tải `etcd` nếu gọi liên tục trên cụm lớn. Đặt `resourceVersion=\"0\"` cho phép `kube-apiserver` phục vụ từ Watch Cache trong RAM với hiệu năng cao, rất phù hợp cho các controller hoặc công cụ giám sát chấp nhận độ trễ nhất quán nhỏ."
+    },
+    {
+      "id": 114,
+      "category": "Kiến trúc K8s",
+      "difficulty": "advanced",
+      "question": "Thành phần **`metrics-server`** hoặc **`prometheus-adapter`** cung cấp API `metrics.k8s.io` / `custom.metrics.k8s.io` thông qua cơ chế mở rộng nào của `kube-apiserver`?",
+      "options": [
+        "Static Pod Manifest trên các Worker Node",
+        "MutatingAdmissionWebhook",
+        "**API Aggregation Layer** (đăng ký đối tượng `APIService` để `kube-apiserver` ủy quyền/proxy các đường dẫn API tương ứng tới một Extension API Server nội bộ)",
+        "Container Storage Interface (CSI)"
+      ],
+      "answer": 2,
+      "explanation": "API Aggregation Layer cho phép mở rộng Kubernetes API bằng các server chuyên biệt ngoài CRD (như `metrics-server` không lưu metric vào `etcd` mà giữ trong RAM). Khi `kube-apiserver` nhận request tới `/apis/metrics.k8s.io/v1beta1`, nó tra cứu `APIService` và proxy request tới Service của `metrics-server`."
+    },
+    {
+      "id": 115,
+      "category": "Workloads",
+      "difficulty": "intermediate",
+      "question": "Khi một `Deployment` đang cập nhật phiên bản mới bị kẹt (ví dụ lỗi `ImagePullBackOff` hoặc `CrashLoopBackOff`) quá thời gian **`spec.progressDeadlineSeconds`** (mặc định 600 giây), hành vi mặc định của Kubernetes là gì?",
+      "options": [
+        "Tự động rollback Deployment về ReplicaSet ổn định trước đó ngay lập tức",
+        "Đánh dấu condition `Progressing=False` với lý do `ProgressDeadlineExceeded` (khiến lệnh `kubectl rollout status` trả exit code lỗi), nhưng **KHÔNG tự động rollback**",
+        "Xóa toàn bộ các Pod cũ lẫn Pod mới để giải phóng tài nguyên cụm",
+        "Tự động chuyển chiến lược Deployment từ `RollingUpdate` sang `Recreate`"
+      ],
+      "answer": 1,
+      "explanation": "Kubernetes Deployment Controller không tự động rollback khi quá `progressDeadlineSeconds`; nó chỉ báo trạng thái `ProgressDeadlineExceeded` để hệ thống CI/CD (hoặc lệnh `kubectl rollout status` / Argo Rollouts) phát hiện lỗi và chủ động thực hiện rollback."
+    },
+    {
+      "id": 116,
+      "category": "Workloads",
+      "difficulty": "basic",
+      "question": "Trong `Deployment`, trường **`spec.minReadySeconds: 30`** tác động như thế nào đến tốc độ của quá trình `RollingUpdate`?",
+      "options": [
+        "Yêu cầu Pod mới sau khi đạt trạng thái `Ready` phải tiếp tục chạy ổn định không crash ít nhất 30 giây thì mới được tính là `Available`, giúp phát hiện sớm lỗi crash muộn trước khi tắt thêm Pod cũ",
+        "Buộc Pod mới phải chờ 30 giây trước khi `kubelet` bắt đầu kéo container image",
+        "Giữ lại Pod cũ thêm 30 giây sau khi đã xóa khỏi hệ thống",
+        "Giới hạn tổng thời gian tối đa của cả đợt RollingUpdate không được quá 30 giây"
+      ],
+      "answer": 0,
+      "explanation": "Mặc định `minReadySeconds: 0` nghĩa là Pod vừa pass `readinessProbe` đã lập tức được coi là `Available` để tiếp tục thay thế Pod cũ. Đặt `minReadySeconds` (ví dụ 15–30s) tạo khoảng đệm an toàn giúp chặn rollout sớm nếu phiên bản mới bị crash ngay sau khi nhận traffic thực tế."
+    },
+    {
+      "id": 117,
+      "category": "Workloads",
+      "difficulty": "intermediate",
+      "question": "Khi triển khai một cụm phân tán không cần thứ tự khởi động nghiêm ngặt (như Elasticsearch data nodes hoặc Cassandra) bằng `StatefulSet`, đặt **`podManagementPolicy: Parallel`** mang lại lợi ích gì so với mặc định `OrderedReady`?",
+      "options": [
+        "Khởi tạo hoặc xóa đồng thời tất cả các Pod replica song song thay vì phải chờ từng Pod (`-0`, `-1`, `-2`) đạt `Ready` tuần tự, giúp tăng tốc độ scale và khôi phục cụm đáng kể",
+        "Bỏ qua hoàn toàn việc tạo PVC cho từng Pod để tiết kiệm dung lượng đĩa",
+        "Cho phép nhiều container trong cùng một Pod dùng chung một địa chỉ cổng mạng",
+        "Tự động biến StatefulSet thành Deployment để không còn tên DNS cố định"
+      ],
+      "answer": 0,
+      "explanation": "Mặc định `OrderedReady` buộc `pod-0` phải `Ready` thì mới tạo `pod-1`. Với cụm có hàng chục node hoặc cơ chế peer discovery song song, `podManagementPolicy: Parallel` cho phép tạo/xóa đồng loạt tất cả replica mà vẫn giữ nguyên định danh mạng và PVC ổn định của StatefulSet."
+    },
+    {
+      "id": 118,
+      "category": "Workloads",
+      "difficulty": "advanced",
+      "question": "Một `StatefulSet` có 5 replica (`db-0` đến `db-4`). Kỹ sư muốn nâng cấp thử nghiệm (canary) phiên bản image mới CHỈ trên một Pod duy nhất là `db-4` trước khi nâng cấp các Pod còn lại. Cấu hình nào sau đây là chính xác?",
+      "options": [
+        "Đặt `spec.replicas: 1` để xóa 4 Pod trước rồi nâng cấp",
+        "Đặt `spec.updateStrategy.rollingUpdate.partition: 1`",
+        "Đặt `spec.updateStrategy.type: OnDelete` rồi chạy `kubectl rollout restart`",
+        "Đặt `spec.updateStrategy.rollingUpdate.partition: 4`"
+      ],
+      "answer": 3,
+      "explanation": "Trong StatefulSet `RollingUpdate`, chỉ những Pod có chỉ số thứ tự (ordinal) **lớn hơn hoặc bằng** giá trị `partition` mới được cập nhật sang template mới. Với 5 replica (`0..4`), đặt `partition: 4` sẽ chỉ cập nhật duy nhất `db-4`; sau khi kiểm tra ổn định, bạn giảm dần `partition` về `0` để hoàn tất rollout."
+    },
+    {
+      "id": 119,
+      "category": "Workloads",
+      "difficulty": "advanced",
+      "question": "Một Worker Node đang chạy Pod `mysql-1` (thuộc `StatefulSet`) bị mất điện hoàn toàn (`NotReady`), khiến `mysql-1` kẹt ở trạng thái `Terminating`. Tại sao tài liệu Kubernetes cảnh báo KHÔNG được tùy tiện chạy `kubectl delete pod mysql-1 --grace-period=0 --force` trước khi chắc chắn Node cũ đã thực sự tắt hẳn?",
+      "options": [
+        "Vì lệnh `--force` sẽ xóa luôn cả `StatefulSet` và toàn bộ dữ liệu trong `etcd`",
+        "Vì lệnh `--force` chỉ áp dụng được cho `Deployment` chứ `kube-apiserver` sẽ báo lỗi với `StatefulSet`",
+        "Vì nếu Node cũ thực chất chỉ bị đứt mạng tạm thời chứ chưa tắt, việc ép xóa Pod sẽ khiến StatefulSet tạo bản sao `mysql-1` thứ hai trên Node mới cùng ghi vào dữ liệu, gây hiện tượng **split-brain / hỏng dữ liệu (data corruption)**",
+        "Vì sau khi ép xóa, tên Pod mới sẽ đổi thành `mysql-2` làm vỡ cấu hình cụm"
+      ],
+      "answer": 2,
+      "explanation": "StatefulSet đảm bảo tính duy nhất (at-most-one semantics) cho mỗi định danh `mysql-1`. Khi Node bị cô lập mạng (network partition), Control Plane không biết `mysql-1` trên Node cũ đã chết thật hay vẫn đang chạy và ghi dữ liệu. Chỉ được phép force delete sau khi đã xác nhận Node bị tắt nguồn/cách ly (fencing)."
+    },
+    {
+      "id": 120,
+      "category": "Workloads",
+      "difficulty": "intermediate",
+      "question": "Từ Kubernetes 1.32 (GA), trường **`persistentVolumeClaimRetentionPolicy`** trong `StatefulSet` cho phép giải quyết nỗi đau vận hành nào trước đây?",
+      "options": [
+        "Tự động sao chép dữ liệu PVC từ vùng AWS sang vùng GCP theo thời gian thực",
+        "Cho phép cấu hình tự động xóa PVC (`Delete`) hoặc giữ lại (`Retain`) một cách tách biệt cho hai tình huống: khi xóa StatefulSet (`whenDeleted`) và khi scale down số replica (`whenScaled`)",
+        "Tự động nén dữ liệu bên trong PersistentVolume giảm 50% dung lượng",
+        "Cho phép nhiều Pod của StatefulSet gắn chung một PVC duy nhất ở chế độ RWO"
+      ],
+      "answer": 1,
+      "explanation": "Trước đây StatefulSet luôn giữ lại các PVC mồ côi khi scale down hoặc xóa StatefulSet, buộc đội vận hành phải dọn thủ công để tránh tốn phí lưu trữ cloud. `persistentVolumeClaimRetentionPolicy` (gồm `whenDeleted` và `whenScaled`) cho phép chọn `Delete` hay `Retain` theo đúng yêu cầu từng loại workload."
+    },
+    {
+      "id": 121,
+      "category": "Workloads",
+      "difficulty": "intermediate",
+      "question": "Khi chạy một tác vụ xử lý dữ liệu song song chia thành 10 phân vùng độc lập bằng Kubernetes `Job`, thiết lập **`completionMode: Indexed`** với `completions: 10` và `parallelism: 5` mang lại lợi thế gì so với chế độ mặc định `NonIndexed`?",
+      "options": [
+        "Tự động cài đặt Kafka bên trong cụm để phân phối công việc",
+        "Kubernetes gán tự động biến môi trường `JOB_COMPLETION_INDEX` (từ `0` đến `9`) duy nhất cho từng Pod, giúp mỗi worker tự xác định đúng phân vùng dữ liệu cần xử lý mà không cần hàng đợi ngoài",
+        "Đảm bảo mọi Pod đều chạy trên cùng một Worker Node để giảm độ trễ",
+        "Cho phép Job chạy vô hạn không bao giờ kết thúc"
+      ],
+      "answer": 1,
+      "explanation": "Với `Indexed` Job, mỗi Pod nhận một chỉ số duy nhất từ `0` đến `completions - 1` qua biến môi trường `JOB_COMPLETION_INDEX` và annotation. Nếu Pod mang chỉ số `3` thất bại, Job Controller sẽ tạo lại đúng Pod chỉ số `3` thay vì chạy lại toàn bộ các phân vùng đã xong."
+    },
+    {
+      "id": 122,
+      "category": "Workloads",
+      "difficulty": "advanced",
+      "question": "Tính năng **`podFailurePolicy`** (GA từ Kubernetes 1.31) trong `Job` giải quyết bài toán thực chiến nào khi chạy batch workload trên cụm dùng Spot Instances?",
+      "options": [
+        "Cho phép phân biệt lỗi do ứng dụng (ví dụ exit code `42` -> `FailJob` ngay không tốn công retry) với lỗi do hạ tầng (như Spot preemption/Node eviction `DisruptionTarget` -> `Ignore` không tính vào `backoffLimit`)",
+        "Tự động sửa mã nguồn ứng dụng khi container trả về lỗi cú pháp",
+        "Chặn không cho Job chạy trên bất kỳ Spot Instance nào",
+        "Tăng giới hạn RAM của container thêm 50% mỗi lần Job bị OOMKilled"
+      ],
+      "answer": 0,
+      "explanation": "Trước đây mọi lần Pod chết đều tính chung vào `backoffLimit`. Với `podFailurePolicy`, bạn có thể cấu hình `action: Ignore` khi Pod bị `DisruptionTarget` (do thu hồi Spot Node hay drain bảo trì) để Job không bị đánh dấu thất bại oan, đồng thời `action: FailJob` ngay lập tức nếu gặp mã lỗi không thể phục hồi của ứng dụng."
+    },
+    {
+      "id": 123,
+      "category": "Workloads",
+      "difficulty": "basic",
+      "question": "Một `DaemonSet` chạy agent bảo mật/mạng quan trọng trên mọi Worker Node cần đội ngũ SRE kiểm soát việc nâng cấp thủ công trên từng Node một khi họ chủ động xóa Pod cũ, thay vì tự động cập nhật hàng loạt. Chiến lược `updateStrategy.type` nào phù hợp nhất?",
+      "options": [
+        "`Recreate`",
+        "`Canary`",
+        "`BlueGreen`",
+        "`OnDelete`"
+      ],
+      "answer": 3,
+      "explanation": "Với `updateStrategy.type: OnDelete`, sau khi bạn cập nhật spec của `DaemonSet`, các Pod cũ sẽ không tự động bị thay thế. Pod phiên bản mới chỉ được tạo trên một Node khi kỹ sư vận hành chủ động xóa Pod cũ trên Node đó, rất an toàn cho các thành phần hạ tầng nhạy cảm."
+    },
+    {
+      "id": 124,
+      "category": "Workloads",
+      "difficulty": "intermediate",
+      "question": "Trong cấu hình `PodSpec`, bật **`shareProcessNamespace: true`** thường được ứng dụng vào kịch bản thực tế nào?",
+      "options": [
+        "Chia sẻ chung ổ đĩa PersistentVolume giữa hai Pod chạy trên hai Node khác nhau",
+        "Cho phép container bên trong Pod truy cập trực tiếp vào danh sách tiến trình của máy chủ vật lý (Worker Node)",
+        "Cho phép một sidecar container (ví dụ reloader cập nhật file config) nhìn thấy PID và gửi tín hiệu như `SIGHUP` trực tiếp tới tiến trình chính (ví dụ Nginx) nằm ở container khác trong cùng Pod",
+        "Tăng tốc độ phân giải DNS giữa các container trong cùng Pod"
+      ],
+      "answer": 2,
+      "explanation": "Khi `shareProcessNamespace: true`, các container trong cùng một Pod dùng chung PID Namespace (và container `pause` giữ vai trò PID 1), cho phép sidecar gửi tín hiệu reload tới ứng dụng chính hoặc công cụ debug kiểm tra tiến trình của container ứng dụng mà không cần quyền `hostPID` nguy hiểm."
+    },
+    {
+      "id": 125,
+      "category": "Workloads",
+      "difficulty": "intermediate",
+      "question": "Trong `CronJob`, nếu cụm Control Plane gặp sự cố hoặc `CronJob` bị tạm dừng lâu khiến số lần chạy bị bỏ lỡ vượt quá **100 lần**, điều gì sẽ xảy ra theo cơ chế bảo vệ của `CronJob Controller`?",
+      "options": [
+        "CronJob tự động chạy dồn cả 100 Job cùng một lúc ngay khi cụm hồi phục",
+        "CronJob tự động bị xóa khỏi Kubernetes cluster",
+        "CronJob Controller ngừng lên lịch mới và ghi cảnh báo `Cannot determine if job needs to be started: Too many missed start time (> 100)`, trừ khi đặt `startingDeadlineSeconds` hợp lý để giới hạn cửa sổ đếm",
+        "CronJob chuyển sang chế độ chạy mỗi giờ một lần"
+      ],
+      "answer": 2,
+      "explanation": "Nếu không đặt `startingDeadlineSeconds`, CronJob Controller đếm số lần bỏ lỡ kể từ lần chạy gần nhất; nếu vượt 100 lần (ví dụ job chạy mỗi phút bị ngắt > 100 phút), nó sẽ từ chối lên lịch tiếp và báo lỗi. Đặt `startingDeadlineSeconds` giới hạn phạm vi đếm trong khoảng thời gian đó giúp CronJob hồi phục bình thường."
+    },
+    {
+      "id": 126,
+      "category": "Workloads",
+      "difficulty": "basic",
+      "question": "So với `Deployment` thuần của Kubernetes, công cụ Progressive Delivery như **Argo Rollouts** bổ sung năng lực triển khai production vượt trội nào?",
+      "options": [
+        "Thay thế hoàn toàn `kube-scheduler` để cấp phát CPU cho container",
+        "Hỗ trợ chiến lược **Canary** (dịch chuyển tỷ lệ traffic chính xác 5% -> 25% -> 100% qua Ingress/Gateway/Service Mesh) và **Blue-Green**, kết hợp kiểm tra metric tự động (`AnalysisTemplate`) để tự động rollback nếu tỷ lệ lỗi tăng",
+        "Cho phép chạy container Docker mà không cần Container Runtime trên Node",
+        "Tự động biên dịch mã nguồn Java/Go thành container image ngay trên Worker Node"
+      ],
+      "answer": 1,
+      "explanation": "Native `Deployment` chỉ hỗ trợ `RollingUpdate` theo số lượng Pod (không điều khiển tỷ lệ phần trăm traffic mịn và không tự phân tích metric lỗi để rollback). Argo Rollouts (hoặc Flagger) tích hợp với Prometheus/Datadog và Gateway API/Istio/NGINX để tự động hóa việc đánh giá và rollback Canary."
+    },
+    {
+      "id": 127,
+      "category": "Networking",
+      "difficulty": "advanced",
+      "question": "Khi chạy **Cilium** ở chế độ **kube-proxy replacement** sử dụng eBPF, cơ chế nào giúp kết nối từ Pod tới ClusterIP Service đạt hiệu năng cao và độ trễ thấp hơn hẳn `iptables` truyền thống?",
+      "options": [
+        "Cilium gắn chương trình eBPF ngay tại tầng **socket (`cgroup` connect/sendmsg hooks)** để dịch ClusterIP sang Pod IP đích bằng bảng băm **BPF Maps O(1)**, bỏ qua hoàn toàn tầng `netfilter`/`iptables` và gói tin DNAT trung gian",
+        "Cilium chuyển toàn bộ lưu lượng nội bộ qua một Ingress Controller trung tâm",
+        "Cilium tắt hoàn toàn giao thức TCP và chỉ dùng UDP cho mọi Service",
+        "Cilium gán chung một địa chỉ IP vật lý cho tất cả các Pod trên toàn cluster"
+      ],
+      "answer": 0,
+      "explanation": "Với Socket-Level Load Balancing trong eBPF, ngay khi ứng dụng gọi syscall `connect()` tới ClusterIP, chương trình eBPF tra cứu BPF Hash Map O(1) và đổi trực tiếp địa chỉ đích thành IP của backend Pod. Các gói tin TCP sau đó đi thẳng tới backend mà không phải đi qua chuỗi luật `netfilter`/`iptables` hay NAT từng gói tin."
+    },
+    {
+      "id": 128,
+      "category": "Networking",
+      "difficulty": "advanced",
+      "question": "Trên một cụm production lưu lượng cao (nhiều kết nối ngắn và truy vấn DNS UDP), kỹ sư phát hiện thông báo `nf_conntrack: table full, dropping packet` trong `dmesg` của Worker Node khiến kết nối mạng rớt ngẫu nhiên. Giải pháp kiến trúc triệt để nhất là kết hợp những biện pháp nào?",
+      "options": [
+        "Giảm số lượng replica của CoreDNS xuống 1 và tăng `ndots` lên 10",
+        "Tắt hoàn toàn `readinessProbe` trên tất cả các Pod ứng dụng",
+        "Đổi tất cả Service từ `ClusterIP` sang `NodePort`",
+        "Triển khai **NodeLocal DNSCache** (loại bỏ conntrack cho truy vấn DNS cục bộ), tinh chỉnh kích thước bảng `nf_conntrack_max` / timeout trên Node, hoặc chuyển sang dataplane **Cilium eBPF** không phụ thuộc `netfilter` conntrack"
+      ],
+      "answer": 3,
+      "explanation": "Mỗi truy vấn DNS UDP đi qua `kube-proxy` iptables đều tạo một bản ghi trong bảng `nf_conntrack` của kernel (tồn tại tới 30–180 giây). NodeLocal DNSCache thêm luật `NOTRACK` cho lưu lượng DNS tới IP link-local `169.254.20.10`, kết hợp tăng `nf_conntrack_max` hoặc dùng Cilium eBPF giúp giải quyết tận gốc tình trạng tràn conntrack."
+    },
+    {
+      "id": 129,
+      "category": "Networking",
+      "difficulty": "intermediate",
+      "question": "Kiến trúc **NodeLocal DNSCache** (chạy dưới dạng DaemonSet lắng nghe trên địa chỉ link-local như `169.254.20.10`) cải thiện hiệu năng và độ ổn định DNS trong cluster theo cơ chế nào?",
+      "options": [
+        "Thay thế hoàn toàn `kube-apiserver` trong việc lưu trữ danh sách Service",
+        "Tăng thời gian TTL của mọi bản ghi DNS trong cluster lên 24 giờ",
+        "Ghi cứng toàn bộ tên miền Internet vào file `/etc/hosts` của container lúc build image",
+        "Phục vụ trực tiếp truy vấn DNS từ bộ nhớ đệm ngay trên chính Worker Node (tránh nhảy qua mạng tới CoreDNS ở Node khác), dùng TCP khi cần chuyển tiếp lên CoreDNS và tránh tạo mục `conntrack` cho UDP cục bộ"
+      ],
+      "answer": 3,
+      "explanation": "NodeLocal DNSCache loại bỏ bước DNAT của `kube-proxy` trên đường DNS cục bộ (giảm mạnh race condition DNAT UDP và lỗi tràn `conntrack`), giảm độ trễ phân giải DNS cho các tên miền lặp lại và chỉ mở kết nối TCP bền vững lên CoreDNS khi cache miss."
+    },
+    {
+      "id": 130,
+      "category": "Networking",
+      "difficulty": "intermediate",
+      "question": "Từ Kubernetes 1.33 (GA), chế độ **`nftables`** của `kube-proxy` được phát triển để thay thế dần chế độ `iptables` truyền thống vì lý do kỹ thuật cốt lõi nào?",
+      "options": [
+        "`nftables` không cần Linux kernel mà chạy hoàn toàn trên không gian người dùng (userspace)",
+        "`nftables` tự động cấp chứng chỉ SSL/TLS từ Let's Encrypt cho mọi Service",
+        "`nftables` hỗ trợ cập nhật luật gia tăng (incremental updates) và tra cứu tập hợp/bản đồ O(1) thay vì phải tải lại toàn bộ hàng chục nghìn dòng quy tắc tuyến tính mỗi khi Endpoint thay đổi",
+        "`nftables` chỉ hoạt động trên các cụm Windows Server"
+      ],
+      "answer": 2,
+      "explanation": "Ở chế độ `iptables` cũ, mỗi khi một Pod thay đổi trạng thái trên cụm lớn, `kube-proxy` phải gọi `iptables-restore` nạp lại gần như toàn bộ bảng luật và định tuyến phải duyệt tuần tự O(N). Chế độ `nftables` hiện đại khắc phục cả hai điểm nghẽn này mà vẫn tích hợp sẵn ngay trong `kube-proxy`."
+    },
+    {
+      "id": 131,
+      "category": "Networking",
+      "difficulty": "intermediate",
+      "question": "Trong **Kubernetes Gateway API**, một `HTTPRoute` nằm ở namespace `edge` muốn định tuyến traffic tới một `Service` nằm ở namespace `payments`. Để tránh lỗ hổng vượt quyền liên namespace, đối tượng bảo mật nào PHẢI được tạo trong namespace `payments`?",
+      "options": [
+        "`NetworkPolicy`",
+        "`ReferenceGrant`",
+        "`PodSecurityPolicy`",
+        "`ServiceAccount`"
+      ],
+      "answer": 1,
+      "explanation": "Gateway API áp dụng nguyên tắc ủy quyền tường minh giữa các namespace: chủ sở hữu namespace đích (`payments`) phải chủ động tạo một `ReferenceGrant` cho phép `HTTPRoute` từ namespace `edge` được phép tham chiếu tới `Service` của mình (tương tự khi `Gateway` muốn tham chiếu `Secret` TLS ở namespace khác)."
+    },
+    {
+      "id": 132,
+      "category": "Networking",
+      "difficulty": "basic",
+      "question": "Trong **Gateway API**, làm thế nào để chia 90% lưu lượng HTTP cho `api-v1` và 10% lưu lượng cho `api-v2` một cách chuẩn hóa không phụ thuộc vào annotation riêng của từng nhà cung cấp Ingress?",
+      "options": [
+        "Khai báo cả hai Service trong danh sách `rules[].backendRefs` của đối tượng `HTTPRoute` với thuộc tính `weight: 90` và `weight: 10`",
+        "Tạo hai `Ingress` trùng host và thêm annotation `nginx.ingress.kubernetes.io/canary-weight`",
+        "Gắn nhãn `weight=10` trực tiếp lên các Pod của `api-v2`",
+        "Chỉnh sửa trường `spec.clusterIP` của hai Service cho giống nhau"
+      ],
+      "answer": 0,
+      "explanation": "Chia tải theo trọng số (weighted traffic splitting), định tuyến theo HTTP Header/Query Param và nhân bản traffic (`RequestMirror`) đều là các tính năng hạng nhất (first-class fields) được chuẩn hóa ngay trong đặc tả `HTTPRoute` của Gateway API."
+    },
+    {
+      "id": 133,
+      "category": "Networking",
+      "difficulty": "intermediate",
+      "question": "Trên cụm Kubernetes trải đều 3 Availability Zone trên AWS/GCP, một microservice A gọi microservice B hàng chục GB dữ liệu mỗi giờ khiến hóa đơn cước truyền dữ liệu liên vùng (Cross-AZ Data Transfer) tăng vọt. Tính năng nào của Kubernetes Service giúp ưu tiên giữ traffic nằm trong cùng AZ?",
+      "options": [
+        "Bật **Topology Aware Routing** (`trafficDistribution: PreferClose` hoặc annotation `service.kubernetes.io/topology-mode: Auto`)",
+        "Đặt `spec.type: ExternalName` cho Service B",
+        "Đặt `spec.sessionAffinity: ClientIP` cho Service B",
+        "Chuyển Service B sang `NodePort`"
+      ],
+      "answer": 0,
+      "explanation": "`trafficDistribution: PreferClose` (và cơ chế Topology Aware Routing trên EndpointSlices) chỉ dẫn `kube-proxy`/CNI ưu tiên định tuyến lưu lượng từ Pod nguồn tới các Endpoint nằm trong cùng Availability Zone (nếu có đủ năng lực), giảm mạnh cả độ trễ mạng lẫn chi phí Cross-AZ cloud egress."
+    },
+    {
+      "id": 134,
+      "category": "Networking",
+      "difficulty": "intermediate",
+      "question": "Khi nào bạn nên cấu hình **`spec.internalTrafficPolicy: Local`** trên một `ClusterIP` Service?",
+      "options": [
+        "Khi bạn muốn mở Service trực tiếp ra Internet công cộng",
+        "Khi bạn muốn vô hiệu hóa CoreDNS cho Service đó",
+        "Khi Service chỉ có duy nhất 1 Pod replica trên toàn bộ cluster",
+        "Khi Service trỏ tới các Pod chạy dưới dạng `DaemonSet` (như OpenTelemetry Collector, Fluent Bit hoặc cache cục bộ) và bạn muốn Pod trên mỗi Node chỉ gửi dữ liệu tới bản sao nằm trên **chính Node đó** thay vì đi qua mạng sang Node khác"
+      ],
+      "answer": 3,
+      "explanation": "`internalTrafficPolicy: Local` buộc lưu lượng nội bộ tới ClusterIP chỉ định tuyến về các Endpoint cục bộ trên cùng Worker Node (nếu Node không có Endpoint Ready thì lưu lượng bị drop). Điều này tối ưu băng thông mạng và độ trễ cho các agent `DaemonSet`."
+    },
+    {
+      "id": 135,
+      "category": "Networking",
+      "difficulty": "advanced",
+      "question": "Đội bảo mật yêu cầu chặn toàn bộ lưu lượng đi ra ngoài Internet (Egress) từ namespace `payment`, CHỈ cho phép các Pod gọi tới tên miền `api.stripe.com` qua cổng 443. Tại sao đối tượng `NetworkPolicy` chuẩn của Kubernetes **KHÔNG** thể đáp ứng trực tiếp yêu cầu này?",
+      "options": [
+        "Vì `NetworkPolicy` chuẩn của Kubernetes chỉ hỗ trợ lọc chiều `Ingress`, không hỗ trợ `Egress`",
+        "Vì `NetworkPolicy` không hỗ trợ cổng 443",
+        "Vì `NetworkPolicy` chuẩn chỉ hoạt động ở tầng L3/L4 theo nhãn Pod/Namespace hoặc dải IP `ipBlock` cố định, **không hỗ trợ lọc theo tên miền (FQDN/DNS)** (mà IP của các SaaS/CDN lại thay đổi liên tục) — cần dùng `CiliumNetworkPolicy` (`toFQDNs`) hoặc Egress Proxy",
+        "Vì `NetworkPolicy` chỉ chạy được trên cụm dùng `NodePort`"
+      ],
+      "answer": 2,
+      "explanation": "Kubernetes `networking.k8s.io/v1 NetworkPolicy` không có khái niệm lọc theo DNS/FQDN. Trong thực tế production, kỹ sư thường dùng `CiliumNetworkPolicy` với quy tắc `toFQDNs` (Cilium chặn và theo dõi phản hồi DNS để tự cập nhật bản đồ IP động trong eBPF) hoặc định tuyến qua một Egress Gateway/Proxy kiểm soát SNI."
+    },
+    {
+      "id": 136,
+      "category": "Networking",
+      "difficulty": "intermediate",
+      "question": "So sánh mô hình mạng CNI **Overlay (VXLAN/Geneve)** với mô hình **Underlay / Direct Routing (như AWS VPC CNI hoặc Calico BGP)**, đánh đổi đặc trưng của mỗi mô hình là gì?",
+      "options": [
+        "Overlay không hỗ trợ NetworkPolicy, còn Underlay hỗ trợ NetworkPolicy",
+        "Overlay tiết kiệm địa chỉ IP của mạng vật lý/VPC và dễ triển khai ở mọi hạ tầng nhưng chịu chi phí đóng gói gói tin (CPU & giảm MTU); Underlay đạt hiệu năng gần sát mạng vật lý (không đóng gói) nhưng tiêu thụ nhanh IP trong subnet VPC hoặc đòi hỏi cấu hình BGP trên router",
+        "Underlay chỉ hỗ trợ tối đa 10 Pod trên toàn bộ cluster",
+        "Overlay luôn nhanh hơn Underlay gấp 2 lần vì dùng chuẩn mã hóa phần cứng"
+      ],
+      "answer": 1,
+      "explanation": "Trong VPC CNI (EKS), mỗi Pod nhận trực tiếp một IP thuộc subnet VPC nên đạt tốc độ gốc và giao tiếp thẳng với dịch vụ AWS, nhưng dễ gặp bài toán cạn kiệt IP subnet (khắc phục bằng Prefix Delegation hoặc Secondary CIDR). Ngược lại, Overlay (VXLAN) cấp dải Pod CIDR riêng biệt không tốn IP VPC nhưng tốn thêm header 50 byte (giảm MTU) và CPU đóng gói."
+    },
+    {
+      "id": 137,
+      "category": "Networking",
+      "difficulty": "intermediate",
+      "question": "Trên AWS EKS dùng **AWS VPC CNI**, một EC2 instance loại `m6i.large` chỉ gắn được tối đa 3 ENI và mỗi ENI tối đa 10 IPv4, giới hạn số Pod tối đa trên Node dưới 30 Pod dù CPU/RAM vẫn còn thừa rất nhiều. Tính năng nào của AWS VPC CNI giúp tăng mạnh mật độ Pod trên mỗi Node?",
+      "options": [
+        "Tắt `kube-proxy` trên tất cả các Worker Node",
+        "Bật **Prefix Delegation** (gán các khối `/28` gồm 16 địa chỉ IPv4 cho mỗi slot IP trên ENI thay vì từng IP đơn lẻ)",
+        "Đặt `hostNetwork: true` cho tất cả các Pod ứng dụng",
+        "Chuyển tất cả các Deployment sang dùng `ExternalName` Service"
+      ],
+      "answer": 1,
+      "explanation": "Khi bật `ENABLE_PREFIX_DELEGATION=true` trên AWS VPC CNI (hỗ trợ EC2 Nitro), thay vì mỗi slot trên ENI chỉ gán 1 IPv4, AWS gán nguyên một tiền tố `/28` (16 IPv4). Nhờ đó một Node `m6i.large` có thể chạy tới 110 Pod thay vì bị kẹt ở mức 29 Pod."
+    },
+    {
+      "id": 138,
+      "category": "Networking",
+      "difficulty": "advanced",
+      "question": "So với kiến trúc Service Mesh truyền thống dùng **Sidecar Proxy** (tiêm một container Envoy vào mỗi Pod), kiến trúc **Sidecarless** (như **Istio Ambient Mode** hoặc **Cilium Service Mesh**) mang lại lợi ích vận hành và hiệu năng cốt lõi nào?",
+      "options": [
+        "Giảm mạnh tổng tiêu thụ RAM/CPU (vì proxy chạy chung ở cấp Node như `ztunnel` thay vì nhân bản hàng nghìn container Envoy) và cho phép nâng cấp/vá lỗi lớp Mesh mà **không cần khởi động lại Pod ứng dụng**",
+        "Loại bỏ hoàn toàn nhu cầu mã hóa mTLS giữa các dịch vụ",
+        "Cho phép bỏ qua bước thiết lập Service và CoreDNS trong Kubernetes",
+        "Thay thế hoàn toàn `etcd` trong việc lưu trữ trạng thái của cluster"
+      ],
+      "answer": 0,
+      "explanation": "Với hàng nghìn Pod, mỗi Envoy sidecar tốn 50–150MB RAM và mỗi lần vá CVE cho Envoy đòi hỏi restart toàn bộ ứng dụng. Kiến trúc Sidecarless tách xử lý mTLS tầng L4 xuống agent cấp Node (`ztunnel` hoặc eBPF/WireGuard) và chỉ dùng Waypoint Proxy tập trung khi thực sự cần tính năng L7."
+    },
+    {
+      "id": 139,
+      "category": "Networking",
+      "difficulty": "basic",
+      "question": "Khi triển khai một cụm StatefulSet như Cassandra, Zookeeper hoặc RabbitMQ cần các thành viên tự phát hiện và bầu chọn lẫn nhau ngay lúc khởi động (trước khi `readinessProbe` báo thành công), bạn cần bật trường nào trên **Headless Service**?",
+      "options": [
+        "`spec.externalTrafficPolicy: Local`",
+        "`spec.sessionAffinity: ClientIP`",
+        "`spec.allocateLoadBalancerNodePorts: false`",
+        "`spec.publishNotReadyAddresses: true`"
+      ],
+      "answer": 3,
+      "explanation": "Mặc định một Pod chưa `Ready` sẽ không được xuất bản bản ghi DNS A trong Headless Service, gây bế tắc (chicken-and-egg) khi các node cơ sở dữ liệu cần nhìn thấy nhau qua DNS để lập cụm thì mới báo `Ready`. Đặt `publishNotReadyAddresses: true` đưa cả các Pod chưa Ready vào DNS và EndpointSlice."
+    },
+    {
+      "id": 140,
+      "category": "Networking",
+      "difficulty": "basic",
+      "question": "Tại sao cấu hình **`spec.sessionAffinity: ClientIP`** trên một Kubernetes `Service` thường KHÔNG giữ được phiên (sticky session) theo từng người dùng cuối khi lưu lượng đi qua một Ingress Controller hoặc NAT Gateway?",
+      "options": [
+        "Vì `kube-proxy` chỉ hỗ trợ sticky session cho giao thức UDP",
+        "Vì Kubernetes tự động xóa cấu hình `sessionAffinity` sau 60 giây",
+        "Vì toàn bộ request từ nhiều người dùng khác nhau đi qua Ingress/NAT đều mang **cùng một địa chỉ IP nguồn** của Proxy/NAT, khiến `Service` dồn toàn bộ tải vào một Pod backend duy nhất thay vì phân tách theo từng phiên người dùng",
+        "Vì `sessionAffinity: ClientIP` chỉ hoạt động với Headless Service"
+      ],
+      "answer": 2,
+      "explanation": "`Service` hoạt động ở tầng L4 nên chỉ nhìn thấy IP nguồn của hop liền trước (thường là Ingress Controller hoặc SNAT IP). Để sticky session chính xác cho từng người dùng web, cần cấu hình cookie-based affinity ở tầng L7 (Ingress/Gateway API) hoặc tốt nhất là thiết kế ứng dụng stateless lưu session trên Redis."
+    },
+    {
+      "id": 141,
+      "category": "Config & Storage",
+      "difficulty": "advanced",
+      "question": "Khi cấu hình mã hóa `Secret` lưu trữ trên đĩa (Encryption at Rest) trong `etcd` bằng `EncryptionConfiguration`, tại sao nhà cung cấp **`kms` (v2)** được khuyến nghị cao hơn hẳn so với `aescbc` tĩnh trên file cấu hình Control Plane?",
+      "options": [
+        "Vì `aescbc` không mã hóa được dữ liệu dạng JSON",
+        "Vì KMS v2 nén dung lượng Secret giảm xuống còn 1/10",
+        "Vì **KMS v2** dùng mô hình **Envelope Encryption** (mã hóa dữ liệu bằng DEK cục bộ và bọc DEK bằng KEK lưu an toàn ngoài cluster trên AWS KMS/GCP KMS/Vault), không để lộ khóa gốc dạng plaintext trên ổ đĩa Control Plane và hỗ trợ xoay vòng khóa tự động không cần restart API Server",
+        "Vì KMS v2 tự động biến Secret thành ConfigMap để tăng tốc độ đọc"
+      ],
+      "answer": 2,
+      "explanation": "Với `aescbc`, khóa mã hóa nằm trực tiếp dạng base64 trong file cấu hình trên Control Plane node (ai chiếm được máy chủ hoặc backup đĩa đều giải mã được `etcd`). KMS v2 giữ khóa gốc (KEK) bên ngoài trong HSM/Cloud KMS và dùng DEK xoay vòng tự động với độ trễ cực thấp nhờ cơ chế sinh khóa cục bộ từ K8s 1.29 (GA)."
+    },
+    {
+      "id": 142,
+      "category": "Config & Storage",
+      "difficulty": "basic",
+      "question": "Giới hạn kích thước tối đa khuyến nghị (và thực tế do `etcd` quy định) cho một đối tượng `ConfigMap` hoặc `Secret` đơn lẻ trong Kubernetes là bao nhiêu?",
+      "options": [
+        "64 KiB",
+        "1 MiB (vì giới hạn kích thước request mặc định của `etcd` là 1.5 MiB)",
+        "100 MiB",
+        "Không có giới hạn, phụ thuộc hoàn toàn vào dung lượng RAM của Worker Node"
+      ],
+      "answer": 1,
+      "explanation": "Một đối tượng `ConfigMap`/`Secret` không thể vượt quá **1 MiB** (do `etcd` giới hạn kích thước mỗi key-value mặc định 1.5 MiB). Nếu cần nạp tập dữ liệu lớn (model AI, tài sản tĩnh, dump SQL), hãy dùng PersistentVolume, Object Storage (S3/GCS) hoặc OCI image/init container thay vì nhồi vào ConfigMap."
+    },
+    {
+      "id": 143,
+      "category": "Config & Storage",
+      "difficulty": "intermediate",
+      "question": "Điều gì xảy ra nếu bạn gắn một volume `emptyDir` với cấu hình **`medium: Memory`** (tmpfs trong RAM) và ứng dụng bên trong container ghi 600Mi dữ liệu vào thư mục đó, trong khi container chỉ có `resources.limits.memory: 512Mi`?",
+      "options": [
+        "Dung lượng ghi vào `emptyDir` (tmpfs) **được tính trực tiếp vào mức tiêu thụ bộ nhớ cgroup của container**, khiến container vượt giới hạn 512Mi và bị kernel tiêu diệt (**OOMKilled**)",
+        "Dữ liệu tự động tràn sang ổ đĩa SSD của Worker Node mà không ảnh hưởng gì",
+        "Kubernetes tự động tăng `limits.memory` của container lên 1Gi",
+        "`kubelet` chỉ ghi cảnh báo trong event nhưng vẫn cho container chạy bình thường"
+      ],
+      "answer": 0,
+      "explanation": "`emptyDir` với `medium: Memory` dùng `tmpfs` (RAM), và bộ nhớ `tmpfs` được hạch toán trực tiếp vào `memory.usage_in_bytes` của Pod/Container cgroup. Vì vậy luôn phải cộng dự trù dung lượng `emptyDir` (và đặt `sizeLimit`) vào `resources.limits.memory` để tránh OOMKilled bất ngờ."
+    },
+    {
+      "id": 144,
+      "category": "Config & Storage",
+      "difficulty": "intermediate",
+      "question": "Một Pod cơ sở dữ liệu gắn một PersistentVolume nặng 500GB chứa hàng triệu file nhỏ và khai báo `securityContext.fsGroup: 1000`. Mỗi lần Pod khởi động lại phải mất tới 10 phút kẹt ở `ContainerCreating` do `kubelet` chạy `chown/chmod` đệ quy trên toàn bộ triệu file. Cấu hình nào giải quyết triệt để nút thắt này?",
+      "options": [
+        "Đổi `accessModes` của PVC sang `ReadOnlyMany`",
+        "Tăng `terminationGracePeriodSeconds` lên 600 giây",
+        "Xóa `readinessProbe` của container cơ sở dữ liệu",
+        "Đặt `spec.securityContext.fsGroupChangePolicy: OnRootMismatch`"
+      ],
+      "answer": 3,
+      "explanation": "Mặc định `fsGroupChangePolicy: Always` buộc `kubelet` duyệt đệ quy đổi quyền sở hữu toàn bộ cây thư mục trên volume mỗi lần mount Pod. Đặt `fsGroupChangePolicy: OnRootMismatch` chỉ thực hiện đổi quyền đệ quy nếu thư mục gốc của volume chưa khớp với `fsGroup`, giúp thời gian khởi động giảm từ hàng chục phút xuống còn vài giây."
+    },
+    {
+      "id": 145,
+      "category": "Config & Storage",
+      "difficulty": "intermediate",
+      "question": "Sự khác biệt chính xác giữa **`ReadWriteOnce (RWO)`** và **`ReadWriteOncePod (RWOP)`** (GA từ Kubernetes 1.29) là gì?",
+      "options": [
+        "`RWO` chỉ cho phép đọc, còn `RWOP` cho phép cả đọc và ghi",
+        "`RWOP` chỉ hoạt động với `emptyDir`, không hỗ trợ CSI PersistentVolume",
+        "`RWOP` cho phép nhiều Pod trên các Node khác nhau cùng ghi song song như NFS",
+        "`RWO` cho phép nhiều Pod nằm trên **cùng một Worker Node** cùng mount đồng thời một volume; trong khi `RWOP` đảm bảo tại một thời điểm chỉ có **duy nhất một Pod** trên toàn bộ cluster được phép mount volume đó"
+      ],
+      "answer": 3,
+      "explanation": "RWO ràng buộc ở mức Node (hai Pod cùng chạy trên 1 Node vẫn có thể cùng mount và ghi đè hỏng dữ liệu nhau). `ReadWriteOncePod` siết chặt bảo vệ ở mức Pod duy nhất trên toàn cụm, đặc biệt an toàn cho các workload đơn bản sao cực kỳ nhạy cảm với ghi đồng thời."
+    },
+    {
+      "id": 146,
+      "category": "Config & Storage",
+      "difficulty": "advanced",
+      "question": "Một Deployment có `replicas: 1` dùng `RollingUpdate` gắn một AWS EBS PVC (`ReadWriteOnce`). Khi deploy phiên bản mới, Pod mới được đặt sang Worker Node B và bị kẹt mãi ở trạng thái `ContainerCreating` với event **`Multi-Attach error for volume \"pvc-xxx\": Volume is already exclusively attached to one node`**. Nguyên nhân gốc rễ và cách khắc phục đúng là gì?",
+      "options": [
+        "Do EBS bị đầy dung lượng; cần mở rộng dung lượng PVC lên gấp đôi",
+        "Do thiếu `StorageClass` có `allowVolumeExpansion: true`",
+        "Do chiến lược `RollingUpdate` mặc định tạo Pod mới trên Node B trước khi xóa Pod cũ trên Node A, trong khi đĩa EBS `RWO` không thể gắn đồng thời vào 2 Node khác nhau; khắc phục bằng cách đổi Deployment sang `strategy.type: Recreate` (hoặc dùng `maxSurge: 0, maxUnavailable: 1`, hay `StatefulSet`)",
+        "Do Pod mới thiếu quyền RBAC đọc `PersistentVolume`"
+      ],
+      "answer": 2,
+      "explanation": "Đĩa block storage như AWS EBS/GCP PD chỉ gắn được vào 1 máy chủ tại một thời điểm. Khi `RollingUpdate` chạy với `maxSurge: 1` trên Deployment 1 replica, Pod mới tạo ra trên Node khác sẽ không thể attach đĩa chừng nào Pod cũ chưa bị xóa và detach đĩa xong. Đổi sang `Recreate` hoặc `maxSurge: 0` giải quyết ngay lỗi Multi-Attach."
+    },
+    {
+      "id": 147,
+      "category": "Config & Storage",
+      "difficulty": "intermediate",
+      "question": "Trong kiến trúc sao lưu dữ liệu trạng thái chuẩn trên Kubernetes, bộ ba đối tượng **`VolumeSnapshotClass`**, **`VolumeSnapshot`** và **`VolumeSnapshotContent`** tương ứng với mô hình quen thuộc nào của Persistent Storage?",
+      "options": [
+        "Tương ứng với `Deployment`, `ReplicaSet` và `Pod`",
+        "Tương ứng 1-1 với bộ ba `StorageClass`, `PersistentVolumeClaim (PVC)` và `PersistentVolume (PV)` — cho phép chụp ảnh đĩa tức thời ở tầng CSI driver và khôi phục bằng cách khai báo `dataSource` trên PVC mới",
+        "Tương ứng với `IngressClass`, `Ingress` và `Service`",
+        "Tương ứng với `Role`, `ClusterRole` và `RoleBinding`"
+      ],
+      "answer": 1,
+      "explanation": "CSI Volume Snapshotting mô phỏng chính xác mẫu tách biệt quản trị viên / người dùng của PV-PVC: Admin tạo `VolumeSnapshotClass`, người dùng/Velero tạo `VolumeSnapshot` (yêu cầu chụp snapshot một PVC), và CSI tạo `VolumeSnapshotContent` đại diện cho bản snapshot vật lý trên hệ thống lưu trữ."
+    },
+    {
+      "id": 148,
+      "category": "Config & Storage",
+      "difficulty": "basic",
+      "question": "Để ngăn một container ghi log hoặc file tạm vô tội vạ làm đầy ổ cứng của Worker Node (gây trạng thái `DiskPressure` và dẫn đến việc `kubelet` đuổi hàng loạt Pod vô tội khác), hai cấu hình bảo vệ nào nên được đặt trên Pod/Container?",
+      "options": [
+        "Đặt `resources.limits.ephemeral-storage` trên container và `sizeLimit` trên volume `emptyDir`",
+        "Đặt `resources.limits.cpu` thật thấp để container ghi chậm lại",
+        "Đặt `readOnlyRootFilesystem: false` trên container",
+        "Đặt `imagePullPolicy: Always` cho mọi container"
+      ],
+      "answer": 0,
+      "explanation": "Khi container có `limits.ephemeral-storage` (hoặc `emptyDir.sizeLimit`), `kubelet` liên tục giám sát dung lượng lớp ghi container + log + emptyDir và chỉ evict đúng Pod vi phạm ngay khi vượt ngưỡng, bảo vệ an toàn cho ổ đĩa chung của Worker Node."
+    },
+    {
+      "id": 149,
+      "category": "Config & Storage",
+      "difficulty": "intermediate",
+      "question": "Khi nào bạn nên chọn **Local Persistent Volume** (`local` PV kết hợp `WaitForFirstConsumer`) thay vì **`hostPath`** cho cơ sở dữ liệu hiệu năng cực cao (như ScyllaDB, Kafka, TiKV) chạy trên ổ NVMe gắn trực tiếp vào máy chủ?",
+      "options": [
+        "Vì `Local Persistent Volume` tích hợp thông tin `nodeAffinity` giúp `kube-scheduler` **luôn biết đặt lại Pod lên đúng Worker Node chứa dữ liệu** sau khi Pod bị tạo lại, còn `hostPath` hoàn toàn không được scheduler nhận diện vị trí dữ liệu",
+        "Vì `hostPath` không thể đọc ghi dữ liệu dạng nhị phân",
+        "Vì `Local Persistent Volume` tự động nhân bản dữ liệu sang 3 Node khác theo thời gian thực",
+        "Vì `Local Persistent Volume` không cần sử dụng PVC"
+      ],
+      "answer": 0,
+      "explanation": "`hostPath` tiềm ẩn rủi ro bảo mật cao và nếu Pod bị reschedule sang Node khác sẽ thấy một thư mục rỗng hoàn toàn. `Local Persistent Volume` gắn ràng buộc `nodeAffinity` với PVC, đảm bảo scheduler luôn đưa Pod về đúng Node chứa ổ NVMe dữ liệu của nó (dữ liệu vẫn cần cơ chế replication ở tầng ứng dụng như Kafka/ScyllaDB để chống hỏng Node)."
+    },
+    {
+      "id": 150,
+      "category": "Config & Storage",
+      "difficulty": "basic",
+      "question": "Loại Volume **`projected`** trong Kubernetes PodSpec cho phép thực hiện điều gì một cách gọn gàng?",
+      "options": [
+        "Tự động mở rộng dung lượng đĩa EBS khi sử dụng vượt 80%",
+        "Sao chép image từ Docker Hub vào đĩa cục bộ của Node",
+        "Phát sóng (broadcast) nội dung một file tới tất cả các Pod trong cluster",
+        "Gộp nhiều nguồn cấu hình/dữ liệu khác nhau (`secret`, `configMap`, `downwardAPI`, `serviceAccountToken`) vào cùng một thư mục mount duy nhất bên trong container"
+      ],
+      "answer": 3,
+      "explanation": "`projected` volume giúp kết hợp linh hoạt nhiều nguồn dữ liệu vào chung một đường dẫn mount. Chính Kubernetes hiện đại cũng dùng `projected` volume để gắn `serviceAccountToken` có thời hạn ngắn, chứng chỉ `ca.crt` và tên `namespace` vào `/var/run/secrets/kubernetes.io/serviceaccount`."
+    },
+    {
+      "id": 151,
+      "category": "Config & Storage",
+      "difficulty": "advanced",
+      "question": "So với **External Secrets Operator (ESO)** (đồng bộ secret từ Vault/AWS Secrets Manager về thành đối tượng `Secret` trong `etcd`), **Secrets Store CSI Driver** (ở chế độ không bật `secretObjects` sync) có đặc điểm bảo mật khác biệt nào?",
+      "options": [
+        "Secrets Store CSI Driver lưu mật khẩu dưới dạng plaintext trong ConfigMap",
+        "Secrets Store CSI Driver không cần xác thực IAM/OIDC khi kết nối AWS Secrets Manager",
+        "Secrets Store CSI Driver gắn trực tiếp mật khẩu từ Vault/KMS vào bộ nhớ `tmpfs` của Pod lúc khởi chạy thông qua CSI Ephemeral Volume mà **không bao giờ lưu bản sao `Secret` vào `etcd`**",
+        "Secrets Store CSI Driver tự động mã hóa toàn bộ lưu lượng HTTP của ứng dụng"
+      ],
+      "answer": 2,
+      "explanation": "Bằng cách mount trực tiếp vào `tmpfs` của Pod mà không tạo đối tượng `Secret` trong Kubernetes API, Secrets Store CSI Driver loại bỏ hoàn toàn bề mặt tấn công từ `etcd` hoặc quyền RBAC `get secrets`. Tuy nhiên, ứng dụng cần đọc secret từ file mount (thay vì biến môi trường từ K8s Secret)."
+    },
+    {
+      "id": 152,
+      "category": "Config & Storage",
+      "difficulty": "basic",
+      "question": "Tại sao bạn nên đặt trường **`subPath`** rất thận trọng khi mount một file đơn lẻ từ `ConfigMap` vào container (ví dụ `/etc/nginx/nginx.conf`)?",
+      "options": [
+        "Vì container sẽ không thể khởi động nếu `ConfigMap` có nhiều hơn 2 khóa",
+        "Vì volume mount có sử dụng `subPath` sẽ **không nhận được cập nhật tự động** khi `ConfigMap` thay đổi (buộc phải khởi động lại Pod để nạp cấu hình mới)",
+        "Vì `subPath` chỉ hoạt động với `Secret`, không hoạt động với `ConfigMap`",
+        "Vì `subPath` tự động cấp quyền `root` cho tiến trình đọc file"
+      ],
+      "answer": 1,
+      "explanation": "Kubernetes cập nhật `ConfigMap` tự động bằng cách đổi symlink nguyên tử (`..data`) ở cấp thư mục mount. Khi dùng `subPath`, kubelet bind-mount thẳng file cụ thể bên trong thư mục đó nên không theo dõi được thay đổi symlink, khiến file trong container giữ nguyên nội dung cũ cho tới khi Pod bị tạo lại."
+    },
+    {
+      "id": 153,
+      "category": "Scheduling & Scaling",
+      "difficulty": "basic",
+      "question": "Hai giai đoạn chính tuần tự mà **`kube-scheduler`** thực hiện để chọn ra Worker Node tốt nhất cho một Pod mới là gì?",
+      "options": [
+        "**Eviction** (đuổi bớt Pod cũ) -> **Compaction** (nén dữ liệu etcd)",
+        "**Filtering** (lọc ra các Node khả thi đáp ứng đủ requests, Taints, NodeAffinity, Volume) -> **Scoring** (chấm điểm các Node khả thi và chọn Node có tổng điểm cao nhất để Bind)",
+        "**Authentication** (xác thực người dùng) -> **Authorization** (kiểm tra RBAC)",
+        "**Image Pulling** (tải container image) -> **Probing** (chạy readinessProbe)"
+      ],
+      "answer": 1,
+      "explanation": "Trong chu trình lập lịch (Scheduling Cycle), `kube-scheduler` chạy các plugin `Filter` để loại bỏ mọi Node không đủ điều kiện; nếu không còn Node nào thì Pod giữ trạng thái `Pending` (hoặc kích hoạt Preemption). Các Node vượt qua vòng lọc được chấm điểm qua các plugin `Score` (ví dụ cân bằng tài nguyên, trải đều topology, ưu tiên Node đã có sẵn image) trước khi thực hiện `Bind`."
+    },
+    {
+      "id": 154,
+      "category": "Scheduling & Scaling",
+      "difficulty": "intermediate",
+      "question": "Trong `HorizontalPodAutoscaler` (`autoscaling/v2`), khối cấu hình **`spec.behavior.scaleDown.stabilizationWindowSeconds: 300`** giúp giải quyết hiện tượng vận hành nào?",
+      "options": [
+        "Chống hiện tượng **scale dao động liên tục (thrashing/flapping)** khi lưu lượng lên xuống thất thường bằng cách lấy mức replica đề xuất lớn nhất trong suốt cửa sổ 300 giây gần nhất trước khi quyết định thu nhỏ số Pod",
+        "Buộc Pod mới phải đợi 300 giây sau khi tạo mới được nhận traffic",
+        "Tăng giới hạn số Pod tối đa lên 300 replica",
+        "Ngăn không cho HPA scale up trong 300 giây đầu tiên sau khi triển khai"
+      ],
+      "answer": 0,
+      "explanation": "Nếu không có `stabilizationWindowSeconds` hợp lý khi thu nhỏ (mặc định là 300s cho `scaleDown`, 0s cho `scaleUp`), một nhịp giảm tải ngắn 30 giây có thể khiến HPA lập tức tắt bớt Pod ngay trước đợt tải mới ập tới. Ngoài ra `behavior` còn cho phép giới hạn tốc độ giảm (ví dụ tối đa 10% số Pod mỗi 60 giây)."
+    },
+    {
+      "id": 155,
+      "category": "Scheduling & Scaling",
+      "difficulty": "advanced",
+      "question": "Điều gì xảy ra nếu bạn bật đồng thời cả **HPA** (dựa trên CPU) và **VPA** ở chế độ `Auto`/`Recreate` (cũng điều chỉnh CPU) cho cùng một Deployment, và cách kết hợp an toàn trong production là gì?",
+      "options": [
+        "Chúng phối hợp hoàn hảo giúp tiết kiệm 90% chi phí mà không cần cấu hình thêm",
+        "VPA sẽ tự động tắt HPA ngay khi khởi chạy",
+        "`kube-apiserver` sẽ từ chối không cho tạo đồng thời HPA và VPA trên cùng một namespace",
+        "Hai bộ điều khiển sẽ **xung đột và gây dao động phá hủy lẫn nhau** (HPA tăng số Pod khi CPU cao trong lúc VPA lại tăng CPU request rồi khởi động lại Pod); cách kết hợp an toàn là dùng VPA ở chế độ **`Off`** (chỉ lấy khuyến nghị) hoặc để HPA scale theo **Custom/External metric** (như RPS/Queue lag) còn VPA tinh chỉnh CPU/Memory"
+      ],
+      "answer": 3,
+      "explanation": "HPA tính tỷ lệ sử dụng CPU so với `requests.cpu`. Khi VPA thay đổi `requests.cpu` của cùng một Deployment, công thức của HPA bị nhiễu liên tục dẫn đến vòng lặp scale vô tận. Chỉ nên kết hợp khi chúng theo dõi hai loại metric độc lập (ví dụ HPA theo HTTP RPS/Kafka lag, VPA theo CPU/RAM) hoặc đặt VPA ở `updateMode: Off` để lập báo cáo right-sizing."
+    },
+    {
+      "id": 156,
+      "category": "Scheduling & Scaling",
+      "difficulty": "advanced",
+      "question": "Một ứng dụng viết bằng Go (đa luồng) đặt `resources.limits.cpu: 1000m` (1 core) trên Worker Node 16 core. Dù biểu đồ Prometheus chỉ báo mức dùng CPU trung bình khoảng 35%, độ trễ P99 của ứng dụng vẫn vọt lên hàng trăm mili-giây và metric `container_cpu_cfs_throttled_periods_total` tăng rất cao. Nguyên nhân cơ chế Linux CFS phía sau là gì?",
+      "options": [
+        "Do Worker Node bị hỏng card mạng",
+        "Do Kubernetes giới hạn mỗi container Go chỉ được mở tối đa 1 goroutine",
+        "Do quota CPU mặc định được cấp phát theo chu kỳ **100ms (`cfs_period_us`)**; ứng dụng đa luồng có thể dùng hết sạch hạn mức 100ms CPU-time chỉ trong 15ms thực tế (chạy song song trên 7 core) rồi bị kernel **đóng băng (throttle) suốt 85ms còn lại** của chu kỳ dù mức trung bình vẫn thấp",
+        "Do `limits.cpu: 1000m` khiến container bị OOMKilled liên tục"
+      ],
+      "answer": 2,
+      "explanation": "Linux CFS (Completely Fair Scheduler) tính tổng thời gian CPU trên tất cả các luồng trong mỗi cửa sổ 100ms. Một tiến trình chạy 8 luồng bùng nổ đồng thời có thể tiêu sạch quota 100ms chỉ trong 12.5ms thời gian thực, sau đó toàn bộ tiến trình bị treo tới hết chu kỳ 100ms, tạo ra đuôi độ trễ (tail latency) rất tệ."
+    },
+    {
+      "id": 157,
+      "category": "Scheduling & Scaling",
+      "difficulty": "intermediate",
+      "question": "So với **Cluster Autoscaler (CAS)** truyền thống trên AWS EKS, **Karpenter** mang lại những ưu thế kiến trúc vượt trội nào trong việc mở rộng hạ tầng Node?",
+      "options": [
+        "Karpenter không cần cài đặt `kubelet` trên các Worker Node mới",
+        "Karpenter chỉ tạo được Spot Instance, không hỗ trợ On-Demand Instance",
+        "Karpenter bỏ qua lớp AWS Auto Scaling Group cứng nhắc, gọi thẳng EC2 Fleet API để chọn đúng loại instance tối ưu nhất theo nhu cầu thực tế của Pod đang `Pending` (tốc độ sẵn sàng nhanh ~30–60s) và chủ động **Consolidation** (gom Pod / hạ cỡ instance) để giảm chi phí liên tục",
+        "Karpenter thay thế hoàn toàn HPA để tự tăng giảm số lượng Pod replica"
+      ],
+      "answer": 2,
+      "explanation": "Cluster Autoscaler phải mở rộng dựa trên các NodeGroup/ASG định nghĩa sẵn (cứng nhắc về kích cỡ instance, chậm hơn vì qua lớp ASG và hạn chế khả năng tối ưu bin-packing). Karpenter linh hoạt chọn từ hàng trăm kiểu instance phù hợp nhất (On-Demand lẫn Spot) theo `NodePool` và tự động thay thế node lãng phí bằng node nhỏ hơn/rẻ hơn."
+    },
+    {
+      "id": 158,
+      "category": "Scheduling & Scaling",
+      "difficulty": "intermediate",
+      "question": "Bạn vừa tạo một `ResourceQuota` giới hạn tổng `requests.cpu` và `requests.memory` trong namespace `team-a`. Sau đó, một developer tạo một `Deployment` mới (trong Pod template **không** khai báo `resources.requests/limits`), nhưng `kubectl apply` vẫn báo thành công dù **không có bất kỳ Pod nào được tạo ra**. Nguyên nhân là gì và đối tượng nào giúp phòng tránh tình huống này?",
+      "options": [
+        "Do `kube-scheduler` bị sập; cần khởi động lại Control Plane",
+        "Vì khi namespace có `ResourceQuota` cho CPU/Memory, mọi Pod bắt buộc phải có `requests/limits` nên ReplicaSet bị từ chối khi tạo Pod; cấu hình thêm **`LimitRange`** trong namespace sẽ tự động gán giá trị `defaultRequest`/`default` cho các container quên khai báo",
+        "Do Deployment thiếu `Service` đi kèm",
+        "Do `ResourceQuota` chỉ áp dụng cho `StatefulSet`, không áp dụng cho `Deployment`"
+      ],
+      "answer": 1,
+      "explanation": "Lệnh `kubectl apply` chỉ tạo object `Deployment` (không trực tiếp tiêu thụ quota) nên vẫn trả về thành công; nhưng ở hậu trường `ReplicaSet Controller` tạo Pod bị `ResourceQuota` Admission Controller từ chối (`must specify limits.cpu...`). `LimitRange` tự động điền giá trị mặc định lúc Admission giúp tránh lỗi im lặng này."
+    },
+    {
+      "id": 159,
+      "category": "Scheduling & Scaling",
+      "difficulty": "intermediate",
+      "question": "Một cụm có 3 Node đang chạy đầy 90% tải. Bạn bổ sung thêm 2 Node mới tinh (0% tải), nhưng sau 30 phút các Pod đang chạy trên 3 Node cũ vẫn giữ nguyên không tự dịch chuyển sang 2 Node mới. Tại sao và thành phần bổ sung nào của hệ sinh thái Kubernetes giải quyết việc cân bằng lại này?",
+      "options": [
+        "Vì `kube-scheduler` **chỉ lập lịch cho các Pod mới (`Pending`)**, không bao giờ tự di chuyển Pod đã đang chạy; cần triển khai **Kubernetes Descheduler** để định kỳ phát hiện lệch tải/vi phạm topology và evict có kiểm soát (tôn trọng PDB) cho scheduler đặt lại Pod lên Node mới",
+        "Vì `kube-scheduler` bị lỗi cache; cần restart `kube-scheduler` để nó tự di chuyển Pod",
+        "Vì các Node mới chưa được gán `ExternalIP`",
+        "Vì Kubernetes cấm không cho chạy quá 3 Worker Node cùng lúc"
+      ],
+      "answer": 0,
+      "explanation": "`kube-scheduler` chỉ ra quyết định tại thời điểm bind Pod lần đầu. Khi trạng thái cụm thay đổi theo thời gian (thêm Node mới, đổi label/taint, Pod chết không đều), **Descheduler** sẽ kiểm tra các chính sách (như `LowNodeUtilization`, `RemovePodsViolatingTopologySpreadConstraint`) và evict Pod an toàn theo PDB để tái phân bổ."
+    },
+    {
+      "id": 160,
+      "category": "Scheduling & Scaling",
+      "difficulty": "intermediate",
+      "question": "Một kỹ sư đặt `PodDisruptionBudget (PDB)` với cấu hình **`minAvailable: 1`** (hoặc `maxUnavailable: 0`) cho một ứng dụng chỉ có **`replicas: 1`**. Rủi ro vận hành nghiêm trọng nào sẽ xảy ra?",
+      "options": [
+        "Ứng dụng sẽ tự động bị scale lên thành 2 replica",
+        "PDB không có bất kỳ tác dụng nào khi `replicas: 1`",
+        "Pod sẽ bị `kubelet` xóa ngay lập tức mỗi 5 phút",
+        "PDB sẽ **chặn vô thời hạn** mọi thao tác bảo trì tự nguyện như `kubectl drain`, nâng cấp Worker Node (EKS/GKE Managed Node Group upgrade) và thu gọn Node của Cluster Autoscaler/Karpenter vì không thể đuổi Pod duy nhất đó ra khỏi Node"
+      ],
+      "answer": 3,
+      "explanation": "Với `replicas: 1` và `minAvailable: 1`, ngân sách gián đoạn cho phép (`disruptionsAllowed`) luôn bằng `0`. Mọi lệnh `drain` hay quy trình nâng cấp cụm tự động sẽ bị kẹt cứng chờ đợi mãi mãi. PDB chỉ nên áp dụng cho workload có >= 2 replica với `minAvailable < replicas` (hoặc `maxUnavailable >= 1`)."
+    },
+    {
+      "id": 161,
+      "category": "Scheduling & Scaling",
+      "difficulty": "basic",
+      "question": "Trong `topologySpreadConstraints`, sự khác biệt giữa **`whenUnsatisfiable: DoNotSchedule`** và **`whenUnsatisfiable: ScheduleAnyway`** khi không thể giữ độ lệch `maxSkew: 1` giữa các Availability Zone là gì?",
+      "options": [
+        "Hai tùy chọn này hoạt động giống hệt nhau nếu cụm có 3 Zone",
+        "`DoNotSchedule` tự động xóa Pod cũ ở Zone khác, còn `ScheduleAnyway` thì không",
+        "`ScheduleAnyway` bỏ qua hoàn toàn cả CPU và Memory requests khi lập lịch",
+        "`DoNotSchedule` là ràng buộc cứng (giữ Pod ở trạng thái `Pending` nếu đặt vào sẽ vượt `maxSkew`); `ScheduleAnyway` là ràng buộc mềm (vẫn cho phép lập lịch nhưng ưu tiên chấm điểm cao nhất cho Zone có ít Pod nhất để giảm độ lệch)"
+      ],
+      "answer": 3,
+      "explanation": "`DoNotSchedule` đảm bảo tính sẵn sàng phân tán nghiêm ngặt (chấp nhận Pod `Pending` nếu 1 AZ bị sự cố không còn Node). `ScheduleAnyway` ưu tiên tính khả dụng của dung lượng chạy hơn độ cân bằng tuyệt đối, vẫn cố gắng trải đều tối đa có thể nhưng không để Pod bị treo `Pending` khi một AZ hết chỗ."
+    },
+    {
+      "id": 162,
+      "category": "Scheduling & Scaling",
+      "difficulty": "advanced",
+      "question": "Với các ứng dụng xử lý tín hiệu thời gian thực, HFT hoặc cơ sở dữ liệu cực kỳ nhạy cảm với CPU cache miss và context switching, việc cấu hình **`cpuManagerPolicy: static`** trên `kubelet` yêu cầu Pod phải thỏa mãn điều kiện nào để được ghim độc quyền các lõi CPU vật lý (CPU pinning)?",
+      "options": [
+        "Pod có QoS Class là `BestEffort` và không khai báo `resources`",
+        "Pod phải chạy với quyền `privileged: true`",
+        "Pod phải thuộc QoS Class **`Guaranteed`** (`requests == limits` cho cả CPU và Memory) và giá trị CPU là **số nguyên dương** (ví dụ `2`, `4`, không phải `500m` hay `1.5`)",
+        "Pod phải thuộc loại `DaemonSet`"
+      ],
+      "answer": 2,
+      "explanation": "Khi `kubelet` bật `cpuManagerPolicy: static`, chỉ các container thuộc Pod QoS `Guaranteed` với yêu cầu CPU là số nguyên (integer >= 1) mới được cấp độc quyền các core vật lý riêng biệt, không bị chia sẻ với các Pod khác trên cùng Node, giúp tối ưu L1/L2 cache locality."
+    },
+    {
+      "id": 163,
+      "category": "Scheduling & Scaling",
+      "difficulty": "intermediate",
+      "question": "Mặc định khi một Pod được tạo mà bạn không tự khai báo bất kỳ `tolerations` nào, Admission Controller `DefaultTolerationSeconds` sẽ tự động chèn thêm hai toleration với `tolerationSeconds: 300` cho hai Taint nào?",
+      "options": [
+        "`node-role.kubernetes.io/control-plane:NoSchedule` và `gpu=true:NoSchedule`",
+        "`node.kubernetes.io/not-ready:NoExecute` và `node.kubernetes.io/unreachable:NoExecute`",
+        "`node.kubernetes.io/disk-pressure:NoSchedule` và `node.kubernetes.io/memory-pressure:NoSchedule`",
+        "`node.kubernetes.io/unschedulable:NoSchedule` và `spot=true:NoExecute`"
+      ],
+      "answer": 1,
+      "explanation": "Nhờ 2 toleration mặc định này, khi một Worker Node mất kết nối hoặc rơi vào `NotReady`, Pod sẽ chờ tối đa 300 giây (5 phút) trước khi bị evict để tránh tái tạo Pod hàng loạt do sự cố chập chờn mạng ngắn. Với các ứng dụng stateless cần failover nhanh hơn (ví dụ 30–60 giây), bạn có thể chủ động hạ `tolerationSeconds` thấp hơn."
+    },
+    {
+      "id": 164,
+      "category": "Scheduling & Scaling",
+      "difficulty": "advanced",
+      "question": "Tính năng **In-Place Pod Vertical Scaling** (`resizePolicy` trên container, hỗ trợ điều chỉnh `resources` trực tiếp) ra đời để giải quyết nhược điểm cố hữu nào của **VPA (Vertical Pod Autoscaler)** truyền thống?",
+      "options": [
+        "VPA truyền thống phải **xóa và tạo lại Pod mới** mỗi khi thay đổi `requests`/`limits`, gây gián đoạn kết nối và mất bộ nhớ cache trong RAM; In-Place Scaling cho phép thay đổi CPU/RAM trực tiếp trên container đang chạy mà không cần restart Pod (khi `restartPolicy: NotRequired`)",
+        "VPA truyền thống không thể đọc được số liệu từ `metrics-server`",
+        "VPA truyền thống chỉ hoạt động với `CronJob`",
+        "In-Place Scaling giúp tăng dung lượng ổ đĩa vật lý của Worker Node mà không cần tắt máy"
+      ],
+      "answer": 0,
+      "explanation": "Trước đây trường `resources` của Pod là bất biến (immutable), khiến VPA gây gián đoạn cho các ứng dụng stateful, monolith hoặc có thời gian khởi động/làm nóng cache lâu. In-Place Pod Resize cho phép `kubelet` cập nhật trực tiếp tham số cgroup của container đang chạy."
+    },
+    {
+      "id": 165,
+      "category": "Scheduling & Scaling",
+      "difficulty": "intermediate",
+      "question": "Khi dùng **KEDA** (`ScaledObject`) để tự động co giãn một consumer đọc Kafka từ `0` đến `20` replica, vai trò phối hợp giữa **KEDA Operator** và **Kubernetes HPA** diễn ra như thế nào?",
+      "options": [
+        "KEDA trực tiếp đảm nhiệm bước scale giữa **`0 <-> 1` replica** (vì HPA mặc định không scale từ 0), đồng thời tự động sinh ra một đối tượng **HPA** (đọc external metrics do KEDA Metrics Server cung cấp) để xử lý việc scale từ **`1 <-> 20` replica**",
+        "KEDA xóa hoàn toàn HPA của Kubernetes và tự quản lý mọi bước từ 0 đến 20",
+        "HPA scale từ 0 lên 1, còn KEDA scale từ 1 lên 20",
+        "KEDA chỉ scale số lượng Worker Node, còn HPA scale số lượng Pod"
+      ],
+      "answer": 0,
+      "explanation": "KEDA tái sử dụng sức mạnh ổn định của native HPA cho dải `1..N` (bao gồm cả cấu hình `behavior.scaleDown`), trong khi KEDA Operator giữ vai trò kích hoạt từ `0 -> 1` khi phát hiện sự kiện (ví dụ Kafka consumer lag > 0) và đưa về `0` sau hết thời gian `cooldownPeriod` không có tải."
+    },
+    {
+      "id": 166,
+      "category": "Scheduling & Scaling",
+      "difficulty": "basic",
+      "question": "Tại sao trong các cụm quy mô lớn (hàng nghìn Node), việc lạm dụng **`podAntiAffinity`** dạng rộng trên hàng trăm Pod có thể làm chậm tốc độ lập lịch của `kube-scheduler` đáng kể so với dùng `topologySpreadConstraints` hoặc gắn nhãn mục tiêu hẹp?",
+      "options": [
+        "Vì `podAntiAffinity` phải tải lại container image trước mỗi lần chấm điểm",
+        "Vì `podAntiAffinity` chỉ chạy đơn luồng trên Worker Node",
+        "Vì `podAntiAffinity` bắt buộc ghi toàn bộ lịch sử vào `etcd` mỗi giây",
+        "Vì `podAntiAffinity` có độ phức tạp tính toán cao khi phải đối chiếu nhãn với rất nhiều Pod đang chạy trên toàn bộ cụm ở mọi chu kỳ lập lịch (đặc biệt nếu không giới hạn `namespaceSelector`/nhãn hẹp)"
+      ],
+      "answer": 3,
+      "explanation": "`podAntiAffinity` kiểm tra quan hệ giữa từng cặp Pod trên các topology domain, gây áp lực CPU cho `kube-scheduler` khi cụm lớn. Sử dụng `topologySpreadConstraints` với nhãn chọn cụ thể giúp phân bổ đều theo AZ/Node hiệu quả, trực quan và nhẹ hơn nhiều."
+    },
+    {
+      "id": 167,
+      "category": "Health & Reliability",
+      "difficulty": "advanced",
+      "question": "Trong triển khai production dùng **AWS Load Balancer Controller** (ALB IP mode), tại sao việc bật **Pod `readinessGates`** (`target-health.alb.ingress.k8s.aws/...`) lại cực kỳ quan trọng để đảm bảo zero-downtime trong quá trình `RollingUpdate`?",
+      "options": [
+        "Để tự động cấp chứng chỉ ACM TLS cho Pod mới",
+        "Để thay thế hoàn toàn `livenessProbe` của `kubelet`",
+        "Vì dù container đã pass `readinessProbe` nội bộ, AWS ALB vẫn cần thêm thời gian đăng ký IP Pod mới vào Target Group và vượt qua ALB health check; `readinessGates` buộc Deployment Controller **chờ ALB xác nhận Target `Healthy`** rồi mới tiếp tục tắt các Pod cũ",
+        "Để giảm thời gian `terminationGracePeriodSeconds` xuống còn 0 giây"
+      ],
+      "answer": 2,
+      "explanation": "Nếu không có `readinessGates`, ngay khi `readinessProbe` cục bộ báo xanh, Deployment sẽ vội vã xóa Pod cũ trong khi AWS ALB chưa kịp đăng ký xong Pod mới vào Target Group (mất 10–30 giây), dẫn đến lỗi `503 Service Unavailable` trên diện rộng trong lúc deploy."
+    },
+    {
+      "id": 168,
+      "category": "Health & Reliability",
+      "difficulty": "intermediate",
+      "question": "Một dịch vụ gRPC (dùng HTTP/2 ghép kênh trên một kết nối TCP bền vững) gọi qua `ClusterIP` Service mặc định của Kubernetes. Khi HPA scale backend từ 2 Pod lên 10 Pod để gánh tải tăng đột biến, tại sao 8 Pod mới tạo hầu như nhận **0% lưu lượng** trong khi 2 Pod cũ vẫn quá tải?",
+      "options": [
+        "Vì `ClusterIP` không hỗ trợ giao thức gRPC",
+        "Vì `kube-proxy` cân bằng tải ở **tầng L4 (theo từng kết nối TCP)** chứ không theo từng request; kết nối TCP HTTP/2 đã thiết lập sẵn sẽ bị ghim cố định vào 2 Pod cũ cho tới khi đóng lại — cần dùng **L7 Load Balancing** (Service Mesh Envoy/Linkerd, Gateway API hoặc Client-side LB qua Headless Service)",
+        "Vì CoreDNS cache địa chỉ Pod IP trong 24 giờ",
+        "Vì 8 Pod mới có QoS Class thấp hơn 2 Pod cũ"
+      ],
+      "answer": 1,
+      "explanation": "gRPC giữ kết nối TCP mở lâu dài (HTTP/2 multiplexing). `kube-proxy` chỉ chọn Pod backend một lần duy nhất lúc thiết lập kết nối TCP (`SYN`), nên mọi RPC sau đó đi mãi vào Pod cũ. Giải pháp chuẩn là dùng L7 proxy (Envoy/Istio/Linkerd) hoặc Client-side load balancing với Headless Service + `MAX_CONNECTION_AGE`."
+    },
+    {
+      "id": 169,
+      "category": "Health & Reliability",
+      "difficulty": "intermediate",
+      "question": "Trong vòng đời khởi động một Pod có khai báo đầy đủ cả ba loại probe (`startupProbe`, `readinessProbe`, `livenessProbe`), mối quan hệ thứ tự thực thi giữa chúng như thế nào?",
+      "options": [
+        "Cả ba probe đều chạy song song ngay lập tức từ giây thứ 0",
+        "`readinessProbe` và `livenessProbe` bị **tạm vô hiệu hóa hoàn toàn cho đến khi `startupProbe` thành công ít nhất một lần**; chỉ sau đó chúng mới bắt đầu chạy theo chu kỳ riêng",
+        "`livenessProbe` chạy trước, thành công rồi mới đến `startupProbe`",
+        "`startupProbe` chỉ chạy một lần duy nhất sau khi `readinessProbe` thất bại"
+      ],
+      "answer": 1,
+      "explanation": "Cơ chế này bảo vệ các ứng dụng khởi động chậm (như JVM, nạp ML model) khỏi bị `livenessProbe` nhạy giết nhầm trong lúc boot, đồng thời sau khi khởi động xong thì `livenessProbe` vẫn có chu kỳ ngắn để phát hiện treo nhanh."
+    },
+    {
+      "id": 170,
+      "category": "Health & Reliability",
+      "difficulty": "intermediate",
+      "question": "Tính năng **`GracefulNodeShutdown`** của `kubelet` (cấu hình `shutdownGracePeriod` và `shutdownGracePeriodCriticalPods`) mang lại giá trị tin cậy nào khi vận hành trên Cloud (đặc biệt với Spot/Preemptible Instances)?",
+      "options": [
+        "Phát hiện tín hiệu tắt máy hệ thống (systemd inhibitor lock / ACPI shutdown), tự động chấm dứt nhẹ nhàng các Pod thường trước (gửi `SIGTERM` và chạy `preStop`), sau đó mới tắt các Pod hệ thống quan trọng (PriorityClass cao) trước khi máy chủ tắt nguồn hẳn",
+        "Ngăn không cho nhà cung cấp Cloud thu hồi Spot Instance",
+        "Tự động di chuyển nguyên bộ nhớ RAM của các Pod đang chạy sang Node khác qua mạng",
+        "Tự động mở rộng dung lượng đĩa root trước khi tắt máy"
+      ],
+      "answer": 0,
+      "explanation": "Nếu không bật `GracefulNodeShutdown`, khi VM nhận tín hiệu tắt/thu hồi Spot, mọi container sẽ bị cắt nguồn đột ngột gây đứt kết nối khách hàng và hỏng giao dịch đang ghi. Tính năng này cho `kubelet` trì hoãn việc tắt OS trong cửa sổ thời gian cho phép để drain Pod theo thứ tự ưu tiên."
+    },
+    {
+      "id": 171,
+      "category": "Health & Reliability",
+      "difficulty": "advanced",
+      "question": "Một Pod xử lý thanh toán có `spec.terminationGracePeriodSeconds: 120` để đủ thời gian hoàn tất giao dịch khi deploy bình thường. Tuy nhiên, nếu tiến trình ứng dụng bị **deadlock treo cứng** (làm `livenessProbe` thất bại), việc phải chờ tới 120 giây mới bị `SIGKILL` khởi động lại là quá lâu. Cấu hình chuẩn nào của Kubernetes giải quyết mâu thuẫn này?",
+      "options": [
+        "Giảm `spec.terminationGracePeriodSeconds` của cả Pod xuống 5 giây",
+        "Tăng `failureThreshold` của `livenessProbe` lên 20",
+        "Xóa bỏ hoàn toàn `preStop` hook",
+        "Đặt riêng trường **`terminationGracePeriodSeconds` ngay bên trong `livenessProbe`** (probe-level override, ví dụ `10` giây) để khi `livenessProbe` thất bại sẽ ép khởi động lại nhanh mà vẫn giữ 120 giây cho quá trình shutdown bình thường"
+      ],
+      "answer": 3,
+      "explanation": "Probe-level `terminationGracePeriodSeconds` (GA từ K8s 1.28) cho phép tách biệt thời gian chờ tắt trong trường hợp ứng dụng đã bị treo (chắc chắn không xử lý được `SIGTERM` nhanh) với thời gian drain lịch sự khi cập nhật phiên bản hay drain Node."
+    },
+    {
+      "id": 172,
+      "category": "Health & Reliability",
+      "difficulty": "advanced",
+      "question": "Khi một Worker Node rơi vào tình trạng hết sạch RAM đột ngột khiến Linux **Kernel OOM Killer** phải can thiệp trước cả `kubelet` eviction, Kubernetes ánh xạ các QoS Class sang giá trị **`oom_score_adj`** như thế nào để bảo vệ các Pod quan trọng?",
+      "options": [
+        "Tất cả các container đều nhận chung `oom_score_adj = 0` như nhau",
+        "`BestEffort` nhận `-997` còn `Guaranteed` nhận `1000`",
+        "`Guaranteed` nhận giá trị rất thấp (`-997`, khó bị giết nhất), `BestEffort` nhận giá trị cao nhất (`1000`, bị giết đầu tiên), và `Burstable` nhận giá trị tính theo tỷ lệ `requests.memory` trên tổng RAM của Node (từ `2` đến `999`)",
+        "Chỉ các Pod trong namespace `kube-system` mới có `oom_score_adj`, các Pod khác bị vô hiệu hóa OOM Killer"
+      ],
+      "answer": 2,
+      "explanation": "`kubelet` thiết lập `oom_score_adj` cho mỗi container ngay lúc khởi tạo theo QoS Class (`-998` cho `kubelet`/`containerd`, `-997` cho `Guaranteed`, `2..999` cho `Burstable`, `1000` cho `BestEffort`). Điểm càng cao thì Linux Kernel OOM Killer càng ưu tiên chọn giết trước khi Node cạn RAM."
+    },
+    {
+      "id": 173,
+      "category": "Health & Reliability",
+      "difficulty": "basic",
+      "question": "Trường **`spec.activeDeadlineSeconds`** trên một `Pod` (hoặc `Job`) có tác dụng gì đối với vòng đời của Pod?",
+      "options": [
+        "Quy định thời gian tối đa để tải container image về Worker Node",
+        "Thời gian tối đa chờ `readinessProbe` thành công",
+        "Đặt thời hạn sống tối đa tính từ lúc Pod bắt đầu chạy; khi vượt quá thời gian này, hệ thống sẽ **cưỡng chế chấm dứt toàn bộ container và đánh dấu Pod thất bại (`DeadlineExceeded`)**, bất kể `restartPolicy` là gì",
+        "Khoảng thời gian nghỉ giữa hai lần khởi động lại khi `CrashLoopBackOff`"
+      ],
+      "answer": 2,
+      "explanation": "`activeDeadlineSeconds` là rào chắn an toàn cực kỳ hữu ích cho batch `Job`/`CronJob` nhằm ngăn chặn các tác vụ bị treo vô hạn (ví dụ kẹt khóa DB hoặc vòng lặp vô tận) chiếm giữ tài nguyên CPU/RAM hay ngăn cản lần chạy kế tiếp."
+    },
+    {
+      "id": 174,
+      "category": "Health & Reliability",
+      "difficulty": "intermediate",
+      "question": "Trong kế hoạch Disaster Recovery (DR) cho cụm Kubernetes production có chứa các workload stateful (PostgreSQL, Elasticsearch dùng EBS/PD), tại sao chỉ sao lưu định kỳ **`etcd` snapshot** là CHƯA ĐỦ để khôi phục hoàn toàn hệ thống?",
+      "options": [
+        "Vì `etcd` snapshot không lưu thông tin `Deployment` và `Service`",
+        "Vì `etcd` chỉ lưu **metadata/manifest** của các đối tượng Kubernetes (kể cả định nghĩa PV/PVC), hoàn toàn **KHÔNG chứa dữ liệu thực tế nằm trên các ổ đĩa PersistentVolume** — cần kết hợp CSI `VolumeSnapshot`, công cụ backup như **Velero** và/hoặc cơ chế backup chuyên dụng của từng Database",
+        "Vì `etcd` snapshot tự động bị hết hạn sau 1 giờ",
+        "Vì `etcd` không lưu được `ConfigMap` và `Secret`"
+      ],
+      "answer": 1,
+      "explanation": "Khôi phục `etcd` chỉ khôi phục lại trạng thái khai báo của cluster. Nếu các ổ đĩa PV/EBS trong vùng bị mất hoặc dữ liệu DB bị hỏng, bạn bắt buộc phải có bản sao lưu dữ liệu tầng lưu trữ (CSI Snapshot/Velero) hoặc bản sao lưu logic/WAL của cơ sở dữ liệu (như pgBackRest/Barman) lưu ở vùng độc lập."
+    },
+    {
+      "id": 175,
+      "category": "Health & Reliability",
+      "difficulty": "basic",
+      "question": "Tại sao một `preStop` hook đơn giản như `exec: { command: [\"sh\", \"-c\", \"sleep 10\"] }` lại giúp loại bỏ gần như hoàn toàn lỗi `502 Bad Gateway` hoặc `Connection Reset` trong quá trình Rolling Update của ứng dụng web?",
+      "options": [
+        "Vì quá trình gỡ IP Pod khỏi `EndpointSlices`, cập nhật luật `kube-proxy` trên mọi Node và cập nhật bảng định tuyến của Ingress/ALB diễn ra **bất đồng bộ** với việc gửi `SIGTERM`; khoảng trễ `sleep 10` giúp ứng dụng tiếp tục phục vụ nốt các request đang trên đường tới cho đến khi toàn bộ mạng đã ngừng gửi traffic mới vào Pod",
+        "Vì `sleep 10` giúp ứng dụng chạy nhanh gấp đôi sau khi nâng cấp",
+        "Vì `sleep 10` buộc `kube-scheduler` tạm dừng tạo Pod mới trong 10 giây",
+        "Vì `kubelet` sẽ không gửi `SIGTERM` nếu không có `preStop` hook"
+      ],
+      "answer": 0,
+      "explanation": "Khi xóa Pod, API Server đồng thời kích hoạt hai nhánh song song: (1) xóa Endpoint và lan truyền tới `kube-proxy`/Ingress, và (2) bảo `kubelet` dừng Pod. Nếu ứng dụng đóng cổng ngay khi nhận `SIGTERM`, các request đã được Ingress định tuyến trước khi nhận danh sách Endpoint mới sẽ bị từ chối. `preStop sleep` khắc phục chính xác race condition bất đồng bộ này."
+    },
+    {
+      "id": 176,
+      "category": "Health & Reliability",
+      "difficulty": "basic",
+      "question": "Một ứng dụng Java có các đợt Garbage Collection (Stop-the-world) thỉnh thoảng kéo dài 1.5 giây. Nếu kỹ sư cấu hình `livenessProbe` quá chặt với `timeoutSeconds: 1`, `periodSeconds: 2`, `failureThreshold: 1`, hậu quả trực tiếp là gì?",
+      "options": [
+        "JVM sẽ tự động tắt Garbage Collection để tiết kiệm CPU",
+        "Service sẽ tự chuyển sang chế độ `Headless`",
+        "`kube-scheduler` sẽ tự động tăng thêm 2GB RAM cho Pod",
+        "Chỉ một nhịp GC pause > 1 giây đã khiến `livenessProbe` báo lỗi và `kubelet` **liên tục giết rồi khởi động lại Pod vô ích** (restart storms), làm giảm mạnh tính sẵn sàng dù ứng dụng hoàn toàn không bị deadlock"
+      ],
+      "answer": 3,
+      "explanation": "Đặt `failureThreshold: 1` và `timeoutSeconds: 1` cho `livenessProbe` là một lỗi cấu hình kinh điển gây tự sát dây chuyền khi tải cao hoặc có GC pause ngắn. `livenessProbe` nên đặt `failureThreshold` từ 3 trở lên và `timeoutSeconds`/`periodSeconds` đủ rộng để chỉ khởi động lại khi ứng dụng thực sự treo cứng."
+    },
+    {
+      "id": 177,
+      "category": "Security & RBAC",
+      "difficulty": "intermediate",
+      "question": "Tại sao Kubernetes RBAC tích hợp sẵn cơ chế chống leo thang đặc quyền (privilege escalation prevention) không cho phép một người dùng tạo hoặc sửa một `Role` có quyền lớn hơn những quyền mà chính người dùng đó đang sở hữu?",
+      "options": [
+        "Vì chỉ có `kube-scheduler` mới được phép tạo `Role`",
+        "Vì Kubernetes không cho phép chỉnh sửa `Role` sau khi đã tạo",
+        "Vì mỗi namespace chỉ được phép chứa tối đa 5 đối tượng `Role`",
+        "Để ngăn một user chỉ có quyền tạo `Role`/`RoleBinding` tự cấp cho mình quyền `cluster-admin` hay đọc `secrets`; trừ khi user đó được cấp tường minh các động từ đặc biệt **`escalate`** (cho phép sửa Role vượt quyền mình) hoặc **`bind`** (cho phép gán Role vượt quyền mình)"
+      ],
+      "answer": 3,
+      "explanation": "Theo mặc định, Kubernetes API Server kiểm tra rằng bạn chỉ có thể tạo/sửa `Role` hoặc gán `RoleBinding` chứa tập con quyền mà bạn đã có. Do đó, trong kiểm toán bảo mật RBAC, hai động từ `escalate` và `bind` (cùng `impersonate`) phải được giám sát chặt chẽ như quyền quản trị tối cao."
+    },
+    {
+      "id": 178,
+      "category": "Security & RBAC",
+      "difficulty": "basic",
+      "question": "So với cách gắn token `ServiceAccount` kiểu cũ (dạng `Secret` tĩnh không bao giờ hết hạn), cơ chế **Bound ServiceAccount Token** (TokenRequest API — mặc định từ Kubernetes 1.22+) cải thiện bảo mật ra sao?",
+      "options": [
+        "Token được lưu dưới dạng văn bản thuần trong biến môi trường của mọi container",
+        "Token không cần chữ ký số để tăng tốc độ xác thực",
+        "Token được gắn qua `projected` volume, có **thời hạn sống ngắn** (mặc định 1 giờ, được `kubelet` tự động xoay vòng), **ràng buộc với đúng Pod cụ thể** (hết hiệu lực ngay khi Pod bị xóa) và giới hạn đúng `audience`",
+        "Mọi Pod trong toàn cluster đều dùng chung một token duy nhất"
+      ],
+      "answer": 2,
+      "explanation": "Trước đây nếu kẻ tấn công đánh cắp được file token trong Pod, chúng có thể mang ra ngoài dùng vĩnh viễn ngay cả sau khi Pod đã bị xóa. Bound ServiceAccount Token giải quyết triệt để rủi ro này bằng TTL ngắn, auto-rotation và ràng buộc trực tiếp với UID của Pod."
+    },
+    {
+      "id": 179,
+      "category": "Security & RBAC",
+      "difficulty": "intermediate",
+      "question": "Trên AWS EKS / GCP GKE, tại sao nên dùng **Workload Identity** (AWS IRSA / EKS Pod Identity / GKE Workload Identity) thay vì gắn quyền IAM trực tiếp vào **Instance Profile / IAM Role của Worker Node**?",
+      "options": [
+        "Vì IAM Role của Worker Node không thể truy cập được AWS S3",
+        "Vì nếu gắn quyền vào IAM Role của Worker Node, **mọi Pod chạy trên Node đó** (kể cả ứng dụng không liên quan hoặc bị lỗ hổng SSRF gọi vào IMDS `169.254.169.254`) đều thừa hưởng toàn bộ quyền cloud của Node; Workload Identity cấp quyền IAM chính xác ở mức **từng ServiceAccount/Pod** theo nguyên tắc đặc quyền tối thiểu",
+        "Vì Workload Identity không cần kết nối mạng ra Cloud API",
+        "Vì IAM Role của Worker Node làm giảm tốc độ CPU đi 30%"
+      ],
+      "answer": 1,
+      "explanation": "Gán quyền S3/RDS/DynamoDB vào Node IAM Role vi phạm nghiêm trọng nguyên tắc cô lập (blast radius rộng khắp mọi Pod trên Node). Workload Identity ánh xạ 1-1 giữa Kubernetes `ServiceAccount` và Cloud IAM Role thông qua OIDC/Pod Identity Agent, đồng thời nên khóa IMDSv2 hop-limit = 1 để chặn Pod gọi trực tiếp metadata của Node."
+    },
+    {
+      "id": 180,
+      "category": "Security & RBAC",
+      "difficulty": "intermediate",
+      "question": "Tác dụng bảo mật thực tế của việc bật **`seccompProfile: { type: RuntimeDefault }`** trong `securityContext` của Pod là gì?",
+      "options": [
+        "Áp dụng bộ lọc **Linux Seccomp** mặc định của container runtime để chặn hàng chục lời gọi hệ thống (syscalls) nguy hiểm không cần thiết cho ứng dụng (như `ptrace`, `mount`, `kexec_load`, `reboot`), giảm đáng kể bề mặt tấn công vượt ngục kernel (container escape)",
+        "Mã hóa toàn bộ ổ đĩa của Worker Node bằng chuẩn AES-256",
+        "Chặn tất cả lưu lượng mạng đi ra ngoài Internet",
+        "Ngăn container không được đọc các biến môi trường từ `ConfigMap`"
+      ],
+      "answer": 0,
+      "explanation": "Mọi container trên cùng Worker Node đều dùng chung một Linux Kernel. Nếu không bật Seccomp (`Unconfined`), kẻ tấn công chiếm được container có thể gọi tới hàng trăm syscall hiếm/nguy hiểm để khai thác lỗ hổng zero-day của kernel. `RuntimeDefault` chặn các syscall nguy hiểm này mà hầu như không ảnh hưởng ứng dụng thông thường."
+    },
+    {
+      "id": 181,
+      "category": "Security & RBAC",
+      "difficulty": "basic",
+      "question": "Cấu hình **`securityContext.allowPrivilegeEscalation: false`** trên container thực hiện cơ chế bảo vệ nào ở mức Linux Kernel?",
+      "options": [
+        "Thiết lập cờ **`no_new_privs`** trên tiến trình Linux, ngăn tiến trình con bên trong container nâng quyền cao hơn tiến trình cha (ví dụ vô hiệu hóa các file nhị phân có bit `setuid`/`setgid` như `sudo` hay `passwd`)",
+        "Xóa tài khoản `root` khỏi Worker Node",
+        "Cấm container sử dụng quá 1 core CPU",
+        "Tắt quyền tạo mới `Pod` trong RBAC"
+      ],
+      "answer": 0,
+      "explanation": "Ngay cả khi container chạy bằng user thường (non-root), nếu trong image tồn tại binary có bit `setuid` thuộc sở hữu `root` hoặc file capabilities, kẻ tấn công vẫn có thể leo thang lên root. Đặt `allowPrivilegeEscalation: false` bật `no_new_privs` ở kernel để khóa chặt con đường leo thang này."
+    },
+    {
+      "id": 182,
+      "category": "Security & RBAC",
+      "difficulty": "basic",
+      "question": "Khi áp dụng **`readOnlyRootFilesystem: true`** để ngăn kẻ tấn công ghi đè mã độc hoặc binary vào hệ thống tệp của container, nhưng ứng dụng web vẫn cần ghi file tạm vào `/tmp` và cache vào `/var/cache/nginx`, cách xử lý chuẩn xác nhất là gì?",
+      "options": [
+        "Tắt `readOnlyRootFilesystem: false` cho toàn bộ ứng dụng",
+        "Mount thư mục `/tmp` của máy chủ Worker Node bằng `hostPath`",
+        "Chạy container với quyền `privileged: true`",
+        "Giữ nguyên `readOnlyRootFilesystem: true` và gắn các volume **`emptyDir`** (có đặt `sizeLimit`) vào đúng hai thư mục `/tmp` và `/var/cache/nginx`"
+      ],
+      "answer": 3,
+      "explanation": "Kết hợp `readOnlyRootFilesystem: true` với các volume `emptyDir` giới hạn dung lượng cho riêng thư mục tạm cần ghi là chuẩn mực hardening production: mã nguồn, thư viện và binary hệ thống bất biến hoàn toàn trong khi ứng dụng vẫn ghi được file tạm bình thường."
+    },
+    {
+      "id": 183,
+      "category": "Security & RBAC",
+      "difficulty": "intermediate",
+      "question": "Tại sao việc cho phép Pod ứng dụng đặt **`hostPID: true`** hoặc **`hostNetwork: true`** được xem là lỗ hổng bảo mật nghiêm trọng trên môi trường multi-tenant?",
+      "options": [
+        "Vì Pod sẽ không thể sử dụng `ConfigMap`",
+        "Vì `hostNetwork: true` làm giảm tốc độ mạng xuống còn 10Mbps",
+        "Vì `hostPID: true` cho phép container nhìn thấy (và thậm chí trích xuất bí mật từ `/proc/<pid>/environ` nếu có quyền) mọi tiến trình của Node và các Pod khác; còn `hostNetwork: true` cho phép Pod nghe lén lưu lượng trên card mạng host, truy cập các dịch vụ chỉ lắng nghe `localhost` của Node và vượt qua nhiều luật `NetworkPolicy`",
+        "Vì Kubernetes sẽ tự động cấp quyền `cluster-admin` cho ServiceAccount của Pod"
+      ],
+      "answer": 2,
+      "explanation": "Hai tùy chọn này phá vỡ hàng rào cách ly Linux Namespace cốt lõi giữa Pod và Worker Node. Chính vì vậy cả hai đều bị cấm tuyệt đối ở profile `baseline` và `restricted` của Pod Security Standards, chỉ dành cho một số cực ít daemon hệ thống (CNI, Node Exporter) trong namespace quản trị riêng."
+    },
+    {
+      "id": 184,
+      "category": "Security & RBAC",
+      "difficulty": "intermediate",
+      "question": "Trong bảo mật chuỗi cung ứng phần mềm (Supply Chain Security) cho Kubernetes, tại sao triển khai image bằng **digest bất biến** (`myrepo/app@sha256:9f86d0...`) kết hợp ký số (Cosign) và kiểm duyệt Admission (Kyverno) lại an toàn vượt trội so với dùng tag (`myrepo/app:v1.2.3`)?",
+      "options": [
+        "Vì dùng `@sha256:` giúp tải container image nhanh hơn 5 lần",
+        "Vì tag image có tính **khả biến (mutable)** — kẻ tấn công xâm nhập registry có thể ghi đè tag `v1.2.3` bằng image chứa mã độc; còn digest SHA-256 gắn chặt với nội dung nhị phân của image, đảm bảo mã chạy trên production khớp 100% với bản đã được CI ký số và quét CVE",
+        "Vì `containerd` phiên bản mới không còn hỗ trợ tag dạng chữ",
+        "Vì dùng digest giúp bỏ qua bước xác thực `imagePullSecrets`"
+      ],
+      "answer": 1,
+      "explanation": "Tag chỉ là con trỏ có thể bị trỏ lại bất kỳ lúc nào (ngay cả tag có số phiên bản chứ không riêng `:latest`). Ghim digest kết hợp xác thực chữ ký Cosign tại tầng Admission đảm bảo tính toàn vẹn đầu-cuối (end-to-end integrity) từ CI build đến lúc Pod chạy trên cluster."
+    },
+    {
+      "id": 185,
+      "category": "Security & RBAC",
+      "difficulty": "advanced",
+      "question": "Một đội ngũ cài đặt **ValidatingAdmissionWebhook** (như OPA Gatekeeper hoặc Kyverno) với cấu hình **`failurePolicy: Fail`** trên toàn bộ cluster mà KHÔNG loại trừ namespace `kube-system` hay chính namespace của webhook. Sự cố \"tự khóa chết cluster\" (deadlock) nào có thể xảy ra?",
+      "options": [
+        "Các Pod ứng dụng sẽ tự động nhân bản vô hạn",
+        "Khi các Pod của chính Webhook Controller bị restart hoặc Node khởi động lại, `kube-apiserver` gọi sang webhook bị lỗi kết nối và do `failurePolicy: Fail` nên nó **từ chối tạo lại chính các Pod của Webhook và các thành phần hệ thống trong `kube-system`**, khiến cụm không thể tự phục hồi nếu không xóa thủ công cấu hình webhook",
+        "`etcd` sẽ tự động chuyển sang chế độ xóa toàn bộ dữ liệu",
+        "CoreDNS sẽ ngừng phân giải mọi tên miền bên ngoài"
+      ],
+      "answer": 1,
+      "explanation": "Đây là một trong những bẫy vận hành kinh điển nhất của Admission Webhook. Luôn phải dùng `namespaceSelector` để loại trừ `kube-system` và namespace chứa chính Webhook Controller (hoặc chuyển dần các rule xác thực thuần sang `ValidatingAdmissionPolicy` dùng CEL chạy nội bộ trong `kube-apiserver`, hoàn toàn không lo deadlock mạng)."
+    },
+    {
+      "id": 186,
+      "category": "Security & RBAC",
+      "difficulty": "advanced",
+      "question": "Trong cấu hình **Kubernetes Audit Policy**, tại sao việc đặt mức ghi nhật ký **`level: RequestResponse`** cho toàn bộ tài nguyên (bao gồm cả `secrets` và `tokenreviews`) được coi là một sai lầm nghiêm trọng cả về bảo mật lẫn hiệu năng?",
+      "options": [
+        "Vì `RequestResponse` ghi lại **toàn bộ nội dung payload (body)** của yêu cầu và phản hồi — vô tình đổ toàn bộ **mật khẩu, khóa bí mật và token** dạng đọc được ra hệ thống tập trung log (SIEM/Loki), đồng thời làm tăng đột biến dung lượng I/O và CPU của `kube-apiserver`",
+        "Vì `RequestResponse` chỉ ghi được các request bị lỗi HTTP 500",
+        "Vì `RequestResponse` tự động khóa tài khoản của mọi người dùng gửi request",
+        "Vì `kube-apiserver` không hỗ trợ mức `RequestResponse`"
+      ],
+      "answer": 0,
+      "explanation": "Best practice trong Audit Policy là đặt `level: Metadata` (chỉ ghi ai gọi, lúc nào, thao tác gì, lên tài nguyên nào — không ghi body) đối với các tài nguyên nhạy cảm như `secrets`, `configmaps` và `tokenreviews`, đồng thời bỏ qua các luồng chỉ đọc tần suất cực cao không cần thiết."
+    },
+    {
+      "id": 187,
+      "category": "Security & RBAC",
+      "difficulty": "intermediate",
+      "question": "Tại sao một cụm Kubernetes đã bật đầy đủ RBAC chặt chẽ, Pod Security Standards `restricted`, và quét CVE lúc CI vẫn cần triển khai công cụ **Runtime Security** dựa trên eBPF (như **Falco** hoặc **Cilium Tetragon**)?",
+      "options": [
+        "Để thay thế hoàn toàn `kube-scheduler` trong việc chọn Node",
+        "Vì RBAC không áp dụng được cho namespace `default`",
+        "Vì Falco giúp tăng tốc độ biên dịch container image",
+        "Vì các biện pháp tĩnh/Admission không thể phát hiện các cuộc tấn công **xảy ra lúc đang chạy (post-compromise / zero-day)** như RCE mở shell tương tác (`/bin/sh`), tải mã độc từ Internet, đọc `/etc/shadow` hay đào tiền ảo; eBPF Runtime Security phát hiện và thậm chí chặn tức thời (SIGKILL) các hành vi bất thường ngay ở tầng kernel"
+      ],
+      "answer": 3,
+      "explanation": "Bảo mật tầng sâu (Defense in Depth) gồm cả phòng ngừa trước khi chạy (Shift-Left/Admission) và giám sát/chặn trong lúc chạy (Runtime). Tetragon/Falco móc vào syscall/LSM của Linux Kernel qua eBPF với overhead cực thấp để phát hiện và ngăn chặn ngay khi lỗ hổng ứng dụng (ví dụ Log4Shell, RCE) bị khai thác."
+    },
+    {
+      "id": 188,
+      "category": "Security & RBAC",
+      "difficulty": "advanced",
+      "question": "Trong kiểm toán RBAC, một ServiceAccount của hệ thống CI chỉ có quyền **`verbs: [\"impersonate\"]`** trên `resources: [\"users\", \"groups\"]` (mà không có quyền trực tiếp nào trên Pods hay Secrets). Tại sao quyền này vẫn tương đương với quyền **`cluster-admin`**?",
+      "options": [
+        "Vì `impersonate` tự động tắt toàn bộ cơ chế Authentication của cluster",
+        "Vì `impersonate` cho phép đọc trực tiếp file cơ sở dữ liệu `etcd` trên ổ đĩa",
+        "Vì bất kỳ chủ thể nào có quyền `impersonate` trên `groups` (hoặc `users`) đều có thể gửi API request kèm header `Impersonate-Group: system:masters` để **mạo danh trực tiếp nhóm quản trị tối cao**, vượt qua mọi giới hạn RBAC khác",
+        "Vì `impersonate` tự động tạo thêm một tài khoản root trên Worker Node"
+      ],
+      "answer": 2,
+      "explanation": "Nhóm `system:masters` được gắn cứng quyền quản trị tối cao trong Kubernetes. Nếu một chủ thể có quyền `impersonate` trên `groups` không giới hạn `resourceNames`, nó chỉ cần thêm cờ `--as-group=system:masters` để chiếm toàn quyền cluster. Luôn giới hạn cực kỳ chặt `resourceNames` nếu bắt buộc phải dùng `impersonate`."
+    },
+    {
+      "id": 189,
+      "category": "Helm, GitOps & Troubleshooting",
+      "difficulty": "intermediate",
+      "question": "Trong **Helm**, bạn muốn chạy một `Job` thực hiện nâng cấp lược đồ cơ sở dữ liệu (DB schema migration) **ngay trước khi** Deployment ứng dụng phiên bản mới được cập nhật và tự động xóa Job đó nếu chạy thành công. Bộ annotation Helm Hook nào sau đây là chuẩn xác?",
+      "options": [
+        "`helm.sh/resource-policy: keep` và `helm.sh/chart: migration`",
+        "`helm.sh/hook: post-delete` và `helm.sh/hook-weight: \"-99\"`",
+        "`helm.sh/hook: pre-upgrade` và `helm.sh/hook-delete-policy: hook-succeeded`",
+        "`argocd.argoproj.io/compare-options: IgnoreExtraneous`"
+      ],
+      "answer": 2,
+      "explanation": "`helm.sh/hook: pre-upgrade` (thường kết hợp `pre-install,pre-upgrade`) yêu cầu Helm thực thi `Job` migration và chờ nó hoàn tất trước khi apply tài nguyên của bản release mới. `helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded` đảm bảo dọn dẹp Job gọn gàng sau khi thành công (và giữ lại Job để xem log nếu thất bại)."
+    },
+    {
+      "id": 190,
+      "category": "Helm, GitOps & Troubleshooting",
+      "difficulty": "advanced",
+      "question": "Một Helm Chart sử dụng hàm **`lookup`** trong template để kiểm tra xem một `Secret` đã tồn tại trên cluster hay chưa nhằm tránh tạo lại mật khẩu ngẫu nhiên mỗi lần deploy. Tại sao khi đưa Chart này vào quản lý bằng **ArgoCD** (hoặc chạy `helm template`), hàm `lookup` luôn trả về rỗng khiến mật khẩu bị sinh mới liên tục?",
+      "options": [
+        "Vì hàm `lookup` đã bị xóa khỏi Helm 3",
+        "Vì ArgoCD mặc định render Helm Chart bằng lệnh **`helm template` ở chế độ offline** (không kết nối tới live Kubernetes API Server), và theo thiết kế của Helm thì hàm `lookup` luôn trả về đối tượng rỗng khi chạy `helm template` hoặc `--dry-run`",
+        "Vì ArgoCD không hỗ trợ đối tượng `Secret`",
+        "Vì hàm `lookup` chỉ chạy được trong namespace `kube-system`"
+      ],
+      "answer": 1,
+      "explanation": "Đây là cạm bẫy rất phổ biến khi kết hợp Helm với GitOps (ArgoCD). Để quản lý Secret ổn định trong GitOps, không bao giờ dựa vào hàm `lookup` sinh mật khẩu ngẫu nhiên trong Helm template mà hãy dùng **External Secrets Operator (ESO)** hoặc Sealed Secrets / Vault."
+    },
+    {
+      "id": 191,
+      "category": "Helm, GitOps & Troubleshooting",
+      "difficulty": "basic",
+      "question": "So sánh nhanh hai công cụ quản lý manifest phổ biến là **Helm** và **Kustomize**, khi nào việc kết hợp cả hai (hoặc chọn riêng từng công cụ) phát huy thế mạnh rõ nhất?",
+      "options": [
+        "Helm dùng để đóng gói, phân phối phần mềm dạng có tham số (`values.yaml`) và cài đặt các gói bên thứ ba; Kustomize dùng cách tiếp cận **không dùng template** (overlay/patch YAML thuần, tích hợp sẵn trong `kubectl apply -k`) rất sạch sẽ cho việc tùy biến cấu hình ứng dụng nội bộ theo từng môi trường dev/staging/prod",
+        "Kustomize thay thế hoàn toàn Container Runtime, còn Helm thay thế `kube-scheduler`",
+        "Helm không hỗ trợ YAML, chỉ dùng JSON; Kustomize chỉ dùng HCL",
+        "Kustomize không thể hoạt động cùng ArgoCD hay Flux"
+      ],
+      "answer": 0,
+      "explanation": "Helm vượt trội trong việc đóng gói và chia sẻ chart tái sử dụng (như Prometheus, Ingress-NGINX, Cert-Manager). Kustomize tỏa sáng khi cần vá (patch) các file YAML gốc theo từng môi trường mà không phải chèn hàng loạt cú pháp Go template rối mắt — thậm chí Kustomize có thể gọi `helmCharts` để vá trực tiếp output của Helm chart bên thứ ba."
+    },
+    {
+      "id": 192,
+      "category": "Helm, GitOps & Troubleshooting",
+      "difficulty": "intermediate",
+      "question": "Trong **ArgoCD**, khi bạn bật tính năng tự động co giãn **HPA** cho một Deployment được quản lý bằng GitOps, ứng dụng liên tục hiển thị trạng thái **`OutOfSync`** (hoặc bị `selfHeal` kéo số replica quay ngược về giá trị cứng trong Git). Cách khắc phục chuẩn mực nhất là gì?",
+      "options": [
+        "Tắt hoàn toàn HPA và tự tay sửa số replica trong Git mỗi khi lưu lượng tăng",
+        "Chuyển Deployment sang `DaemonSet`",
+        "Tắt đồng bộ GitOps cho toàn bộ cluster",
+        "**Bỏ hẳn trường `spec.replicas`** khỏi file Deployment trong Git (khi dùng HPA), hoặc cấu hình **`ignoreDifferences`** cho `/spec/replicas` kết hợp `RespectIgnoreDifferences=true` trong `syncOptions` của ArgoCD Application"
+      ],
+      "answer": 3,
+      "explanation": "Khi HPA chịu trách nhiệm quản lý trường `spec.replicas`, việc khai báo cứng `replicas: 3` trong Git sẽ tạo xung đột chủ sở hữu giữa ArgoCD và HPA. Giải pháp sạch nhất theo khuyến nghị chính thức là không khai báo `spec.replicas` trong manifest Git, hoặc dùng `ignoreDifferences` + `RespectIgnoreDifferences=true`."
+    },
+    {
+      "id": 193,
+      "category": "Helm, GitOps & Troubleshooting",
+      "difficulty": "intermediate",
+      "question": "Trong **ArgoCD**, tính năng **`Sync Waves`** (annotation `argocd.argoproj.io/sync-wave: \"-1\"`, `\"0\"`, `\"1\"`) kết hợp với **`Resource Hooks`** (`PreSync`, `Sync`, `PostSync`) giúp giải quyết bài toán triển khai nào?",
+      "options": [
+        "Tăng tốc độ tải container image từ Docker Hub lên gấp 3 lần",
+        "Tự động tạo `NetworkPolicy` cho mọi Service",
+        "Chia đều Pod sang nhiều cụm Kubernetes ở các quốc gia khác nhau",
+        "Kiểm soát **thứ tự triển khai phụ thuộc** một cách xác định (ví dụ: áp dụng CRD & Namespace ở wave `-2`, chạy Job DB Migration ở `PreSync`, triển khai ứng dụng ở wave `0`, và chạy smoke test ở `PostSync`), chỉ chuyển sang bước kế tiếp khi bước trước đã đạt trạng thái `Healthy`"
+      ],
+      "answer": 3,
+      "explanation": "Mặc định ArgoCD apply tất cả manifest cùng lúc (theo thứ tự loại tài nguyên cơ bản). `Sync Waves` (số nhỏ chạy trước, số lớn chạy sau) cùng `PreSync`/`PostSync` Hooks cho phép điều phối chính xác các chuỗi triển khai phức tạp có điều kiện tiên quyết."
+    },
+    {
+      "id": 194,
+      "category": "Helm, GitOps & Troubleshooting",
+      "difficulty": "basic",
+      "question": "Để quản lý tự động việc triển khai cùng một bộ nền tảng (monitoring, ingress, policy, ứng dụng) ra hàng chục cụm Kubernetes hoặc hàng chục môi trường PR preview mà không phải sao chép thủ công hàng trăm file `Application` của ArgoCD, đối tượng nào được thiết kế riêng cho bài toán này?",
+      "options": [
+        "`ReplicaSet`",
+        "`DaemonSet`",
+        "**`ApplicationSet`** (sử dụng các bộ sinh như Cluster Generator, Git Directory Generator hoặc Pull Request Generator)",
+        "`StatefulSet`"
+      ],
+      "answer": 2,
+      "explanation": "`ApplicationSet` hoạt động như một nhà máy sinh `Application` tự động từ một template duy nhất dựa trên danh sách cluster đã đăng ký, thư mục trong Git repo hoặc các Pull Request đang mở — là xương sống của kiến trúc GitOps đa cụm (multi-cluster) hiện đại."
+    },
+    {
+      "id": 195,
+      "category": "Helm, GitOps & Troubleshooting",
+      "difficulty": "basic",
+      "question": "Một Pod vừa build trên máy Mac Apple Silicon (ARM64) và đẩy lên registry, sau đó triển khai lên cụm Kubernetes chạy Worker Node Intel/AMD (AMD64) thì rơi ngay vào `CrashLoopBackOff` với dòng log duy nhất: **`exec /app/server: exec format error`**. Nguyên nhân chính xác và cách khắc phục là gì?",
+      "options": [
+        "Do thiếu quyền thực thi `chmod +x /app/server`; chỉ cần thêm `chmod`",
+        "Do **sai lệch kiến trúc CPU** (image biên dịch cho `linux/arm64` không thể thực thi trên Node `linux/amd64`); cần build đúng nền tảng đích hoặc build multi-arch image bằng `docker buildx build --platform linux/amd64,linux/arm64`",
+        "Do file YAML bị sai thụt lề (indentation)",
+        "Do Node bị đầy dung lượng ổ cứng `ephemeral-storage`"
+      ],
+      "answer": 1,
+      "explanation": "Lỗi `exec format error` là dấu hiệu nhận biết kinh điển của việc chạy binary khác kiến trúc CPU (ARM64 vs AMD64). Trong CI/CD hiện đại (đặc biệt khi cụm dùng kết hợp Intel và AWS Graviton ARM64), nên build multi-platform manifest list bằng `docker buildx` hoặc dùng `nodeSelector: kubernetes.io/arch`."
+    },
+    {
+      "id": 196,
+      "category": "Helm, GitOps & Troubleshooting",
+      "difficulty": "intermediate",
+      "question": "Khi kiểm tra một container bị dừng (`Terminated`), ý nghĩa khác nhau giữa các mã thoát **Exit Code `137`**, **`143`** và **`139`** lần lượt là gì?",
+      "options": [
+        "`137` (`128+9`): bị ép diệt bởi **`SIGKILL`** (thường do OOMKilled hoặc quá `terminationGracePeriodSeconds`); `143` (`128+15`): kết thúc do nhận **`SIGTERM`** (tắt bình thường); `139` (`128+11`): lỗi bộ nhớ **`SIGSEGV` (Segmentation Fault)**",
+        "`137`: lỗi cú pháp YAML; `143`: hết đĩa; `139`: thiếu quyền RBAC",
+        "`137`: tắt bình thường; `143`: OOMKilled; `139`: lỗi mạng DNS",
+        "Cả ba mã thoát đều chỉ ra lỗi không kéo được image từ registry"
+      ],
+      "answer": 0,
+      "explanation": "Trong Linux, tiến trình chết do tín hiệu `N` sẽ trả về Exit Code `128 + N`. Nắm vững bảng mã thoát này (137 = SIGKILL/OOM, 143 = SIGTERM, 139 = SIGSEGV, 1 = lỗi ứng dụng chung) giúp SRE phân loại tức thì nguyên nhân sự cố chỉ sau 1 lần `kubectl describe pod`."
+    },
+    {
+      "id": 197,
+      "category": "Helm, GitOps & Troubleshooting",
+      "difficulty": "intermediate",
+      "question": "Một Worker Node đột ngột chuyển trạng thái sang **`NotReady`** trên cụm self-managed (kubeadm). Khi SSH vào máy chủ đó để điều tra nguyên nhân gốc rễ, tổ hợp lệnh chẩn đoán tầng hệ thống nào hiệu quả nhất?",
+      "options": [
+        "Kiểm tra trạng thái và log của `kubelet` & `containerd` (`systemctl status kubelet containerd`, `journalctl -u kubelet -n 100 --no-pager`), kiểm tra tài nguyên đĩa/inode/RAM (`df -h`, `df -i`, `free -m`) và kiểm tra chứng chỉ/kết nối tới `kube-apiserver`",
+        "`kubectl rollout undo` và `helm list`",
+        "`docker compose up -d`",
+        "Chỉ cần xóa đối tượng Node bằng `kubectl delete node` rồi chờ nó tự sống lại"
+      ],
+      "answer": 0,
+      "explanation": "Khi Node `NotReady`, `kubelet` đã ngừng gửi heartbeat lên Control Plane. Nguyên nhân phổ biến nhất là dịch vụ `kubelet`/`containerd` bị crash, chứng chỉ client `kubelet` hết hạn, đầy ổ đĩa/inode (như `/var/lib/containerd` hoặc `/var/log`), hoặc lỗi plugin CNI — tất cả đều hiện rõ trong `journalctl -u kubelet` và `df -h/-i`."
+    },
+    {
+      "id": 198,
+      "category": "Helm, GitOps & Troubleshooting",
+      "difficulty": "basic",
+      "question": "Khi cụm Control Plane bị sự cố khiến **`kube-apiserver` không phản hồi** (không thể chạy lệnh `kubectl logs` hay `kubectl get pods`), công cụ dòng lệnh chuẩn CRI nào trên Control Plane / Worker Node cho phép bạn kiểm tra trực tiếp các container đang chạy (như `etcd`, `kube-apiserver`) và đọc log của chúng?",
+      "options": [
+        "`helm status`",
+        "`kustomize build`",
+        "`etcdctl member list`",
+        "**`crictl`** (ví dụ `crictl ps -a` và `crictl logs <container-id>`)"
+      ],
+      "answer": 3,
+      "explanation": "Vì Kubernetes sử dụng CRI (containerd / CRI-O) thay cho Docker, `crictl` giao tiếp trực tiếp qua Unix socket của Container Runtime (không phụ thuộc vào `kube-apiserver`), là công cụ cứu hộ tối quan trọng khi cần debug `kube-apiserver` hoặc `etcd` Static Pod bị crash."
+    },
+    {
+      "id": 199,
+      "category": "Helm, GitOps & Troubleshooting",
+      "difficulty": "advanced",
+      "question": "Khách hàng phản ánh thi thoảng nhận lỗi **`502 Bad Gateway`** ngẫu nhiên trên API chạy qua **AWS ALB -> NGINX Ingress -> Ứng dụng Node.js/Go**, dù log của ứng dụng hoàn toàn không ghi nhận bất kỳ lỗi 5xx nào và Pod vẫn khỏe mạnh. Nguyên nhân kinh điển liên quan đến chuỗi cấu hình timeout là gì?",
+      "options": [
+        "Do ứng dụng bật `readOnlyRootFilesystem: true`",
+        "Do chứng chỉ TLS của ALB bị sai tên miền",
+        "Do thời gian **keep-alive timeout của tầng sau (backend App/NGINX) NHỎ HƠN thời gian idle timeout của tầng trước (AWS ALB)** — khiến backend chủ động đóng kết nối TCP đúng khoảnh khắc ALB vừa tái sử dụng kết nối đó để gửi request mới (keep-alive race condition)",
+        "Do `CoreDNS` bị quá tải CPU"
+      ],
+      "answer": 2,
+      "explanation": "Quy tắc vàng về Keep-Alive timeout trong chuỗi proxy: **tầng phía sau luôn phải có keep-alive timeout LỚN HƠN tầng phía trước** (ví dụ AWS ALB idle timeout = 60s -> NGINX `keepalive_timeout` >= 65s -> Node.js `server.keepAliveTimeout` >= 70s, mặc định Node.js cũ chỉ là 5s rất hay gây lỗi 502 bí ẩn)."
+    },
+    {
+      "id": 200,
+      "category": "Helm, GitOps & Troubleshooting",
+      "difficulty": "intermediate",
+      "question": "Khi chạy `kubectl get pods -n analytics`, bạn thấy có hơn 80 Pod nằm ở trạng thái **`Evicted`** kèm thông báo `The node was low on resource: ephemeral-storage`. Điều gì gây ra hiện tượng này và lưu ý vận hành quan trọng nào cần thực hiện?",
+      "options": [
+        "Do hết địa chỉ IP trong VPC; chỉ cần tăng kích thước subnet",
+        "Do một hoặc nhiều Pod ghi quá nhiều dữ liệu tạm/log không xoay vòng lên phân vùng đĩa Worker Node vượt ngưỡng eviction `nodefs.available`, khiến `kubelet` đuổi Pod; cần giới hạn log/đặt `ephemeral-storage` limits, đồng thời **dọn các object Pod `Evicted` tồn đọng** vì chúng vẫn chiếm dung lượng trong `etcd` và ảnh hưởng đến chỉ số theo dõi",
+        "Do hết giới hạn `ResourceQuota` về CPU trong namespace",
+        "Do chứng chỉ TLS của Ingress hết hạn"
+      ],
+      "answer": 1,
+      "explanation": "Khi Pod bị `kubelet` evict do `ephemeral-storage`/`DiskPressure`, bản ghi Pod trạng thái `Failed (Evicted)` vẫn được giữ lại trong `etcd` để kỹ sư điều tra (cho tới ngưỡng GC `terminated-pod-gc-threshold`). Bạn cần truy tìm container ghi phình đĩa (thường là file tạm hoặc stdout log chưa cấu hình `containerLogMaxSize`/`containerLogMaxFiles` trên `kubelet`), áp `ephemeral-storage` limit và dọn các Pod Evicted cũ."
     }
   ]
 }

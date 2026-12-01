@@ -5,6 +5,197 @@
   "icon": "🤖",
   "category": "CI/CD",
   "description": "Tự động hóa CI/CD linh hoạt với Jenkins: Controller-Agent architecture, Declarative & Scripted Pipeline (Jenkinsfile), Shared Libraries, Credentials, Docker/K8s Agents và vận hành production.",
+  "overview": {
+    "intro": [
+      "**Jenkins** là nền tảng tự động hóa CI/CD mã nguồn mở phổ biến nhất thế giới, được thiết kế theo mô hình kiến trúc phân tán **Controller–Agent** cùng hệ sinh thái hơn 1.800 plugin. Bài toán cốt lõi mà Jenkins giải quyết là biến mọi quy trình thủ công từ biên dịch mã nguồn, kiểm thử tự động, quét bảo mật (SAST/DAST), đóng gói container cho đến triển khai đa môi trường thành các **Pipeline-as-Code (`Jenkinsfile`)** có khả năng tái lập, kiểm soát phiên bản trong Git và thực thi đồng thời ở quy mô lớn.",
+      "Trong kiến trúc DevOps hiện đại, Jenkins đóng vai trò xương sống điều phối CI/CD linh hoạt cho cả hệ thống on-premises, hybrid cloud lẫn Kubernetes-native. Nhờ kết hợp **Dynamic Ephemeral Agents (Docker/Kubernetes Pod Templates)**, **Shared Libraries** chuẩn hóa Golden Path cho hàng trăm microservice và **JCasC (Jenkins Configuration as Code)** quản trị cấu hình bất biến, Jenkins mang lại quyền tự chủ tuyệt đối về hạ tầng, chi phí thấp hơn dịch vụ SaaS khi chạy ở tải lớn, đồng thời tích hợp mượt mà với GitHub/GitLab, Vault, SonarQube, Harbor và ArgoCD/Flux."
+    ],
+    "diagram": {
+      "title": "Sơ đồ liên kết kiến thức & luồng hoạt động của Jenkins",
+      "subtitle": "Bấm vào từng khối để xem mối quan hệ giữa các thành phần và nhảy nhanh đến chương lí thuyết tương ứng.",
+      "nodes": [
+        {
+          "id": "scm-webhook",
+          "label": "SCM Webhook",
+          "sub": "Git push / PR trigger",
+          "icon": "🔗",
+          "accent": "gray",
+          "row": 0,
+          "col": 0,
+          "sectionId": "conditionals-and-triggers",
+          "relation": "GitHub/GitLab gửi HTTP Webhook kèm chữ ký HMAC tới Jenkins Controller ngay khi có commit, PR hoặc tag mới, thay thế polling định kỳ gây tốn tài nguyên và kích hoạt đúng nhánh trong Multibranch Pipeline."
+        },
+        {
+          "id": "controller",
+          "label": "Jenkins Controller",
+          "sub": "Queue, CPS & UI/API",
+          "icon": "🧠",
+          "accent": "blue",
+          "row": 0,
+          "col": 1,
+          "sectionId": "architecture",
+          "relation": "Bộ não trung tâm tiếp nhận Webhook, nạp cấu hình từ JCasC, giải mã Credentials, chạy Groovy CPS engine để lập lịch thực thi các stage trong Jenkinsfile và điều phối việc cấp phát Dynamic Agents (luôn đặt 0 executor trên Controller)."
+        },
+        {
+          "id": "jenkinsfile",
+          "label": "Jenkinsfile Stages",
+          "sub": "Declarative & Parallel",
+          "icon": "📜",
+          "accent": "purple",
+          "row": 0,
+          "col": 2,
+          "sectionId": "declarative-pipeline",
+          "relation": "Định nghĩa Pipeline-as-Code ngay trong Git repo, gọi các bước chuẩn hóa từ Shared Libraries (`vars/`), kiểm soát luồng `when`/`parallel`/`matrix` và yêu cầu Controller cấp phát Agent phù hợp theo `label` hoặc `podTemplate`."
+        },
+        {
+          "id": "agents",
+          "label": "Dynamic Agents",
+          "sub": "Docker / K8s Pods",
+          "icon": "⚙️",
+          "accent": "green",
+          "row": 0,
+          "col": 3,
+          "sectionId": "artifacts-docker-k8s",
+          "relation": "Khởi tạo tức thời dưới dạng container hoặc Kubernetes Pod đa container chia sẻ workspace `emptyDir`, nhận bí mật ngắn hạn từ Credentials Store qua binding an toàn, thực thi build/test/Kaniko rồi đẩy báo cáo và artifacts về Controller hoặc Registry."
+        },
+        {
+          "id": "shared-libs",
+          "label": "Shared Libraries",
+          "sub": "vars/ & src/ Groovy",
+          "icon": "📚",
+          "accent": "purple",
+          "row": 1,
+          "col": 0,
+          "sectionId": "shared-libraries",
+          "relation": "Tập trung hóa logic CI/CD dùng chung (build, scan, deploy) vào thư mục `vars/`, `src/` và `resources/` gắn phiên bản Git tag, giúp hàng trăm `Jenkinsfile` ngắn gọn, đồng nhất và cập nhật chuẩn bảo mật từ một nơi duy nhất."
+        },
+        {
+          "id": "credentials",
+          "label": "Credentials Store",
+          "sub": "Secrets & Vault/OIDC",
+          "icon": "🔐",
+          "accent": "red",
+          "row": 1,
+          "col": 1,
+          "sectionId": "credentials-and-security",
+          "relation": "Lưu trữ khóa được mã hóa bởi `master.key`/`hudson.util.Secret` hoặc tích hợp động với Vault/OIDC; Controller giải mã và inject vào Dynamic Agents theo phạm vi Folder/Job kèm cơ chế tự động masking trên Console Output."
+        },
+        {
+          "id": "artifacts-stash",
+          "label": "Artifacts & Stash",
+          "sub": "JUnit, reports & pkgs",
+          "icon": "📦",
+          "accent": "amber",
+          "row": 1,
+          "col": 2,
+          "sectionId": "artifacts-docker-k8s",
+          "relation": "Tiếp nhận kết quả test (JUnit/JaCoCo), tệp tạm trao đổi giữa các stage (`stash`/`unstash`) và metadata triển khai từ Dynamic Agents; các gói build nặng nên đẩy ra Artifact Registry bên ngoài thay vì làm phình `$JENKINS_HOME` trên Controller."
+        },
+        {
+          "id": "jcasc-ops",
+          "label": "JCasC & Ops",
+          "sub": "YAML, plugins & DR",
+          "icon": "🛠️",
+          "accent": "gray",
+          "row": 1,
+          "col": 3,
+          "sectionId": "admin-backup-troubleshooting",
+          "relation": "Quản trị vòng đời Jenkins Controller theo chuẩn GitOps bằng `jenkins.yaml` (JCasC), đóng gói immutable Docker image với `plugins.txt`, triển khai Active-Passive HA, giám sát Prometheus và sao lưu/diễn tập DR cho `$JENKINS_HOME`."
+        }
+      ],
+      "edges": [
+        {
+          "from": "scm-webhook",
+          "to": "controller",
+          "label": "trigger build"
+        },
+        {
+          "from": "controller",
+          "to": "jenkinsfile",
+          "label": "schedule"
+        },
+        {
+          "from": "jenkinsfile",
+          "to": "agents",
+          "label": "Docker / K8s"
+        },
+        {
+          "from": "shared-libs",
+          "to": "jenkinsfile",
+          "label": "Groovy vars/"
+        },
+        {
+          "from": "credentials",
+          "to": "agents",
+          "label": "secret binding"
+        },
+        {
+          "from": "agents",
+          "to": "artifacts-stash",
+          "label": "archive / test"
+        },
+        {
+          "from": "jcasc-ops",
+          "to": "controller",
+          "label": "config & HA"
+        },
+        {
+          "from": "controller",
+          "to": "credentials",
+          "label": "decrypt & mask"
+        },
+        {
+          "from": "artifacts-stash",
+          "to": "controller",
+          "label": "persist metadata"
+        }
+      ]
+    },
+    "useCases": {
+      "whenToUse": [
+        "**Hạ tầng On-Premises, Hybrid Cloud hoặc Air-Gapped**: Khi doanh nghiệp yêu cầu toàn bộ mã nguồn, bí mật và quá trình build phải nằm trong mạng nội bộ không phụ thuộc dịch vụ CI SaaS bên ngoài.",
+        "**Quy trình CI/CD phức tạp và tùy biến sâu**: Khi pipeline cần kết hợp nhiều công cụ đặc thù (embedded firmware, C++/Bazel, macOS/iOS build farm, quy trình phê duyệt nhiều cấp, matrix kiểm thử phức tạp) vượt quá khả năng biểu đạt của YAML CI đơn giản.",
+        "**Tối ưu chi phí ở quy mô tải build lớn**: Khi số phút chạy CI hàng tháng rất lớn (hàng chục nghìn phút/ngày) và bạn đã có sẵn cụm Kubernetes hoặc Spot/Preemptible VM để tự vận hành Dynamic Agents rẻ hơn nhiều lần so với runner SaaS tính phí theo phút.",
+        "**Chuẩn hóa hàng trăm microservice bằng Shared Libraries**: Khi đội Platform Engineering muốn đóng gói Golden Path CI/CD bằng Groovy có unit test (`JenkinsPipelineUnit`), phân quyền chặt theo Folder và áp dụng đồng loạt cho toàn công ty.",
+        "**Tích hợp hệ thống legacy lẫn cloud-native**: Khi tổ chức cần một bộ điều phối trung tâm kết nối từ VM truyền thống, mainframe/ERP đến cụm Kubernetes và GitOps (ArgoCD)."
+      ],
+      "whenNotToUse": [
+        "**Startup hoặc đội ngũ nhỏ không có nhân sự vận hành hạ tầng CI**: Nếu team chỉ có vài repo trên GitHub/GitLab và không muốn tốn thời gian bảo trì JVM, nâng cấp plugin, vá CVE và backup Controller, hãy dùng **GitHub Actions** hoặc **GitLab CI/CD**.",
+        "**Yêu cầu trải nghiệm Cloud-Native thuần YAML không cần quản trị plugin**: Nếu hệ thống chạy hoàn toàn trên Kubernetes và muốn mọi bước CI là Kubernetes CRD độc lập không có điểm nghẽn Controller tập trung, **Tekton** hoặc **Argo Workflows** là lựa chọn nhẹ hơn.",
+        "**Thực hiện Continuous Deployment kiểu GitOps thuần túy**: Không nên biến Jenkins thành vòng lặp đồng bộ trạng thái cụm Kubernetes; hãy để Jenkins đảm nhiệm **CI** (build, test, scan, cập nhật tag vào GitOps repo) và giao **CD** cho **ArgoCD** hoặc **Flux**.",
+        "**Tác vụ điều phối dữ liệu (Data Pipeline / ETL) phức tạp có phụ thuộc DAG theo lịch**: Các công cụ chuyên dụng như **Apache Airflow**, **Prefect** hoặc **Dagster** phù hợp hơn nhiều so với Jenkins cron jobs."
+      ],
+      "realWorldScenarios": [
+        "**Ngân hàng & Fintech (Multi-Controller Sharding trên Kubernetes)**: Tách mỗi khối nghiệp vụ (Core Banking, Payment, Mobile) thành một Jenkins Controller riêng biệt được đóng gói bất biến qua Dockerfile + JCasC, dùng Kubernetes Plugin cấp phát Agent Pod chạy Kaniko không cần quyền `privileged` và xác thực Vault động qua Kubernetes Auth.",
+        "**Doanh nghiệp thương mại điện tử quy mô 300+ Microservices**: Đội Platform duy trì một Global Shared Library gắn SemVer tag (`@v4.2.0`) chứa toàn bộ quy trình build, SonarQube Quality Gate, Trivy scan, ký ảnh Cosign và mở PR cập nhật tag sang repo ArgoCD; mỗi service chỉ cần `Jenkinsfile` dài 5 dòng.",
+        "**Công ty phần mềm đa nền tảng (Hybrid Static + Dynamic Agents)**: Kết hợp Kubernetes Ephemeral Pods trên node Spot cho build Go/Java/Frontend song song với cụm Static Mac Studio Agents kết nối qua SSH/WebSocket (gắn label `macos && xcode-15` ở chế độ EXCLUSIVE) chuyên biên dịch và ký ứng dụng iOS.",
+        "**Tự động hóa hạ tầng (Infrastructure-as-Code CI)**: Kích hoạt Multibranch Pipeline khi có Pull Request trên repo Terraform/Ansible, chạy `terraform plan` + `tflint`/`checkov`, đăng kết quả diff lên PR, tạm dừng chờ bước `input` phê duyệt từ SRE (không giữ Agent trong lúc chờ) rồi mới chạy `terraform apply` với `lock()` chống chạy đè."
+      ]
+    },
+    "productionAspects": {
+      "performance": [
+        "**Built-In Node = 0 Executors & Tách tải Controller**: Tuyệt đối không chạy build trên Controller; Controller chỉ nên xử lý lập lịch, CPS execution, UI và webhook. Ở quy mô lớn (>150–200 job nặng đồng thời), áp dụng mô hình **Controller-per-Team (Horizontal Sharding)** thay vì dồn vào một Mega-Controller.",
+        "**Tinh chỉnh JVM & G1GC cho Container**: Cấp phát `-XX:+UseG1GC`, đặt heap tối đa thấp hơn Pod memory `limits` khoảng 20–25% (ví dụ `-XX:MaxRAMPercentage=75.0`) để chừa bộ nhớ cho Metaspace, Thread Stacks và OS page cache, tránh Linux Kernel OOMKill (`Exit Code 137`).",
+        "**Giảm áp lực Disk I/O bằng `durabilityHint` & `buildDiscarder`**: Mặc định `MAX_SURVIVABILITY` ghi checkpoint CPS `program.dat` liên tục xuống đĩa sau từng step; với các pipeline CI chạy nhanh không cần khôi phục giữa chừng, chuyển sang `PERFORMANCE_OPTIMIZED` giúp giảm tới 60–80% IOPS trên `$JENKINS_HOME`. Luôn bật `buildDiscarder` và shallow Git clone (`depth: 1`).",
+        "**Tối ưu khởi động Dynamic Agents trên Kubernetes**: Dùng container image gọn nhẹ (Alpine/Distroless), pre-pull image phổ biến trên node pool, dùng registry mirror/proxy cache (Nexus/Artifactory/Harbor) và cân chỉnh `idleMinutes` hợp lý cho các job build liên tục để cân bằng giữa độ trễ khởi động và tính sạch sẽ của môi trường.",
+        "**Tránh phình bộ nhớ CPS & Console Log**: Không nạp file JSON/XML hàng chục MB vào biến Groovy trên Controller (hãy xử lý bằng `jq`/CLI trong `sh` trên Agent) và tránh in log debug hàng trăm MB làm nghẽn luồng Remoting lẫn RAM của Controller."
+      ],
+      "security": [
+        "**Bảo vệ Groovy Sandbox & In-process Script Approval**: Không bao giờ tùy tiện phê duyệt các chữ ký Java nguy hiểm (`java.lang.Runtime`, `ProcessBuilder`, `Jenkins.instance`) trong `scriptApproval.xml` vì điều đó tương đương trao quyền RCE trực tiếp trên Controller. Chỉ cho phép đội Platform có quyền commit vào repo Global Shared Library (vốn chạy ngoài Sandbox).",
+        "**Cô lập Secret, Dynamic Credentials & Chống rò rỉ Masking**: Luôn phân tách Credentials theo Folder scope, dùng chuỗi nháy đơn (`sh '...'`) khi tham chiếu biến môi trường chứa secret, tắt `set -x` quanh bước dùng secret và ưu tiên chuyển sang bí mật ngắn hạn (AWS IRSA / GCP Workload Identity / HashiCorp Vault) thay vì static token lưu lâu dài trong `credentials.xml`.",
+        "**Chống leo thang đặc quyền trên Agent & Build Container**: Tuyệt đối không mount `/var/run/docker.sock` hay chạy Docker-in-Docker `privileged: true` trên cụm K8s dùng chung; thay bằng **Kaniko** hoặc **BuildKit rootless**. Đảm bảo cơ chế **Agent -> Controller Access Control** được kích hoạt để Agent bị xâm nhập không thể đọc `$JENKINS_HOME`.",
+        "**Kiểm soát PR từ Fork & Quyền `Run/Replay`**: Không tự động chạy build PR từ fork bên ngoài bằng cùng bộ Credentials triển khai hoặc chung K8s Namespace với nhánh `main`. Hạn chế tối đa quyền `Run/Replay` và `Job/Configure` bằng Role-Based Authorization Strategy (RBAC) gắn nhóm OIDC/LDAP vì `Run/Replay` cho phép chỉnh sửa `Jenkinsfile` tùy ý.",
+        "**Vá CVE Plugin & Hardening Giao tiếp**: Ghim phiên bản plugin trong `plugins.txt`, theo dõi Jenkins Security Advisories hàng tuần, bật CSRF Protection (dùng User API Token thay password), xác thực Webhook bằng HMAC secret và tuyệt đối không đặt `GIT_SSL_NO_VERIFY=true`."
+      ],
+      "reliability": [
+        "**Active-Passive HA trên Kubernetes & Storage Chuẩn**: Jenkins OSS không hỗ trợ Active-Active trên chung một `$JENKINS_HOME`. Triển khai Controller với `replicas: 1`, `strategy: Recreate` (tránh lỗi `Multi-Attach` với PVC `ReadWriteOnce`), lưu `$JENKINS_HOME` trên block storage IOPS cao (gp3/io2/PD-SSD) thay vì NFS chậm, và cấu hình `startupProbe` đủ dài để tránh `CrashLoopBackOff` khi nạp nhiều plugin.",
+        "**Quản trị Bất biến bằng JCasC & Chống Configuration Drift**: Đóng gói Controller image với Jenkins LTS + `jenkins-plugin-cli` (`plugins.txt`) + tệp `jenkins.yaml` (JCasC) quản lý trong Git. Hạn chế chỉnh sửa thủ công trên Web UI và kiểm tra định kỳ độ lệch cấu hình (drift).",
+        "**Chiến lược Backup & Diễn tập DR Có Kiểm Chứng**: Đặt Controller vào chế độ **Quiet Down** trước khi chụp snapshot để đảm bảo tính nhất quán file XML; sao lưu đồng bộ cấu hình job, `credentials.xml` VÀ toàn bộ thư mục `secrets/` (`master.key`, `hudson.util.Secret`), loại trừ `workspace/`, `caches/`, `war/`, đồng thời định kỳ khôi phục thử trên môi trường cô lập.",
+        "**Giám sát Golden Signals & Cảnh báo Sớm**: Xuất metrics qua Prometheus Plugin (`/prometheus`) để theo dõi `jenkins_queue_size_value`, thời gian chờ executor, JVM GC pause time, mức dùng Heap/Disk/Inode, số lượng Agent offline và tỉ lệ lỗi tạo Pod trên Kubernetes.",
+        "**Kỷ luật Nâng cấp Plugin & Xử lý Hung Pipeline**: Luôn kiểm thử nâng cấp Jenkins LTS và plugin trên môi trường Staging sao chép y hệt Production trước khi áp dụng để tránh plugin dependency hell. Thành thạo chẩn đoán pipeline treo bằng `/threadDump`, `kubectl describe pod`, `timeout(activity: true)` và quy trình ép dừng từng bước CPS an toàn."
+      ]
+    }
+  },
   "theory": [
     {
       "id": "architecture",
@@ -1764,6 +1955,1406 @@
       "answer": 0,
       "explanation": "Khi Kubernetes Cloud không cấp phát được Agent Pod khiến job treo ở `'Waiting for next available executor'`, nguyên nhân thực tế gần như luôn nằm ở: chạm trần `containerCapStr`, `ResourceQuota` của namespace, ServiceAccount mất quyền tạo Pod, `ImagePullBackOff` của image `inbound-agent`, hoặc `label` trong `Jenkinsfile` không khớp Pod Template.",
       "category": "Architecture & Agents"
+    },
+    {
+      "id": 101,
+      "category": "Architecture & Agents",
+      "difficulty": "intermediate",
+      "question": "Khi chạy Jenkins Controller trong Kubernetes Pod có `limits.memory: 4Gi`, cờ JVM nào giúp JVM tự động nhận diện giới hạn bộ nhớ cgroup của container thay vì tính theo RAM vật lý của worker node?",
+      "options": [
+        "`-XX:MaxRAMPercentage=75.0` (kết hợp `-XX:+UseContainerSupport`, mặc định bật từ Java 11+)",
+        "`-XX:+IgnoreContainerLimits`",
+        "`-Xms4g -Xmx8g`",
+        "`-Djenkins.memory.unlimited=true`"
+      ],
+      "answer": 0,
+      "explanation": "Từ Java 11+, `-XX:+UseContainerSupport` được bật mặc định giúp JVM đọc cgroup limit của container. Kết hợp `-XX:MaxRAMPercentage=75.0` đảm bảo Heap không vượt quá ~75% `limits.memory`, chừa ~25% cho Metaspace, Thread Stack và off-heap tránh OOMKilled."
+    },
+    {
+      "id": 102,
+      "category": "Architecture & Agents",
+      "difficulty": "basic",
+      "question": "Chế độ **Quiet Down** (*Manage Jenkins -> Prepare for Shutdown*) trên Jenkins Controller có hành vi cụ thể như thế nào?",
+      "options": [
+        "Ngắt lập tức toàn bộ các build đang chạy và tắt tiến trình JVM ngay lập tức",
+        "Xóa toàn bộ hàng đợi build (Build Queue) và xóa lịch sử build cũ",
+        "Ngăn không cho bất kỳ build mới nào trong hàng đợi bắt đầu thực thi, đồng thời cho phép các build đang chạy tiếp tục hoàn tất trước khi bảo trì hoặc khởi động lại",
+        "Tạm tắt kết nối WebSocket của tất cả Agent đang hoạt động"
+      ],
+      "answer": 2,
+      "explanation": "Quiet Down cho phép vận hành thực hiện graceful drain: các build đang chạy sẽ chạy nốt tới khi hoàn tất, còn build mới sẽ giữ nguyên trong queue chờ sau khi Controller khởi động lại hoặc hủy chế độ Quiet Down."
+    },
+    {
+      "id": 103,
+      "category": "Architecture & Agents",
+      "difficulty": "intermediate",
+      "question": "Ngoài lý do hiệu năng CPU/RAM, vì sao việc cho phép chạy build trên Built-In Node (Controller) tạo ra lỗ hổng bảo mật nghiêm trọng hơn rất nhiều so với chạy trên Agent độc lập?",
+      "options": [
+        "Vì Built-In Node không hỗ trợ chạy lệnh `git clone`",
+        "Vì tiến trình build chạy chung quyền hệ điều hành và cùng filesystem với Controller nên có thể đọc trực tiếp `$JENKINS_HOME/secrets/master.key`, `credentials.xml` và giải mã toàn bộ bí mật của mọi dự án",
+        "Vì Built-In Node không hỗ trợ biến môi trường `BUILD_NUMBER`",
+        "Vì Built-In Node luôn bắt buộc mở cổng TCP 50000 ra Internet"
+      ],
+      "answer": 1,
+      "explanation": "Build chạy trên Built-In Node chia sẻ user OS và hệ thống tệp cục bộ của Controller. Chỉ cần một bước `sh` độc hại hoặc dependency bị nhiễm mã độc là có thể đọc trọn `master.key`, `hudson.util.Secret` và `credentials.xml` để giải mã toàn bộ secrets."
+    },
+    {
+      "id": 104,
+      "category": "Architecture & Agents",
+      "difficulty": "advanced",
+      "question": "Khi một tổ chức mở rộng lên 500+ lập trình viên với hàng nghìn job chạy song song, tại sao kiến trúc **Controller-per-Team (Horizontal Sharding)** được khuyến nghị thay cho một Mega-Controller duy nhất?",
+      "options": [
+        "Vì một Jenkins Controller chỉ hỗ trợ tối đa 10 plugin",
+        "Vì mỗi Jenkins Controller chỉ có thể kết nối tới duy nhất một Git repository",
+        "Vì Jenkins không cho phép một Controller kết nối quá 5 Kubernetes Agent Pod",
+        "Vì mô hình này giới hạn bán kính ảnh hưởng (blast radius) khi nâng cấp plugin/restart, tránh nghẽn JVM Heap/GC và Disk I/O trên một Controller đơn lẻ, đồng thời cô lập hoàn toàn quyền hạn và JCasC theo từng khối nghiệp vụ"
+      ],
+      "answer": 3,
+      "explanation": "Jenkins Controller có giới hạn mở rộng theo chiều dọc (JVM heap, GC pause, khóa XML trên `$JENKINS_HOME`, rủi ro plugin conflict). Chia nhỏ theo từng team/domain giúp cô lập sự cố, nâng cấp độc lập và giữ độ ổn định cao."
+    },
+    {
+      "id": 105,
+      "category": "Architecture & Agents",
+      "difficulty": "basic",
+      "question": "Nếu cùng một job được phép chạy đồng thời 2 lần trên cùng một Static Agent (có từ 2 executors trở lên), Jenkins xử lý thư mục Workspace như thế nào để tránh ghi đè lẫn nhau?",
+      "options": [
+        "Từ chối chạy bản build thứ 2 ngay cả khi không bật `disableConcurrentBuilds`",
+        "Chạy cả hai build trong cùng một thư mục và tự động gộp tệp biên dịch",
+        "Tạo tự động thư mục workspace phụ có hậu tố `@2` (ví dụ `workspace/my-job@2`) cho build chạy song song thứ hai",
+        "Chuyển bản build thứ 2 về chạy trên Built-In Node"
+      ],
+      "answer": 2,
+      "explanation": "Jenkins sử dụng cơ chế workspace leasing: nếu thư mục gốc đang bị chiếm bởi executor 1, executor 2 sẽ được cấp thư mục `<job>@2` (và `@3`...) để tránh xung đột trực tiếp, tuy nhiên các cache ngoài workspace vẫn cần lưu ý."
+    },
+    {
+      "id": 106,
+      "category": "Architecture & Agents",
+      "difficulty": "intermediate",
+      "question": "Trên một Static Agent, hệ thống giám sát Node Monitor của Jenkins cảnh báo **Clock Difference** (lệch đồng hồ hệ thống giữa Agent và Controller vài phút). Sự cố thực tế nào thường xảy ra nếu bỏ qua cảnh báo này?",
+      "options": [
+        "Xác thực chứng chỉ TLS/OIDC/AWS STS bị từ chối do token hết hạn sớm hoặc chưa có hiệu lực, báo cáo JUnit bị đánh dấu lỗi 'Test report files were found but none of them are new', và sai lệch timestamp build",
+        "Màu giao diện Web UI bị đổi sang chế độ tối",
+        "Jenkins tự động xóa toàn bộ thư mục `/var/lib/jenkins`",
+        "Biểu thức label của Agent ngừng hoạt động"
+      ],
+      "answer": 0,
+      "explanation": "Lệch đồng hồ (NTP không đồng bộ) gây lỗi trực tiếp cho chứng chỉ TLS, AWS STS/OIDC short-lived token (chặt chẽ về thời gian) và khiến plugin JUnit tưởng file kết quả test cũ hơn thời điểm bắt đầu build nên fail build."
+    },
+    {
+      "id": 107,
+      "category": "Architecture & Agents",
+      "difficulty": "intermediate",
+      "question": "Trong cấu hình Node Monitors của Jenkins, ngưỡng **Free Disk Space** và **Free Temp Space** có vai trò gì khi bảo vệ cụm Agent?",
+      "options": [
+        "Tự động mở rộng dung lượng ổ đĩa EBS trên AWS",
+        "Nén toàn bộ log build sang định dạng `.tar.gz`",
+        "Tự động xóa các container Docker trên máy chủ Controller",
+        "Tự động đánh dấu Agent sang trạng thái `Temporarily Offline` khi dung lượng trống xuống dưới ngưỡng để ngăn nhận thêm build mới gây sập hệ điều hành hoặc hỏng dữ liệu"
+      ],
+      "answer": 3,
+      "explanation": "Node Monitor định kỳ kiểm tra dung lượng đĩa trên Agent; khi cạn dưới ngưỡng an toàn (mặc định 1 GiB, production thường đặt 10–20 GiB), Jenkins chủ động tạm offline Agent để tránh hàng loạt build fail do `No space left on device`."
+    },
+    {
+      "id": 108,
+      "category": "Architecture & Agents",
+      "difficulty": "advanced",
+      "question": "Trong kiến trúc Jenkins trên cloud với Reverse Proxy Nginx đứng trước Controller cho Inbound WebSocket Agents, ngoài `proxy_read_timeout`, cấu hình HTTP nào của Nginx BẮT BUỘC phải có để kết nối WebSocket Agent thiết lập thành công?",
+      "options": [
+        "`proxy_http_version 1.0;` và bật `gzip on;` cho luồng WebSocket",
+        "`proxy_http_version 1.1;` kết hợp chuyển tiếp header `Upgrade` và `Connection \"upgrade\"`, đồng thời tắt `proxy_request_buffering off;`",
+        "Chặn hoàn toàn đường dẫn `/wsagents/` trên Nginx",
+        "Bật `proxy_cache` cho mọi yêu cầu POST tới `/computer/`"
+      ],
+      "answer": 1,
+      "explanation": "WebSocket yêu cầu HTTP/1.1 Upgrade handshake (`Upgrade: $http_upgrade`, `Connection: \"upgrade\"`). Ngoài ra cần `proxy_request_buffering off` và tăng `proxy_read_timeout` để luồng Remoting hai chiều không bị Nginx cắt ngang hoặc nghẽn bộ đệm."
+    },
+    {
+      "id": 109,
+      "category": "Architecture & Agents",
+      "difficulty": "advanced",
+      "question": "Khi chẩn đoán hiệu năng JVM của Jenkins Controller có Heap 16GB chạy Java 17/21, tại sao bộ thu gom rác **G1GC (`-XX:+UseG1GC`)** kèm ghi GC log (`-Xlog:gc*`) được ưu tiên hơn SerialGC hoặc ParallelGC?",
+      "options": [
+        "Vì G1GC không bao giờ cấp phát bộ nhớ trên Heap",
+        "Vì G1GC chia Heap thành nhiều region nhỏ và ưu tiên thu gom vùng nhiều rác trước để giới hạn thời gian dừng Stop-The-World (STW pause), tránh làm rớt heartbeat Remoting của Agent và đơ Web UI",
+        "Vì G1GC cho phép giữ nguyên tốc độ mạng WebSocket cố định 10Gbps",
+        "Vì G1GC tự động xóa các build thất bại khỏi ổ đĩa"
+      ],
+      "answer": 1,
+      "explanation": "Các đợt Stop-The-World GC kéo dài hàng chục giây của ParallelGC có thể khiến hàng loạt Agent mất ping Remoting đồng loạt (`ChannelClosedException`) và Web UI/Webhook timeout. G1GC tối ưu hóa độ trễ pause time ngắn và ổn định hơn nhiều."
+    },
+    {
+      "id": 110,
+      "category": "Architecture & Agents",
+      "difficulty": "intermediate",
+      "question": "Trong trường hợp nào **Static Agent** (máy ảo hoặc bare-metal tồn tại lâu dài) vẫn là lựa chọn hợp lý hơn so với Kubernetes Ephemeral Agent?",
+      "options": [
+        "Khi chạy các bài unit test Node.js đơn giản tốn 30 giây",
+        "Khi muốn tự động scale về 0 vào ban đêm để tiết kiệm chi phí cloud",
+        "Khi muốn cô lập tối đa các Pull Request từ cộng đồng bên ngoài",
+        "Khi cần biên dịch ứng dụng iOS/macOS trên phần cứng Apple Silicon (Xcode), truy cập phần cứng ngoại vi/USB chuyên dụng, hoặc build monorepo C++/Android cần cache cục bộ hàng trăm GB mà kéo lại mỗi lần build quá chậm"
+      ],
+      "answer": 3,
+      "explanation": "Dynamic K8s Pods rất xuất sắc cho workload Linux tiêu chuẩn, nhưng các bài toán đặc thù như macOS/Xcode licensing, thiết bị phần cứng nhúng (HIL testing) hay monorepo khổng lồ phụ thuộc đĩa NVMe cục bộ vẫn cần Static Agents (thường gắn nhãn EXCLUSIVE)."
+    },
+    {
+      "id": 111,
+      "category": "Architecture & Agents",
+      "difficulty": "advanced",
+      "question": "Trên một cụm Jenkins chạy nhiều job dài, bạn phát hiện Agent thường bị ngắt kết nối đột ngột kèm log `Ping failed. Terminating the channel` khi mạng nội bộ bị nghẽn thoáng qua. Tham số hệ thống Remoting nào dùng để điều chỉnh chu kỳ và thời gian chờ ping kiểm tra sống còn của kênh Remoting?",
+      "options": [
+        "`-Dhudson.remoting.Launcher.pingIntervalSec` và `-Dhudson.remoting.Launcher.pingTimeoutSec` (hoặc `-Dhudson.slaves.ChannelPinger.pingIntervalSeconds` / `pingTimeoutSeconds` trên Controller)",
+        "`-Djenkins.ui.refreshRate`",
+        "`-Dgit.clone.timeout`",
+        "`-Dmaven.artifact.threads`"
+      ],
+      "answer": 0,
+      "explanation": "Cơ chế `ChannelPinger` của Jenkins Remoting định kỳ gửi gói ping qua kênh Controller–Agent. Tinh chỉnh `pingIntervalSeconds` và `pingTimeoutSeconds` giúp tránh false-positive disconnect khi mạng hoặc GC pause thoáng qua, đồng thời vẫn phát hiện kịp Agent chết thật."
+    },
+    {
+      "id": 112,
+      "category": "Architecture & Agents",
+      "difficulty": "advanced",
+      "question": "Trong kiến trúc **Executor Deadlock** kinh điển của Jenkins: Pipeline cha đang chiếm 1 executor và gọi `build job: 'child-job', wait: true` trên cùng một pool chỉ còn 0 executor trống. Điều gì sẽ xảy ra?",
+      "options": [
+        "Jenkins tự động tạo thêm CPU ảo cho Agent",
+        "Pipeline cha tạm trả executor cho job con chạy rồi lấy lại",
+        "Hệ thống rơi vào trạng thái deadlock (tắc nghẽn vĩnh viễn cho tới khi timeout): job con chờ executor trống mãi mãi trong khi pipeline cha lại giữ chính executor cuối cùng để chờ job con kết thúc",
+        "Job con tự động bỏ qua mọi stage và báo `SUCCESS`"
+      ],
+      "answer": 2,
+      "explanation": "Một trong những lỗi kiến trúc kinh điển khi giữ `node`/`agent` trong lúc chờ `build job: ..., wait: true`. Giải pháp đúng là gọi `build job` bên ngoài khối `node`/`agent` (dùng `agent none` ở top-level) để pipeline cha chỉ dùng lightweight flyweight executor trên Controller."
+    },
+    {
+      "id": 113,
+      "category": "Architecture & Agents",
+      "difficulty": "intermediate",
+      "question": "Khái niệm **Flyweight Executor** trong Jenkins Pipeline đại diện cho thành phần nào?",
+      "options": [
+        "Một máy chủ Agent có cấu hình RAM tối thiểu 64GB",
+        "Một công cụ nén tệp artifact trước khi tải lên S3",
+        "Một container Docker không có hệ điều hành",
+        "Một luồng thực thi siêu nhẹ chạy trên Controller dùng để điều phối logic Groovy của Pipeline (không chiếm heavy build executor của Agent và vẫn hoạt động ngay cả khi Built-In Node có 0 executors)"
+      ],
+      "answer": 3,
+      "explanation": "Pipeline sử dụng Flyweight Executor trên Controller để thực thi kịch bản Groovy/CPS và chờ các bước như `input` hoặc `build job`. Vì thế đặt Built-In Node = 0 executors vẫn chạy tốt hàng trăm Pipeline đồng thời mà không chạy lệnh shell nặng trên Controller."
+    },
+    {
+      "id": 114,
+      "category": "Architecture & Agents",
+      "difficulty": "intermediate",
+      "question": "Để hạn chế tối đa 3 pipeline triển khai được phép truy cập cùng lúc vào môi trường staging (ngay cả khi có 20 Agent trống), plugin/cơ chế nào giải quyết trực tiếp bài toán điều tiết đồng thời liên-job này?",
+      "options": [
+        "Workspace Cleanup Plugin (`cleanWs`)",
+        "Throttle Concurrent Builds Plugin hoặc Lockable Resources Plugin (`lock`)",
+        "Timestamper Plugin",
+        "AnsiColor Plugin"
+      ],
+      "answer": 1,
+      "explanation": "Throttle Concurrent Builds giới hạn số lượng build chạy song song theo category/node, còn Lockable Resources (`lock(quantity: 1, label: 'staging-slot')`) quản lý pool tài nguyên dùng chung giữa nhiều pipeline khác nhau."
+    },
+    {
+      "id": 115,
+      "category": "Architecture & Agents",
+      "difficulty": "basic",
+      "question": "Khi sử dụng Inbound Agent kết nối tới Controller, tệp bí mật (JNLP agent secret) dùng để xác thực danh tính Agent nên được truyền vào tiến trình `agent.jar` bằng cách nào an toàn nhất?",
+      "options": [
+        "Truyền trực tiếp dạng tham số dòng lệnh `-secret <plaintext>` để hiện rõ trong lệnh `ps aux`",
+        "Commit trực tiếp tệp secret lên repository Git công khai của dự án",
+        "Đặt vào tệp phân quyền `0600` (hoặc Kubernetes Secret) và truyền qua cờ `-secret @/path/to/secret-file` hoặc biến môi trường `JENKINS_SECRET`",
+        "Đặt tên Agent trùng với mật khẩu Admin của Jenkins"
+      ],
+      "answer": 2,
+      "explanation": "Truyền secret trực tiếp trên CLI (`-secret abc...`) sẽ bị lộ cho mọi người dùng trên máy thông qua `ps aux` hoặc `/proc/<pid>/cmdline`. Truyền qua file `@secret-file` (quyền `0600`) hoặc env var từ Kubernetes Secret giúp tránh rò rỉ trên process table."
+    },
+    {
+      "id": 116,
+      "category": "Architecture & Agents",
+      "difficulty": "advanced",
+      "question": "Trong môi trường hybrid chạy Jenkins Controller trên AWS EKS và Static Agent ở trung tâm dữ liệu on-premises, kết nối bị tường lửa doanh nghiệp chỉ cho phép outbound HTTPS (port 443). Thiết kế kết nối nào vừa vượt qua firewall không cần mở inbound port về on-premises vừa đảm bảo bảo mật?",
+      "options": [
+        "Dùng Inbound Agent chạy chế độ `-webSocket` từ on-premises chủ động kết nối outbound HTTPS (`443`) tới Ingress TLS của Jenkins Controller (kèm mTLS/allowlist IP nếu cần)",
+        "Cấu hình SSH Build Agent từ EKS gọi ngược về cổng 22 của máy chủ on-premises qua Internet công cộng",
+        "Mở cổng TCP 50000 không mã hóa trên EKS NodePort ra toàn bộ `0.0.0.0/0`",
+        "Tắt TLS trên Jenkins Controller và dùng HTTP cổng 80"
+      ],
+      "answer": 0,
+      "explanation": "Inbound Agent với `-webSocket` đi hoàn toàn theo chiều outbound trên HTTPS (443) được mã hóa TLS bởi Ingress/ALB, không đòi hỏi mở cổng inbound vào mạng on-premises cũng như không cần mở cổng JNLP TCP 50000."
+    },
+    {
+      "id": 117,
+      "category": "Declarative Pipeline",
+      "difficulty": "basic",
+      "question": "Làm thế nào để lập trình viên kiểm tra cú pháp Declarative `Jenkinsfile` ngay từ terminal cục bộ hoặc trong bước pre-commit trước khi đẩy lên Git và chờ build thất bại?",
+      "options": [
+        "Chạy `python3 -m py_compile Jenkinsfile`",
+        "Gửi nội dung `Jenkinsfile` tới API endpoint `/pipeline-model-converter/validate` của Jenkins Controller (qua `curl` hoặc `jenkins-cli declarative-linter`)",
+        "Chạy `docker build -f Jenkinsfile .`",
+        "Chỉ có cách duy nhất là push commit liên tục lên nhánh `main` để kiểm tra"
+      ],
+      "answer": 1,
+      "explanation": "Jenkins cung cấp sẵn Declarative Pipeline Linter tại endpoint POST `/pipeline-model-converter/validate` (hoặc qua SSH/CLI `declarative-linter`), cho phép tích hợp vào VS Code, pre-commit hook để bắt lỗi cú pháp ngay lập tức."
+    },
+    {
+      "id": 118,
+      "category": "Declarative Pipeline",
+      "difficulty": "advanced",
+      "question": "Trong Declarative Pipeline, khai báo `options { durabilityHint('PERFORMANCE_OPTIMIZED') }` ảnh hưởng như thế nào đến hiệu năng Jenkins Controller và khả năng sống sót của pipeline khi Controller khởi động lại đột ngột?",
+      "options": [
+        "Giảm mạnh tần suất ghi trạng thái checkpoint CPS (`program.dat`) xuống đĩa `$JENKINS_HOME` giúp tiết kiệm IOPS và tăng tốc chạy pipeline đáng kể, nhưng đánh đổi bằng việc các build đang chạy có thể không tiếp tục được nếu Controller sập đột ngột",
+        "Tăng tốc CPU trên Agent lên gấp đôi và luôn khôi phục được pipeline 100%",
+        "Bắt buộc mọi stage chạy tuần tự thay vì song song",
+        "Tự động tắt bước `checkout scm` mặc định"
+      ],
+      "answer": 0,
+      "explanation": "Mặc định `MAX_SURVIVABILITY` đồng bộ (fsync) trạng thái CPS sau từng step gây nghẽn disk I/O nặng. `PERFORMANCE_OPTIMIZED` chỉ lưu khi kết thúc hoặc ít định kỳ hơn, rất lý tưởng cho CI pipeline ngắn và có thể chạy lại dễ dàng."
+    },
+    {
+      "id": 119,
+      "category": "Declarative Pipeline",
+      "difficulty": "intermediate",
+      "question": "Trong `Jenkinsfile`, sự khác biệt quan trọng về thời điểm nội suy biến (variable interpolation) giữa `sh \"echo $MY_VAR\"` (nháy kép) và `sh 'echo $MY_VAR'` (nháy đơn) là gì?",
+      "options": [
+        "Không có bất kỳ sự khác biệt nào trong Groovy",
+        "Nháy kép không thể sử dụng bên trong Declarative Pipeline",
+        "Nháy đơn chỉ dùng được trên Windows PowerShell",
+        "Nháy kép thực hiện nội suy bằng Groovy trên Controller TRƯỚC khi gửi chuỗi lệnh sang Agent (dễ lộ secret & lỗi ký tự đặc biệt), còn nháy đơn giữ nguyên chuỗi để Shell trên Agent tự đọc biến môi trường `$MY_VAR`"
+      ],
+      "answer": 3,
+      "explanation": "Nháy kép trong Groovy tạo GString nên mọi `${VAR}` được thay thế ngay trên Controller trước khi chạy shell — nguy hiểm với credentials và hay gây lỗi escaping. Nháy đơn truyền nguyên chuỗi cho shell trên Agent tự giải biến môi trường."
+    },
+    {
+      "id": 120,
+      "category": "Declarative Pipeline",
+      "difficulty": "basic",
+      "question": "Trong khối `post` của Declarative Pipeline, điều kiện `regression` được kích hoạt trong tình huống cụ thể nào?",
+      "options": [
+        "Khi build hiện tại thành công còn build trước thất bại",
+        "Khi build bị hủy bởi người dùng",
+        "Khi build hiện tại chuyển sang trạng thái tệ hơn so với build trước đó (ví dụ từ `SUCCESS` xuống `UNSTABLE`, `FAILURE` hoặc `ABORTED`)",
+        "Luôn luôn chạy bất kể trạng thái build"
+      ],
+      "answer": 2,
+      "explanation": "Ngược lại với `fixed` (từ lỗi sang thành công), `regression` chỉ kích hoạt khi chất lượng build đi xuống so với lần chạy liền trước — rất hữu ích để bắn cảnh báo ngay khi nhánh `main` vừa bị làm gãy."
+    },
+    {
+      "id": 121,
+      "category": "Declarative Pipeline",
+      "difficulty": "intermediate",
+      "question": "Khi bạn đặt một khối `post { failure { ... } }` trực tiếp bên trong một `stage` cụ thể (thay vì ở cấp `pipeline`), hành vi của nó khác gì so với `post` ở cấp `pipeline`?",
+      "options": [
+        "Declarative Pipeline không cho phép đặt `post` bên trong `stage`",
+        "`post` trong `stage` sẽ ghi đè và vô hiệu hóa toàn bộ `post` ở cấp `pipeline`",
+        "`post` trong `stage` chỉ đánh giá và thực thi ngay sau khi stage đó kết thúc (vẫn còn ngữ cảnh Agent/workspace của stage đó), hữu ích để thu thập log lỗi riêng của stage trước khi pipeline dừng hoặc chuyển stage khác",
+        "`post` trong `stage` chỉ chạy khi toàn bộ pipeline đã thành công"
+      ],
+      "answer": 2,
+      "explanation": "Stage-level `post` thực thi ngay tại cuối stage đó (khi container/workspace của stage vẫn tồn tại), cho phép archive log crash hoặc dump kết quả test của riêng stage đó dù các stage sau bị bỏ qua."
+    },
+    {
+      "id": 122,
+      "category": "Declarative Pipeline",
+      "difficulty": "intermediate",
+      "question": "Với một Git repository lớn có hàng chục nghìn commit lịch sử và nhiều tệp cũ, cách cấu hình bước `checkout` nào giúp rút ngắn đáng kể thời gian clone và tiết kiệm băng thông/ổ đĩa trên Dynamic Agents?",
+      "options": [
+        "Tắt `skipDefaultCheckout(true)` và xóa Git khỏi Agent",
+        "Clone toàn bộ mọi nhánh kèm submodule đệ quy ở mọi PR build",
+        "Chạy `git fsck --full` trước mỗi lần build",
+        "Bật Shallow Clone (`depth: 1`, `shallow: true`) và `noTags: true` (nếu pipeline không cần Git tags) trong cấu hình `GitSCM` / Multibranch Clone Behaviours"
+      ],
+      "answer": 3,
+      "explanation": "Shallow clone (`depth: 1`) chỉ tải duy nhất snapshot của commit hiện tại thay vì toàn bộ lịch sử hàng năm trời, giảm thời gian checkout từ vài phút xuống chỉ còn vài giây trên Ephemeral Agents."
+    },
+    {
+      "id": 123,
+      "category": "Declarative Pipeline",
+      "difficulty": "basic",
+      "question": "Trong Declarative Pipeline, directive `options { quietPeriod(30) }` có công dụng gì?",
+      "options": [
+        "Cho build chờ 30 giây trong hàng đợi trước khi thực sự bắt đầu, giúp gom nhiều commit push liên tiếp trong khoảng thời gian ngắn vào cùng một lần chạy build duy nhất",
+        "Tắt toàn bộ Console Output trong 30 giây đầu tiên của build",
+        "Giới hạn thời gian chạy tối đa của pipeline là 30 giây",
+        "Tự động ngủ 30 giây sau mỗi stage"
+      ],
+      "answer": 0,
+      "explanation": "`quietPeriod` giúp chống bão build khi developer push nhiều commit nhỏ liên tiếp hoặc có hệ thống tự động tạo nhiều event gần nhau: các trigger trùng trong cửa sổ chờ sẽ được gộp lại."
+    },
+    {
+      "id": 124,
+      "category": "Declarative Pipeline",
+      "difficulty": "intermediate",
+      "question": "Sự khác biệt giữa việc khai báo `options { retry(3) }` ở cấp `pipeline` so với đặt step `retry(3) { ... }` xung quanh một lệnh flaky (như `npm ci` hoặc integration test mạng) bên trong `steps` là gì?",
+      "options": [
+        "Cả hai hoàn toàn giống nhau",
+        "`options { retry(3) }` ở cấp `pipeline` sẽ chạy lại TOÀN BỘ pipeline từ đầu nếu có lỗi, gây lãng phí lớn; trong khi `retry(3) { ... }` trong `steps` chỉ thử lại đúng bước dễ lỗi mạng đó",
+        "`retry(3)` trong `steps` chỉ hỗ trợ chạy trên Windows Agent",
+        "`options { retry(3) }` chỉ thử lại bước `post`"
+      ],
+      "answer": 1,
+      "explanation": "Áp dụng `retry` ở phạm vi nhỏ nhất (chỉ bọc bước gọi registry hoặc test mạng hay chập chờn) tránh việc phải biên dịch lại từ đầu cả pipeline tốn hàng chục phút."
+    },
+    {
+      "id": 125,
+      "category": "Declarative Pipeline",
+      "difficulty": "intermediate",
+      "question": "Trong Declarative Pipeline, khai báo `agent { dockerfile { filename 'Dockerfile.ci'; dir 'ci' } }` hoạt động theo trình tự nào?",
+      "options": [
+        "Tự động triển khai ứng dụng lên Kubernetes bằng file `Dockerfile.ci`",
+        "Đẩy `Dockerfile.ci` lên Docker Hub mà không build",
+        "Chỉ kiểm tra cú pháp của `Dockerfile.ci` bằng Hadolint mà không tạo container",
+        "Checkout mã nguồn, build một Docker image từ `ci/Dockerfile.ci` ngay trên Docker host của Agent, rồi khởi chạy container từ image đó để thực thi các stage của pipeline"
+      ],
+      "answer": 3,
+      "explanation": "`agent { dockerfile { ... } }` cho phép môi trường build (toolchain, SDK) được định nghĩa và quản lý phiên bản ngay trong repo; tuy nhiên nếu Dockerfile đổi thường xuyên hoặc không có layer cache thì thời gian build môi trường sẽ làm chậm pipeline."
+    },
+    {
+      "id": 126,
+      "category": "Declarative Pipeline",
+      "difficulty": "basic",
+      "question": "Tại sao trong các hệ thống Jenkins hiện đại dùng Docker/Kubernetes Agents, việc đóng gói công cụ biên dịch (JDK, Go, Node.js, Maven) trực tiếp vào container image thường được ưu tiên hơn directive `tools { ... }` của Jenkins?",
+      "options": [
+        "Vì directive `tools` đã bị xóa khỏi Jenkins",
+        "Vì directive `tools` chỉ cài được Python",
+        "Vì container image đảm bảo môi trường bất biến (immutable), đồng nhất 100% giữa máy local và CI, không tốn thời gian tải/giải nén công cụ trên mỗi Ephemeral Pod mới sinh",
+        "Vì Kubernetes không cho phép chạy tiến trình Java nếu dùng `tools`"
+      ],
+      "answer": 2,
+      "explanation": "Với Ephemeral K8s Pods, dùng `tools { ... }` buộc mỗi Pod mới phải tải và giải nén SDK từ đầu rất chậm và dễ lỗi mạng. Dùng container image dựng sẵn cho phép version hóa rõ ràng và tận dụng image cache của kubelet."
+    },
+    {
+      "id": 127,
+      "category": "Declarative Pipeline",
+      "difficulty": "intermediate",
+      "question": "Trong Declarative Pipeline, nếu một nhánh bên trong khối `parallel` cần chạy nhiều stage con nối tiếp nhau (ví dụ `Build` rồi mới tới `Test` trong cùng một nhánh song song), bạn sử dụng cấu trúc nào?",
+      "options": [
+        "Không thể làm được, bắt buộc phải viết lại toàn bộ sang Freestyle Job",
+        "Đặt trực tiếp khối `stages { stage('Build') { ... } stage('Test') { ... } }` bên trong nhánh `stage` của khối `parallel` (Sequential Stages)",
+        "Dùng vòng lặp `while (true)` bên ngoài khối `pipeline`",
+        "Khai báo hai khối `pipeline { ... }` lồng nhau trong cùng một `Jenkinsfile`"
+      ],
+      "answer": 1,
+      "explanation": "Declarative Pipeline hỗ trợ **Sequential Stages**: bên trong mỗi nhánh của `parallel`, bạn có thể khai báo `stages { ... }` để chạy chuỗi các stage tuần tự, giúp hiển thị trực quan và gán `agent`/`post` riêng cho từng nhánh."
+    },
+    {
+      "id": 128,
+      "category": "Declarative Pipeline",
+      "difficulty": "advanced",
+      "question": "Trong khối `environment { ... }` của Declarative Pipeline, điều gì xảy ra nếu bạn định nghĩa `APP_VER = sh(script: 'cat VERSION', returnStdout: true).trim()` ở cấp `pipeline` trong khi pipeline khai báo `agent none`?",
+      "options": [
+        "Pipeline sẽ thất bại ngay lập tức (lỗi thiếu node/workspace context) vì `environment` cấp `pipeline` được đánh giá trước khi có bất kỳ Agent nào được cấp phát",
+        "Jenkins tự động chạy lệnh `sh` trên Controller để đọc file `VERSION`",
+        "Biến `APP_VER` tự động nhận giá trị `1.0.0`",
+        "Jenkins tự động chuyển `agent none` thành `agent any`"
+      ],
+      "answer": 0,
+      "explanation": "Khi dùng `agent none` ở cấp `pipeline`, không có node/workspace nào tồn tại ở phạm vi top-level nên không thể gọi step `sh` trong top-level `environment`. Phải tính giá trị này bên trong một `stage` đã được cấp phát `agent`."
+    },
+    {
+      "id": 129,
+      "category": "Scripted & Parallel",
+      "difficulty": "advanced",
+      "question": "Một lỗi CPS kinh điển của Jenkins Pipeline xảy ra khi dùng phương thức Groovy `items.each { item -> sh \"echo ${item}\" }` bên trong pipeline: chỉ phần tử ĐẦU TIÊN được thực thi hoặc hành vi bị ngắt bất thường. Cách viết đúng chuẩn để tương thích CPS là gì?",
+      "options": [
+        "Thay `.each { ... }` bằng vòng lặp `for (int i = 0; i < items.size(); i++)` (C-style `for` loop) hoặc vòng lặp `for (item in items)`",
+        "Gắn annotation `@NonCPS` lên hàm có chứa lệnh `sh`",
+        "Chuyển `items` thành kiểu `float`",
+        "Tắt hoàn toàn plugin `workflow-cps`"
+      ],
+      "answer": 0,
+      "explanation": "Do hạn chế biến đổi CPS (JENKINS-26481) với các phương thức bậc cao của Groovy SDK như `.each`, `.collect`, `.findAll` khi chứa Pipeline steps bên trong closure, luôn dùng vòng lặp `for` truyền thống khi cần gọi `sh`, `build`, `echo`..."
+    },
+    {
+      "id": 130,
+      "category": "Scripted & Parallel",
+      "difficulty": "advanced",
+      "question": "Trong Jenkins Pipeline, tại sao việc dùng `new groovy.json.JsonSlurper().parseText(str)` thường gây lỗi `java.io.NotSerializableException: groovy.json.internal.LazyMap`, và giải pháp sạch nhất là gì?",
+      "options": [
+        "Do `JsonSlurper` không hỗ trợ UTF-8; cần chuyển sang XML",
+        "Do `JsonSlurper` trả về `LazyMap` không cài đặt `Serializable`; hãy dùng step `readJSON` (từ Pipeline Utility Steps Plugin) hoặc `JsonSlurperClassic` (trong hàm `@NonCPS` hoặc gán biến bằng `null` trước step kế tiếp)",
+        "Do JSON dài hơn 100 ký tự không được phép dùng trong Jenkins",
+        "Do Agent thiếu thư viện `jq`"
+      ],
+      "answer": 1,
+      "explanation": "`JsonSlurper` mặc định tạo `LazyMap` không thể serialize khi CPS lưu checkpoint. Step `readJSON` (khuyến nghị hàng đầu) trả về cấu trúc `Serializable` an toàn và chạy mượt trong Groovy Sandbox mà không cần xin script approval."
+    },
+    {
+      "id": 131,
+      "category": "Scripted & Parallel",
+      "difficulty": "advanced",
+      "question": "Nếu một Pipeline đọc một tệp JSON nặng 30MB vào biến Groovy cục bộ rồi tiếp tục chạy nhiều stage `sh` phía sau mà không giải phóng biến đó, hậu quả hiệu năng nghiêm trọng nào sẽ xảy ra trên Controller?",
+      "options": [
+        "Agent sẽ tự động tăng gấp đôi số executor",
+        "Biến sẽ tự động được đẩy sang Redis cache",
+        "CPS phải tuần tự hóa (serialize) toàn bộ đối tượng 30MB đó vào tệp `program.dat` sau mỗi bước thực thi, gây tăng vọt CPU, phình JVM Heap và làm nghẽn Disk I/O trên `$JENKINS_HOME` của Controller",
+        "Không có ảnh hưởng gì vì biến Groovy nằm trên Agent"
+      ],
+      "answer": 2,
+      "explanation": "Mọi biến cục bộ còn trong scope khi pipeline chạy step đều bị CPS đóng gói vào checkpoint trên Controller! Quy tắc vàng: xử lý dữ liệu lớn bằng CLI (`jq`, `python`) ngay trên Agent, chỉ trả chuỗi kết quả nhỏ về Groovy (hoặc gán biến = `null` ngay khi dùng xong)."
+    },
+    {
+      "id": 132,
+      "category": "Scripted & Parallel",
+      "difficulty": "advanced",
+      "question": "Khi triển khai Continuous Deployment (CD) theo thứ tự commit trên nhánh `main`, cặp step `milestone()` và `lock(resource: 'prod-deploy', inversePrecedence: true)` phối hợp với nhau như thế nào?",
+      "options": [
+        "`milestone()` ép mọi build cũ phải chạy xong trước khi build mới bắt đầu",
+        "`milestone()` dùng để tạo Git tag tự động sau khi deploy",
+        "`lock()` chỉ có tác dụng mã hóa mật khẩu trong pipeline",
+        "Khi build #102 mới hơn vượt qua mốc `milestone` trong lúc build #101 cũ hơn vẫn đang xếp hàng chờ `lock`, Jenkins tự động hủy build #101 lỗi thời và `inversePrecedence: true` ưu tiên cấp khóa cho build mới nhất (#102) chạy trước, tránh triển khai đè phiên bản cũ lên phiên bản mới"
+      ],
+      "answer": 3,
+      "explanation": "Đây là pattern kinh điển chống race condition và deployment regression: `inversePrecedence: true` ưu tiên bản build mới nhất lấy lock, còn `milestone()` đảm bảo bản cũ hơn không bao giờ được phép vượt qua và ghi đè lên môi trường sau khi bản mới hơn đã đi qua."
+    },
+    {
+      "id": 133,
+      "category": "Scripted & Parallel",
+      "difficulty": "advanced",
+      "question": "Trong Scripted Pipeline hoặc khối `script {}`, bạn bọc một stage trong `try { ... } catch (Exception e) { echo 'Ignored error' }`. Rủi ro ẩn giấu nào xảy ra nếu người dùng bấm nút **Abort** (hủy build thủ công) hoặc stage bị `timeout` cắt ngang?",
+      "options": [
+        "Pipeline sẽ tự động khởi động lại Agent",
+        "Khối `catch (Exception e)` bắt luôn cả `org.jenkinsci.plugins.workflow.steps.FlowInterruptedException` (ngoại lệ đại diện cho Abort/Timeout), khiến pipeline nuốt mất tín hiệu hủy và tiếp tục chạy các stage tiếp theo ngoài ý muốn",
+        "Jenkins cấm hoàn toàn câu lệnh `try/catch` trong khối `script {}`",
+        "Trạng thái build tự động chuyển thành `NOT_BUILT`"
+      ],
+      "answer": 1,
+      "explanation": "Trong Jenkins Pipeline, cả Manual Abort lẫn `timeout` đều ném `FlowInterruptedException` (con của `InterruptedException`/`Exception`). Nếu bắt `Exception`, cần bắt riêng `catch (org.jenkinsci.plugins.workflow.steps.FlowInterruptedException err) { throw err }` để không nuốt tín hiệu hủy."
+    },
+    {
+      "id": 134,
+      "category": "Scripted & Parallel",
+      "difficulty": "intermediate",
+      "question": "So sánh hai cách lồng `timeout` và `retry` sau đây:\nA: `timeout(time: 10, unit: 'MINUTES') { retry(3) { sh './flaky.sh' } }`\nB: `retry(3) { timeout(time: 10, unit: 'MINUTES') { sh './flaky.sh' } }`\nSự khác biệt về thời gian chạy tối đa là gì?",
+      "options": [
+        "Cả A và B đều có thời gian chạy tối đa là 10 phút",
+        "Cách A chạy tối đa 30 phút, cách B chạy tối đa 10 phút",
+        "Cách A giới hạn tổng thời gian cho cả 3 lần thử tối đa là 10 phút; cách B cho phép mỗi lần thử chạy tối đa 10 phút (tổng tối đa lên đến 30 phút)",
+        "Cả hai cách đều không hợp lệ trong Jenkins Pipeline"
+      ],
+      "answer": 2,
+      "explanation": "Đặt `timeout` bên ngoài `retry` đóng trần tổng ngân sách thời gian (10 phút cho tất cả các lần thử). Đặt `timeout` bên trong `retry` dùng để phát hiện từng lần chạy bị treo riêng lẻ và thử lại tối đa 3 lần."
+    },
+    {
+      "id": 135,
+      "category": "Scripted & Parallel",
+      "difficulty": "intermediate",
+      "question": "Trong Declarative Pipeline sử dụng directive `matrix` với 2 trục `OS: ['linux', 'windows']` và `ARCH: ['amd64', 'arm64']`, làm thế nào để loại bỏ riêng tổ hợp không hỗ trợ `windows + arm64`?",
+      "options": [
+        "Viết 3 tệp `Jenkinsfile` riêng biệt",
+        "Xóa toàn bộ trục `ARCH` khỏi `matrix`",
+        "Cho tổ hợp đó chạy rồi cố tình để fail",
+        "Dùng khối `excludes { exclude { axis { name 'OS'; values 'windows' }; axis { name 'ARCH'; values 'arm64' } } }` bên trong `matrix`"
+      ],
+      "answer": 3,
+      "explanation": "Khối `excludes` trong Declarative `matrix` cho phép cắt tỉa chính xác những tổ hợp trục không hợp lệ hoặc không cần kiểm thử, giữ pipeline sạch và tiết kiệm tài nguyên Agent."
+    },
+    {
+      "id": 136,
+      "category": "Scripted & Parallel",
+      "difficulty": "basic",
+      "question": "Khi nào bạn nên tạo map các nhánh `parallel` động bằng Groovy trong khối `script {}` (Dynamic Parallel) thay vì viết cứng từng nhánh trong Declarative `parallel`?",
+      "options": [
+        "Khi danh sách công việc cần chạy song song chỉ được xác định tại thời điểm chạy (runtime), ví dụ phát hiện động các microservice thay đổi trong Monorepo hoặc chia shard bộ test thành N phần theo tham số",
+        "Khi số lượng nhánh luôn cố định bằng 2",
+        "Khi muốn tắt hoàn toàn báo cáo JUnit",
+        "Khi không muốn dùng Git"
+      ],
+      "answer": 0,
+      "explanation": "Declarative `parallel` yêu cầu định nghĩa tĩnh các nhánh trước khi chạy. Với Monorepo hoặc test sharding động, xây dựng `def branches = [:]` trong `script {}` rồi gọi `parallel branches` là mẫu thiết kế rất mạnh mẽ."
+    },
+    {
+      "id": 137,
+      "category": "Scripted & Parallel",
+      "difficulty": "intermediate",
+      "question": "Một pipeline chạy 10 nhánh song song (`parallel`) trên 10 Kubernetes Agent Pods độc lập, và mỗi nhánh đều gọi `unstash 'build-bundle'` cho một gói stash nặng 200MB. Điểm nghẽn hiệu năng nào sẽ lập tức xuất hiện?",
+      "options": [
+        "Không có điểm nghẽn vì 10 Pod tự truyền file P2P trực tiếp cho nhau",
+        "Kubernetes API Server tự động xóa 10 Pod đó",
+        "Git server sẽ bị quá tải CPU",
+        "Jenkins Controller trở thành cổ chai mạng và disk I/O (phải đọc và bơm 10 × 200MB = 2GB dữ liệu qua Remoting từ `$JENKINS_HOME` tới 10 Pod đồng thời)"
+      ],
+      "answer": 3,
+      "explanation": "`stash`/`unstash` luôn lưu trữ trung gian trên Controller và truyền qua kênh Remoting. Với tệp lớn truyền cho nhiều nhánh song song, hãy tải lên Object Storage nội bộ (S3/MinIO) hoặc Container Registry rồi để các Pod kéo trực tiếp."
+    },
+    {
+      "id": 138,
+      "category": "Scripted & Parallel",
+      "difficulty": "advanced",
+      "question": "Một hàm helper có gắn `@NonCPS` gọi một hàm khác cũng nằm trong `Jenkinsfile` nhưng hàm kia KHÔNG gắn `@NonCPS` (và có chứa biến CPS). Hậu quả gì sẽ xảy ra?",
+      "options": [
+        "Hàm CPS được gọi từ ngữ cảnh `@NonCPS` không thể bị tạm dừng/lưu trạng thái đúng chuẩn, gây lỗi thực thi khó lường hoặc kết thúc sớm ngay sau lần gọi đầu tiên (CpsCallableInvocation)",
+        "Jenkins tự động chuyển cả hai hàm thành `@NonCPS` một cách hoàn hảo",
+        "Jenkins tự động biên dịch mã Groovy sang mã máy C++",
+        "Pipeline chuyển sang chạy trên Built-In Node"
+      ],
+      "answer": 0,
+      "explanation": "Quy tắc bất di bất dịch của CPS: mã CPS có thể gọi hàm `@NonCPS`, nhưng hàm `@NonCPS` KHÔNG BAO GIỜ được gọi mã CPS (bao gồm Pipeline steps lẫn các hàm Groovy chưa gắn `@NonCPS`). Hàm `@NonCPS` chỉ nên chứa xử lý thuần Java/Groovy (regex, sort, tính toán)."
+    },
+    {
+      "id": 139,
+      "category": "Scripted & Parallel",
+      "difficulty": "basic",
+      "question": "Trong Scripted Pipeline, bước `error('Quality gate failed')` khác gì so với việc chỉ đặt `currentBuild.result = 'FAILURE'`?",
+      "options": [
+        "`error(...)` chỉ in cảnh báo màu vàng và vẫn cho build thành công",
+        "`error(...)` ngay lập tức ném ngoại lệ dừng thực thi các bước tiếp theo và đánh dấu build là `FAILURE`; còn gán `currentBuild.result = 'FAILURE'` chỉ đổi trạng thái nhưng pipeline vẫn tiếp tục chạy các lệnh bên dưới trừ khi bạn tự `return` hoặc ném lỗi",
+        "Cả hai đều lập tức tắt Jenkins Controller",
+        "`currentBuild.result = 'FAILURE'` chỉ dùng được trong khối `post`"
+      ],
+      "answer": 1,
+      "explanation": "`error('msg')` tương đương `throw new AbortException('msg')`: dừng pipeline ngay tại điểm lỗi với thông điệp rõ ràng. Gán `currentBuild.result` chỉ thay đổi kết quả hiện hành và không ngắt luồng chạy."
+    },
+    {
+      "id": 140,
+      "category": "Scripted & Parallel",
+      "difficulty": "intermediate",
+      "question": "Khi dùng `sh(script: './check.sh', returnStatus: true)` trong `script {}`, bạn cần lưu ý điều gì về xử lý trạng thái build của Jenkins?",
+      "options": [
+        "Jenkins vẫn tự động làm fail build ngay khi exit code khác 0",
+        "`returnStatus: true` trả về nội dung stdout dạng chuỗi",
+        "Jenkins KHÔNG tự động ném lỗi khi exit code khác 0 mà trả về mã số nguyên (ví dụ `0`, `1`, `2`), nên bạn phải tự kiểm tra giá trị trả về để quyết định tiếp tục, đánh dấu `UNSTABLE` hay gọi `error()`",
+        "Chỉ hoạt động trên macOS Agent"
+      ],
+      "answer": 2,
+      "explanation": "Đặt `returnStatus: true` chuyển trách nhiệm xử lý exit code cho code Groovy của bạn. Rất hữu ích cho các công cụ như `terraform plan -detailed-exitcode` (trả 0 = không đổi, 2 = có thay đổi, 1 = lỗi thật)."
+    },
+    {
+      "id": 141,
+      "category": "Scripted & Parallel",
+      "difficulty": "basic",
+      "question": "Vì sao lạm dụng quá nhiều khối `script {}` phức tạp nằm rải rác trong `Jenkinsfile` của hàng trăm repo được xem là một anti-pattern về mặt bảo trì?",
+      "options": [
+        "Vì `script {}` làm tăng dung lượng Docker image ứng dụng",
+        "Vì `script {}` không thể truy cập biến môi trường `env`",
+        "Vì logic lập trình phức tạp bị phân mảnh và sao chép khắp các repo khó kiểm thử, dễ vướng lỗi CPS/Sandbox và phá vỡ tính đơn giản dễ đọc của Declarative Pipeline; các logic này nên được đóng gói và unit-test trong **Shared Libraries**",
+        "Vì Jenkins sẽ tự động xóa khối `script {}` sau 30 ngày"
+      ],
+      "answer": 2,
+      "explanation": "Declarative Pipeline sinh ra để chuẩn hóa và giữ `Jenkinsfile` dễ đọc, dễ validate. Mọi logic Groovy phức tạp nên rút vào Shared Library có unit test (`JenkinsPipelineUnit`) thay vì copy-paste khối `script {}` vào hàng trăm repo."
+    },
+    {
+      "id": 142,
+      "category": "Scripted & Parallel",
+      "difficulty": "intermediate",
+      "question": "Khi muốn chạy song song nhiều nhánh kiểm thử và đảm bảo rằng nếu một nhánh lỗi mạng/test fail thì các nhánh còn lại VẪN chạy nốt để lập trình viên xem được đầy đủ toàn bộ báo cáo lỗi trong một lần build, bạn nên cấu hình `failFast` như thế nào?",
+      "options": [
+        "Đặt `failFast true`",
+        "Giữ mặc định `failFast false` (hoặc không khai báo `failFast true`)",
+        "Đặt `abortPrevious: true`",
+        "Đặt `durabilityHint('MAX_SURVIVABILITY')`"
+      ],
+      "answer": 1,
+      "explanation": "`failFast true` hủy ngay các nhánh còn lại khi 1 nhánh fail (tốt cho phản hồi nhanh tiết kiệm tài nguyên), còn `failFast false` (mặc định) cho phép thu thập đầy đủ kết quả từ mọi nhánh (Unit Test + SAST + Lint) trong cùng một lượt phản hồi PR."
+    },
+    {
+      "id": 143,
+      "category": "Conditionals & Triggers",
+      "difficulty": "intermediate",
+      "question": "Một pipeline CI tự động tăng phiên bản trong `package.json`, commit và push ngược lên nhánh `main` của Git repo. Để tránh vòng lặp vô hạn (infinite webhook build loop), giải pháp chuẩn nào thường được áp dụng?",
+      "options": [
+        "Cấu hình bỏ qua commit từ tài khoản bot CI (GitSCM trait `Ignore commits from certain users` / `Filter by commit message` với `[skip ci]`) hoặc kiểm tra điều kiện commit author/message trước khi chạy build",
+        "Tắt hoàn toàn Git Webhook của repository",
+        "Xóa tệp `Jenkinsfile` trước khi push commit",
+        "Đổi nhánh mặc định sang `develop`"
+      ],
+      "answer": 0,
+      "explanation": "Tự động push commit từ CI rất dễ kích hoạt vòng lặp build vô tận. Cấu hình SCM Ignore User / `[skip ci]` filter (như plugin Ignore Committer Strategy) cắt đứt vòng lặp ngay tại tầng trigger trước khi tiêu tốn executor."
+    },
+    {
+      "id": 144,
+      "category": "Conditionals & Triggers",
+      "difficulty": "basic",
+      "question": "Trong cấu hình **Multibranch Pipeline**, mục **Orphaned Item Strategy** (*Discard old items*) đóng vai trò gì trong vận hành lâu dài?",
+      "options": [
+        "Tự động xóa các nhánh Git trên máy chủ GitHub/GitLab",
+        "Xóa các plugin không sử dụng trên Controller",
+        "Tự động hợp nhất các Pull Request không có người review",
+        "Tự động dọn dẹp các sub-job và lịch sử build trên `$JENKINS_HOME` của những nhánh/Pull Request đã bị merge hoặc xóa khỏi Git, tránh phình dung lượng đĩa và cạn inode"
+      ],
+      "answer": 3,
+      "explanation": "Nếu không cấu hình Orphaned Item Strategy (ví dụ `Days to keep old items: 7`, `Max # of old items to keep: 20`), hàng nghìn nhánh feature/PR đã xóa vẫn tồn tại mãi dưới dạng thư mục job trong `$JENKINS_HOME`, gây chậm lúc Controller khởi động và đầy đĩa."
+    },
+    {
+      "id": 145,
+      "category": "Conditionals & Triggers",
+      "difficulty": "intermediate",
+      "question": "Bạn muốn stage `Nightly Full Security Scan` chỉ chạy khi build được kích hoạt bởi lịch cron tự động (`triggers { cron(...) }`), chứ KHÔNG chạy khi lập trình viên push code thông thường. Điều kiện `when` nào diễn đạt đúng yêu cầu này?",
+      "options": [
+        "`when { triggeredBy 'TimerTrigger' }`",
+        "`when { branch 'cron' }`",
+        "`when { changeRequest() }`",
+        "`when { buildingTag() }`"
+      ],
+      "answer": 0,
+      "explanation": "Directive `when { triggeredBy 'TimerTrigger' }` kiểm tra nguyên nhân kích hoạt (`Cause`) của build. Các giá trị phổ biến khác gồm `'SCMTrigger'`, `'UserIdCause'` (kích hoạt tay) và `'UpstreamCause'`."
+    },
+    {
+      "id": 146,
+      "category": "Conditionals & Triggers",
+      "difficulty": "basic",
+      "question": "Trong Declarative Pipeline, để chỉ định lịch cron luôn chạy lúc 2 giờ sáng theo múi giờ Việt Nam (bất kể Jenkins Controller chạy múi giờ UTC), bạn viết biểu thức `triggers { cron(...) }` như thế nào?",
+      "options": [
+        "`cron('H 2 * * * +0700')`",
+        "Jenkins cron không hỗ trợ chỉ định múi giờ riêng cho từng pipeline",
+        "`cron('UTC+7: 0 2 * * *')`",
+        "`cron('TZ=Asia/Ho_Chi_Minh\\nH 2 * * *')`"
+      ],
+      "answer": 3,
+      "explanation": "Jenkins hỗ trợ khai báo `TZ=<Timezone>` ở dòng đầu tiên trong chuỗi cron (ví dụ `TZ=Asia/Ho_Chi_Minh\\nH 2 * * *`), giúp lịch build chạy nhất quán theo giờ địa phương kể cả khi Controller chạy UTC trong container."
+    },
+    {
+      "id": 147,
+      "category": "Conditionals & Triggers",
+      "difficulty": "intermediate",
+      "question": "Khi sử dụng step `build job: 'integration-suite', wait: false, propagate: false` để kích hoạt một downstream job từ pipeline hiện tại, ý nghĩa của `wait: false` và `propagate: false` là gì?",
+      "options": [
+        "Chờ downstream job chạy xong và đánh fail pipeline hiện tại nếu downstream lỗi",
+        "Bỏ qua việc kích hoạt downstream job",
+        "Kích hoạt downstream job theo kiểu fire-and-forget (không chờ downstream kết thúc) và trạng thái thất bại của downstream không làm fail pipeline hiện tại",
+        "Chỉ chạy downstream job nếu nhánh hiện tại là `main`"
+      ],
+      "answer": 2,
+      "explanation": "`wait: false` giúp pipeline hiện tại kết thúc nhanh mà không giữ chờ downstream (tránh kéo dài thời gian build hoặc deadlock), còn `propagate: false` ngăn lỗi từ job phụ làm đỏ pipeline chính."
+    },
+    {
+      "id": 148,
+      "category": "Conditionals & Triggers",
+      "difficulty": "intermediate",
+      "question": "Bạn muốn stage `Release Binary` chỉ chạy khi build thuộc một Git tag tuân theo chuẩn Semantic Versioning như `v1.4.2` (không chạy cho nhánh hay tag thử nghiệm `beta-1`). Khối `when` nào chính xác nhất?",
+      "options": [
+        "`when { branch 'v*' }`",
+        "`when { tag pattern: '^v\\\\d+\\\\.\\\\d+\\\\.\\\\d+$', comparator: 'REGEXP' }`",
+        "`when { changeset 'tags/**' }`",
+        "`when { environment name: 'GIT_TAG', value: 'true' }`"
+      ],
+      "answer": 1,
+      "explanation": "`when { tag pattern: '...', comparator: 'REGEXP' }` khớp chính xác tên Git tag theo biểu thức chính quy (lưu ý cần bật Discover Tags trong cấu hình Multibranch Pipeline)."
+    },
+    {
+      "id": 149,
+      "category": "Conditionals & Triggers",
+      "difficulty": "advanced",
+      "question": "Một stage có khai báo đồng thời `options { timeout(time: 5, unit: 'MINUTES') }`, `agent { label 'gpu' }`, `input { message 'Deploy?' }` và `when { branch 'main' }`. Thứ tự đánh giá mặc định của Jenkins (khi KHÔNG bật `beforeAgent`, `beforeInput`, `beforeOptions`) là gì và cần cờ nào để kiểm tra `when` TRƯỚC TẤT CẢ các bước tốn tài nguyên kia?",
+      "options": [
+        "Mặc định `when` luôn chạy đầu tiên trước cả `agent` và `input`",
+        "Mặc định Jenkins cấp phát `agent`, vào `options`, chờ `input` rồi MỚI kiểm tra `when`; cần thêm `beforeAgent true`, `beforeInput true` và `beforeOptions true` bên trong `when` để bỏ qua stage sớm trước khi cấp phát Pod hay dừng chờ duyệt",
+        "Jenkins tự động bỏ qua `input` nếu có `when`",
+        "`beforeOptions true` chỉ dùng được trong Scripted Pipeline"
+      ],
+      "answer": 1,
+      "explanation": "Một bẫy rất hay gặp trong Declarative Pipeline: mặc định `when` được đánh giá khá muộn (sau `agent`, `options`, `input`). Bật `beforeAgent true`, `beforeInput true`, `beforeOptions true` giúp nhánh feature bỏ qua stage deploy ngay lập tức không tốn Pod hay treo ở bước duyệt."
+    },
+    {
+      "id": 150,
+      "category": "Conditionals & Triggers",
+      "difficulty": "intermediate",
+      "question": "Khi sử dụng **GitHub Organization Folder** hoặc **GitLab Group** với hàng trăm repository, vì sao cần cấu hình **Periodic Scan** dài (ví dụ 1 ngày/lần) làm lưới dự phòng (fallback) kết hợp **Webhook** cho thời gian thực, thay vì đặt Periodic Scan mỗi 1 phút?",
+      "options": [
+        "Vì quét API toàn bộ hàng trăm repo mỗi phút sẽ nhanh chóng chạm giới hạn **API Rate Limit** của GitHub/GitLab và làm bão hòa CPU/thread pool của Jenkins Controller; Webhook đảm bảo tức thời còn Periodic Scan chậm chỉ dùng để đồng bộ lại nếu có gói webhook bị rơi",
+        "Vì Periodic Scan 1 phút sẽ tự động xóa toàn bộ nhánh cũ",
+        "Vì GitHub không cho phép dùng Webhook với Organization Folder",
+        "Vì Periodic Scan không hỗ trợ nhánh `main`"
+      ],
+      "answer": 0,
+      "explanation": "Kết hợp Webhook (tức thời, gần như 0 tải khi rảnh) + Periodic Scan thưa (ví dụ 24h) là kiến trúc chuẩn production giúp tránh GitHub API 403 Rate Limit Exceeded mà vẫn tự sửa trạng thái nếu từng mất gói webhook."
+    },
+    {
+      "id": 151,
+      "category": "Conditionals & Triggers",
+      "difficulty": "basic",
+      "question": "Trong khối `when`, bạn muốn stage `Deploy Staging` chạy khi nhánh là `develop` VÀ tham số `SKIP_DEPLOY` có giá trị `false`. Cách kết hợp đúng là gì?",
+      "options": [
+        "`when { branch 'develop' || params.SKIP_DEPLOY }`",
+        "`when { anyOf { branch 'develop'; expression { !params.SKIP_DEPLOY } } }`",
+        "`when { not { branch 'develop' } }`",
+        "`when { allOf { branch 'develop'; expression { !params.SKIP_DEPLOY } } }`"
+      ],
+      "answer": 3,
+      "explanation": "`allOf` yêu cầu tất cả các điều kiện bên trong đều đúng (phép toán logic AND), ngược lại `anyOf` là phép OR và `not` là phủ định."
+    },
+    {
+      "id": 152,
+      "category": "Conditionals & Triggers",
+      "difficulty": "intermediate",
+      "question": "Trong Multibranch Pipeline cho Pull Request (GitHub/GitLab Branch Source), sự khác biệt giữa chiến lược **Merging the pull request with the current target branch revision** và **The current pull request revision** là gì?",
+      "options": [
+        "Chiến lược Merging tự động merge thật lên nhánh `main` trên Git server",
+        "Hai chiến lược này hoàn toàn giống hệt nhau",
+        "Chiến lược Merging tạo một bản merge giả lập cục bộ giữa PR với commit mới nhất của nhánh đích (`main`) để kiểm thử phát hiện xung đột/lỗi tích hợp trước khi merge thật; chiến lược còn lại chỉ kiểm thử nguyên trạng nhánh PR",
+        "Chiến lược Merging chỉ chạy trên Windows Agent"
+      ],
+      "answer": 2,
+      "explanation": "Build trên bản merge giả lập (PR + HEAD của target branch) giúp phát hiện sớm lỗi breaking change khi `main` vừa có thay đổi mới mà PR chưa rebase, ngăn chặn tình trạng PR xanh nhưng merge vào `main` lại đỏ."
+    },
+    {
+      "id": 153,
+      "category": "Credentials & Security",
+      "difficulty": "advanced",
+      "question": "Trong *Manage Jenkins -> In-process Script Approval* (`scriptApproval.xml`), tại sao việc Jenkins Admin nhấn phê duyệt chữ ký `staticMethod java.lang.Runtime getRuntime` hoặc `staticMethod jenkins.model.Jenkins getInstance` lại là lỗ hổng bảo mật chí mạng?",
+      "options": [
+        "Vì nó làm chậm giao diện Web UI 10%",
+        "Vì nó khiến mọi Agent ngừng kết nối WebSocket",
+        "Vì nó chỉ áp dụng cho duy nhất 1 lần chạy build rồi tự xóa",
+        "Vì một khi được phê duyệt toàn cục, BẤT KỲ lập trình viên nào có quyền chỉnh sửa `Jenkinsfile` (thậm chí qua nhánh feature) đều có thể gọi trực tiếp Java API ngoài Sandbox để thực thi lệnh hệ điều hành (RCE) hoặc đọc toàn bộ Credentials ngay trên Jenkins Controller"
+      ],
+      "answer": 3,
+      "explanation": "Script Approval mở khóa chữ ký cho TOÀN BỘ job chạy trong Sandbox trên Controller. Phê duyệt `Runtime.getRuntime()`, `ProcessBuilder`, `File`, hay `Jenkins.getInstance()` đồng nghĩa trao quyền toàn trị Controller cho bất kỳ ai đẩy code lên Git."
+    },
+    {
+      "id": 154,
+      "category": "Credentials & Security",
+      "difficulty": "intermediate",
+      "question": "Khi chạy script shell bên trong khối `withCredentials`, tại sao cần tránh bật `set -x` (hoặc phải đặt `set +x` trước dòng dùng biến bí mật) ngay cả khi Jenkins đã có cơ chế tự động masking?",
+      "options": [
+        "Vì `set -x` không tồn tại trong Bash",
+        "Vì `set -x` in toàn bộ câu lệnh đã giải biến ra stderr/console; nếu bí mật bị biến đổi (URL-encode, cắt chuỗi, thêm dấu nháy bởi Bash trace hoặc chứa nhiều dòng), bộ lọc masking dựa trên chuỗi gốc có thể bỏ sót và làm lộ bí mật dạng plain text trong Console Log",
+        "Vì `set -x` làm xóa biến môi trường của `withCredentials`",
+        "Vì `set -x` tắt chế độ Groovy Sandbox"
+      ],
+      "answer": 1,
+      "explanation": "Bash trace (`set -x`) thường bọc chuỗi hoặc escape ký tự đặc biệt khiến chuỗi in ra không còn khớp 100% với secret gốc trong regex masker của Jenkins. Luôn dùng `set +x` khi thao tác với secret trong `sh`."
+    },
+    {
+      "id": 155,
+      "category": "Credentials & Security",
+      "difficulty": "advanced",
+      "question": "Cơ chế bảo mật nào giúp Jenkins Agent Pod chạy trên AWS EKS truy cập S3/ECR hoặc triển khai tài nguyên AWS mà KHÔNG CẦN lưu bất kỳ AWS Access Key/Secret Key tĩnh nào trong Jenkins Credentials Store?",
+      "options": [
+        "Gán **IAM Role for Service Accounts (IRSA)** (hoặc EKS Pod Identity) cho `serviceAccount` của Agent Pod để AWS STS tự động cấp OIDC temporary token ngắn hạn theo nguyên tắc đặc quyền tối thiểu",
+        "Lưu AWS Secret Key trực tiếp trong tệp `Jenkinsfile`",
+        "Tắt hoàn toàn IAM trên tài khoản AWS",
+        "Chuyển toàn bộ build về chạy trên Built-In Node"
+      ],
+      "answer": 0,
+      "explanation": "IRSA / EKS Pod Identity (và GCP Workload Identity / Azure Workload Identity tương ứng) loại bỏ hoàn toàn static long-lived IAM keys: mỗi loại Agent Pod gắn một Kubernetes ServiceAccount riêng với quyền IAM tối thiểu và token tự xoay vòng."
+    },
+    {
+      "id": 156,
+      "category": "Credentials & Security",
+      "difficulty": "advanced",
+      "question": "Trong mô hình phân quyền RBAC trên Jenkins, tại sao việc cấp quyền `Run/Replay` cho lập trình viên trên các pipeline triển khai production (hoặc pipeline chứa credentials nhạy cảm) là một rủi ro leo thang đặc quyền lớn?",
+      "options": [
+        "Vì `Run/Replay` chỉ cho phép xem lại Console Log của build cũ",
+        "Vì `Run/Replay` sẽ xóa sạch lịch sử Git trên GitHub",
+        "Vì tính năng **Replay** cho phép người dùng chỉnh sửa trực tiếp mã nguồn `Jenkinsfile` (và cả tệp Shared Library đã nạp) ngay trên Web UI mà không cần qua Pull Request/Code Review, từ đó chèn mã trích xuất credentials đang gắn với job đó",
+        "Vì `Run/Replay` làm thay đổi mật khẩu đăng nhập của Admin"
+      ],
+      "answer": 2,
+      "explanation": "`Run/Replay` cho phép vượt qua hoàn toàn cơ chế branch protection & PR review trên Git để chạy mã pipeline sửa tay với đầy đủ quyền và credentials của job. Trong production, cần tước quyền `Run/Replay` khỏi người dùng thường trên các job triển khai."
+    },
+    {
+      "id": 157,
+      "category": "Credentials & Security",
+      "difficulty": "basic",
+      "question": "Khi gọi Jenkins REST API từ script tự động hoặc công cụ bên ngoài trong điều kiện **CSRF Protection** đang bật, cách xác thực nào đúng chuẩn và an toàn nhất?",
+      "options": [
+        "Sử dụng **User API Token** (tạo trong trang cấu hình tài khoản hoặc service account) kết hợp HTTPS thay vì dùng mật khẩu đăng nhập thông thường",
+        "Tắt vĩnh viễn tính năng CSRF Protection trong Manage Jenkins -> Security",
+        "Truyền mật khẩu Admin dạng plain text trên query string URL (`?password=...`)",
+        "Mở quyền `Overall/Administer` cho người dùng `Anonymous`"
+      ],
+      "answer": 0,
+      "explanation": "User API Token có thể thu hồi độc lập từng ứng dụng, không làm lộ mật khẩu chính và được Jenkins thiết kế làm việc trực tiếp với REST API mà không cần tắt lớp bảo vệ CSRF Protection của Web UI."
+    },
+    {
+      "id": 158,
+      "category": "Credentials & Security",
+      "difficulty": "advanced",
+      "question": "Hệ thống **Agent -> Controller Access Control** (trước đây gọi là Slave-to-Master Access Control) bảo vệ Jenkins Controller trước kịch bản tấn công nào?",
+      "options": [
+        "Ngăn người dùng nhập sai mật khẩu quá 5 lần",
+        "Ngăn Controller kết nối ra Internet tải plugin",
+        "Ngăn chặn một Agent bị xâm nhập (ví dụ qua mã độc trong dependency `npm`/`pip` khi build) gửi lệnh Remoting ngược về Controller để đọc/ghi tệp nhạy cảm trong `$JENKINS_HOME` hoặc thực thi mã tùy ý trên Controller",
+        "Mã hóa toàn bộ các tệp HTML report"
+      ],
+      "answer": 2,
+      "explanation": "Agent luôn phải được xem là môi trường kém tin cậy (untrusted) vì nó chạy mã nguồn & dependency bên thứ ba. Agent -> Controller Access Control khóa chặt các FilePath/Callable từ Agent gọi ngược về Controller."
+    },
+    {
+      "id": 159,
+      "category": "Credentials & Security",
+      "difficulty": "intermediate",
+      "question": "Khi sử dụng **HTML Publisher Plugin** để hiển thị báo cáo Allure hoặc Code Coverage trên Jenkins UI, trình duyệt báo lỗi giao diện trắng/mất CSS và JavaScript không chạy do **Content Security Policy (CSP)** mặc định của Jenkins. Đâu là cách xử lý an toàn?",
+      "options": [
+        "Tắt hoàn toàn CSP trên toàn bộ Controller bằng `-Dhudson.model.DirectoryBrowserSupport.CSP=\"\"`",
+        "Tắt HTTPS chuyển về HTTP để trình duyệt bỏ qua CSP",
+        "Cấp quyền `Overall/Administer` cho mọi người dùng xem báo cáo",
+        "Giữ chặt CSP mặc định trên Controller để chống tấn công Stored XSS đánh cắp phiên đăng nhập Admin; nếu cần báo cáo HTML giàu JS, hãy lưu trữ và phục vụ báo cáo trên một tên miền/bucket tĩnh tách biệt (ví dụ S3/MinIO hoặc subdomain riêng không chung cookie với Jenkins) hoặc chỉ nới lỏng tối thiểu các directive cần thiết"
+      ],
+      "answer": 3,
+      "explanation": "Nếu xóa trắng CSP trên Jenkins, bất kỳ build nào tạo tệp HTML chứa `<script>` đều có thể chạy Stored XSS ngay trên origin của Jenkins và chiếm quyền điều khiển Controller khi Admin mở báo cáo. Phục vụ report ở origin/domain khác là phương án an toàn nhất."
+    },
+    {
+      "id": 160,
+      "category": "Credentials & Security",
+      "difficulty": "basic",
+      "question": "Trong *Manage Jenkins -> Security -> Markup Formatter*, tại sao KHÔNG BAO GIỜ nên bật định dạng `Raw HTML` trên môi trường nhiều người dùng?",
+      "options": [
+        "Vì `Raw HTML` làm hỏng các bước `sh` trong pipeline",
+        "Vì người dùng có quyền sửa mô tả job/build có thể chèn thẻ `<script>` độc hại gây lỗ hổng Stored XSS chiếm phiên làm việc của Jenkins Admin",
+        "Vì `Raw HTML` không hiển thị được tiếng Việt",
+        "Vì `Raw HTML` làm tắt Git Webhook"
+      ],
+      "answer": 1,
+      "explanation": "Luôn dùng `Plain text` hoặc `Safe HTML` (từ OWASP Markup Formatter Plugin đã lọc sạch mã JavaScript nguy hiểm) thay vì `Raw HTML`."
+    },
+    {
+      "id": 161,
+      "category": "Credentials & Security",
+      "difficulty": "intermediate",
+      "question": "Làm thế nào để xác thực các yêu cầu GitHub/GitLab Webhook gửi vào Jenkins Controller nhằm ngăn kẻ tấn công bên ngoài giả mạo request HTTP kích hoạt bão build (Webhook Spoofing)?",
+      "options": [
+        "Chỉ kiểm tra tiêu đề `User-Agent` của HTTP request",
+        "Cấu hình **Webhook Secret Token / HMAC Signature** (như `X-Hub-Signature-256` trên GitHub hoặc `X-Gitlab-Token` trên GitLab) khớp giữa SCM và Jenkins plugin, kết hợp giới hạn IP nguồn hoặc WAF trên Ingress",
+        "Tắt kiểm tra chữ ký để Webhook chạy nhanh hơn",
+        "Đổi cổng HTTPS 443 sang cổng 8443"
+      ],
+      "answer": 1,
+      "explanation": "Endpoint webhook thường mở ra ngoài hoặc giữa các mạng; xác thực chữ ký HMAC/Secret Token đảm bảo chỉ sự kiện hợp lệ từ Git server thật sự mới có thể kích hoạt build."
+    },
+    {
+      "id": 162,
+      "category": "Credentials & Security",
+      "difficulty": "intermediate",
+      "question": "Khi tích hợp **HashiCorp Vault Plugin** (`withVault`) trong Jenkins Pipeline trên Kubernetes, phương thức xác thực nào tới Vault được ưu tiên hơn so với việc lưu một Vault Root Token tĩnh trong Jenkins?",
+      "options": [
+        "Hardcode Vault Root Token vào `Jenkinsfile`",
+        "Tắt TLS giữa Jenkins và Vault",
+        "Dùng cùng một mật khẩu Admin cho cả Vault và Jenkins",
+        "Sử dụng **Vault AppRole** (hoặc **Kubernetes Auth Method** gắn ServiceAccount của Agent/Controller) với policy đặc quyền tối thiểu và dynamic secrets có TTL ngắn tự thu hồi"
+      ],
+      "answer": 3,
+      "explanation": "Tuyệt đối không dùng Vault Root Token trong CI/CD. Kubernetes Auth hoặc AppRole với RoleID/SecretID ngắn hạn và policy giới hạn theo đường dẫn secret của từng team giúp giảm thiểu rủi ro rò rỉ."
+    },
+    {
+      "id": 163,
+      "category": "Credentials & Security",
+      "difficulty": "intermediate",
+      "question": "Khi Jenkins Agent cần kết nối tới máy chủ GitLab nội bộ hoặc Harbor Registry sử dụng chứng chỉ TLS ký bởi Internal CA của công ty, giải pháp nào đúng chuẩn bảo mật?",
+      "options": [
+        "Đặt biến môi trường `GIT_SSL_NO_VERIFY=true` và thêm cờ `--insecure` vào mọi lệnh `curl`/`docker`",
+        "Hạ cấp máy chủ GitLab và Harbor xuống HTTP không mã hóa",
+        "Nạp chứng chỉ gốc **Internal Root CA** vào truststore hệ thống (`/etc/ssl/certs`) và Java `cacerts` (qua ConfigMap/Secret mount vào Controller & Agent image) để xác minh chứng chỉ TLS đầy đủ",
+        "Sao chép khóa riêng tư (private key) của máy chủ Harbor lên mọi Agent"
+      ],
+      "answer": 2,
+      "explanation": "Tắt kiểm tra SSL (`GIT_SSL_NO_VERIFY=true`) mở toang cửa cho tấn công Man-in-the-Middle đánh cắp token và chèn mã độc vào mã nguồn/image. Phải tin cậy đúng Internal CA public certificate trong truststore."
+    },
+    {
+      "id": 164,
+      "category": "Credentials & Security",
+      "difficulty": "intermediate",
+      "question": "Trong kiến trúc đa nhóm trên cùng một Jenkins Controller, tổ hợp plugin nào giúp vừa kiểm soát người dùng truy cập đúng dự án của team mình vừa tự động ghi vết kiểm toán (audit log) mọi thao tác quản trị, xóa job hay thay đổi cấu hình?",
+      "options": [
+        "Role-Based Authorization Strategy (RBAC) + Folders Plugin + **Audit Trail Plugin** (đẩy log về SIEM/Loki/ELK)",
+        "Blue Ocean + Timestamper Plugin",
+        "AnsiColor + Slack Notification Plugin",
+        "Workspace Cleanup + JUnit Plugin"
+      ],
+      "answer": 0,
+      "explanation": "RBAC + Folders tách biệt quyền và credentials giữa các nhóm, trong khi Audit Trail Plugin ghi nhận chi tiết ai đã thực hiện thao tác gì, vào lúc nào để phục vụ điều tra sự cố và tuân thủ (SOC2, ISO 27001, PCI-DSS)."
+    },
+    {
+      "id": 165,
+      "category": "Credentials & Security",
+      "difficulty": "advanced",
+      "question": "Vì sao việc lưu giữ một bí mật dạng nhiều dòng (như tệp PEM Private Key) trong Credential loại `Secret text` thay vì `SSH Username with private key` hoặc `Secret file` thường gây lỗi thực thi lẫn rủi ro lộ một phần khóa trên Console Log?",
+      "options": [
+        "Vì Jenkins không cho phép dùng `Secret text` trong `withCredentials`",
+        "Vì `Secret text` bị giới hạn tối đa 8 ký tự",
+        "Vì bộ masking theo từng dòng hoặc biến môi trường shell xử lý chuỗi nhiều dòng dễ bị vỡ định dạng xuống dòng và có thể bỏ sót các dòng con không khớp mẫu masking; `Secret file` / `sshUserPrivateKey` ghi ra tệp tạm phân quyền chặt và tự động xóa ngay khi thoát block",
+        "Vì `Secret file` không bao giờ bị mã hóa trong `credentials.xml`"
+      ],
+      "answer": 2,
+      "explanation": "Các tệp cấu hình/khóa nhiều dòng luôn nên dùng `Secret file` hoặc `sshUserPrivateKey` để Jenkins nạp thành tệp tạm trên Agent (chỉ truyền đường dẫn tệp qua biến môi trường) và tự động xóa tệp khi rời khối `withCredentials`."
+    },
+    {
+      "id": 166,
+      "category": "Credentials & Security",
+      "difficulty": "advanced",
+      "question": "Một đội vận hành cần chạy CI cho cả Pull Request từ fork bên ngoài (mã chưa tin cậy) lẫn pipeline release nội bộ. Biện pháp phòng thủ chiều sâu (defense-in-depth) nào quan trọng nhất ở tầng hạ tầng Kubernetes Agents?",
+      "options": [
+        "Tách biệt Agent Pod của PR untrusted sang một **K8s Namespace riêng** gắn `NetworkPolicy` chặn egress tới mạng nội bộ/Metadata API (`169.254.169.254`), không mount bất kỳ deploy credentials/IRSA nào, và chạy container non-root với `readOnlyRootFilesystem` nếu có thể",
+        "Chạy cả PR untrusted và release trên cùng một Agent Pod dùng chung ServiceAccount có quyền deploy production",
+        "Chỉ cần nhắc nhở contributor không viết mã độc trong file `CONTRIBUTING.md`",
+        "Chạy PR untrusted trên Built-In Node để dễ giám sát"
+      ],
+      "answer": 0,
+      "explanation": "Mã nguồn từ PR chưa được duyệt có thể chạy lệnh shell tùy ý trong Agent Pod. Cô lập bằng Namespace riêng, chặn Metadata IP (`169.254.169.254`) & internal services bằng NetworkPolicy và không cấp bất kỳ secret nhạy cảm nào là tuyến phòng thủ bắt buộc."
+    },
+    {
+      "id": 167,
+      "category": "Credentials & Security",
+      "difficulty": "basic",
+      "question": "Lệnh quản trị nào trên Jenkins (hoặc thực hành nào) giúp phát hiện nhanh các plugin đang cài đặt có lỗ hổng bảo mật đã công bố (CVE) trước khi bị khai thác?",
+      "options": [
+        "Chỉ kiểm tra màu nền của giao diện Jenkins",
+        "Theo dõi bảng cảnh báo **Administrative Monitors / Security Warnings** trên Jenkins, cập nhật định kỳ dựa trên **Jenkins Security Advisories** và quét danh sách `plugins.txt` trong pipeline build Controller image",
+        "Tắt Update Center vĩnh viễn và không bao giờ cập nhật plugin",
+        "Xóa tất cả tệp `.jpi` đang chạy khi Controller đang hoạt động"
+      ],
+      "answer": 1,
+      "explanation": "Hệ sinh thái plugin lớn là bề mặt tấn công số 1 của Jenkins. Quy trình production bắt buộc phải theo dõi Security Advisories, kiểm tra bản vá định kỳ và build lại immutable Controller image đã ghim phiên bản plugin mới sau khi kiểm thử ở Staging."
+    },
+    {
+      "id": 168,
+      "category": "Shared Libraries",
+      "difficulty": "basic",
+      "question": "Mô hình **Golden Path** trong doanh nghiệp dùng Jenkins Shared Library thường rút gọn `Jenkinsfile` của mỗi microservice chỉ còn 3–5 dòng bằng cách nào?",
+      "options": [
+        "Xóa toàn bộ các bước kiểm thử khỏi quy trình CI",
+        "Gộp tất cả 300 microservice vào cùng một tệp `Jenkinsfile` duy nhất",
+        "Biên dịch `Jenkinsfile` sang tệp nhị phân `.exe`",
+        "Đóng gói toàn bộ khung `pipeline { ... }` Declarative vào một hàm `call(Map config)` đặt trong thư mục `vars/` (ví dụ `vars/javaMicroservicePipeline.groovy`) để mỗi repo chỉ cần gọi `javaMicroservicePipeline(serviceName: 'billing', javaVersion: '21')`"
+      ],
+      "answer": 3,
+      "explanation": "Jenkins cho phép định nghĩa toàn bộ khối `pipeline { ... }` bên trong `vars/*.groovy`. Nhờ vậy đội Platform có thể áp chuẩn bảo mật, SonarQube, ký image đồng loạt cho hàng trăm dịch vụ trong khi mỗi repo chỉ khai báo cấu hình tối giản."
+    },
+    {
+      "id": 169,
+      "category": "Shared Libraries",
+      "difficulty": "advanced",
+      "question": "Trong cấu hình **Global Trusted Pipeline Library** (*Manage Jenkins -> System*), tại sao tùy chọn **Allow default version to be overridden** kết hợp với việc cho phép developer tự do trỏ `@Library('global-lib@my-untrusted-branch') _` có thể trở thành lỗ hổng bảo mật nghiêm trọng?",
+      "options": [
+        "Vì nó làm Jenkins không đọc được thư mục `resources/`",
+        "Vì nó khiến mọi pipeline phải chạy tuần tự",
+        "Vì tùy chọn này làm vô hiệu hóa mọi biến môi trường `env`",
+        "Vì Global Shared Library chạy NGOÀI Groovy Sandbox (trusted); nếu bất kỳ developer nào có thể tạo nhánh/fork trong repo thư viện hoặc ép nạp một commit chưa được duyệt ở nhánh tùy ý, họ có thể thực thi mã Groovy tùy ý trực tiếp trên Jenkins Controller mà không qua Sandbox"
+      ],
+      "answer": 3,
+      "explanation": "Global Trusted Library có toàn quyền chạy ngoài Groovy Sandbox trên Controller. Vì thế repo chứa Global Library phải được bảo vệ branch/tag cực kỳ nghiêm ngặt (chỉ Platform/Security Team có quyền merge/tag), hoặc tắt `Allow default version to be overridden` nếu không kiểm soát chặt nguồn branch."
+    },
+    {
+      "id": 170,
+      "category": "Shared Libraries",
+      "difficulty": "intermediate",
+      "question": "Khi cấu hình Global Shared Library, tùy chọn **Load implicitly** mang lại lợi ích và rủi ro gì?",
+      "options": [
+        "Nó bắt buộc Shared Library phải viết bằng Python",
+        "Nó ẩn mã nguồn của Shared Library khỏi Git",
+        "Lợi ích là mọi pipeline tự động có sẵn các hàm trong `vars/` mà không cần viết `@Library(...) _`; rủi ro là mọi build trên Controller đều phải fetch/nạp thư viện đó ngay cả khi không dùng đến, và mọi thay đổi ở phiên bản mặc định sẽ tác động tức thì lên toàn bộ hệ thống",
+        "Nó chỉ cho phép nạp thư viện vào ban đêm"
+      ],
+      "answer": 2,
+      "explanation": "Nạp ngầm (`Load implicitly`) tiện lợi nhưng tạo phụ thuộc ẩn (implicit coupling) và gây blast radius lớn khi nâng cấp default version. Đa số hệ thống quy mô lớn ưu tiên khai báo tường minh `@Library('org-ci@v3.1.0') _` để kiểm soát phiên bản rõ ràng theo từng dịch vụ."
+    },
+    {
+      "id": 171,
+      "category": "Shared Libraries",
+      "difficulty": "intermediate",
+      "question": "Khi hàng trăm pipeline đồng thời nạp cùng một Global Shared Library từ GitHub/GitLab qua `@Library('platform-ci@v2.4.0') _`, làm thế nào để giảm tải Git fetch và tránh lỗi Git API Rate Limit trên Jenkins Controller?",
+      "options": [
+        "Bật **Enable library caching** (`LibraryCachingConfiguration`) trong cấu hình Shared Library (cấu hình thời gian refresh và loại trừ các nhánh cần cập nhật tức thì) để Controller dùng lại bản cache của các Git tag bất biến",
+        "Sao chép thủ công mã thư viện vào từng repo ứng dụng",
+        "Tắt tất cả Webhook và chỉ cho chạy tối đa 1 build mỗi giờ",
+        "Chuyển Shared Library vào thư mục `/tmp` trên từng Agent"
+      ],
+      "answer": 0,
+      "explanation": "Git tag là bất biến (`@v2.4.0`), không cần mỗi build lại gọi GitHub/GitLab API tải lại từ đầu. Kích hoạt Library Caching giảm đáng kể độ trễ khởi động pipeline và bảo vệ hạn mức API của Git server."
+    },
+    {
+      "id": 172,
+      "category": "Shared Libraries",
+      "difficulty": "intermediate",
+      "question": "Khi viết một class nghiệp vụ trong `src/com/org/Deployer.groovy` của Shared Library mà đối tượng (instance) của class đó được khởi tạo và dùng xuyên suốt nhiều stage/steps của pipeline, class đó BẮT BUỘC phải tuân thủ điều gì để không bị crash giữa chừng?",
+      "options": [
+        "Kế thừa từ `java.lang.Thread`",
+        "Khai báo `implements Serializable` và đảm bảo các thuộc tính lưu giữ bên trong cũng có thể tuần tự hóa (hoặc đánh dấu `transient` nếu không cần giữ qua các bước CPS)",
+        "Đặt tên file kết thúc bằng `.jenkins`",
+        "Không được chứa bất kỳ tham số nào trong constructor"
+      ],
+      "answer": 1,
+      "explanation": "Vì Jenkins CPS tuần tự hóa toàn bộ trạng thái đối tượng trên stack khi tạm dừng/lưu checkpoint giữa các step, mọi class trong `src/` tồn tại qua ranh giới step bắt buộc phải `implements Serializable`."
+    },
+    {
+      "id": 173,
+      "category": "Shared Libraries",
+      "difficulty": "intermediate",
+      "question": "Để kiểm thử tự động (Unit Testing) các hàm trong `vars/` và `src/` của Jenkins Shared Library ngay trong CI (mock các step như `sh`, `withCredentials`, `echo`) trước khi phát hành tag mới, bộ công cụ chuẩn của hệ sinh thái Jenkins là gì?",
+      "options": [
+        "**JenkinsPipelineUnit** kết hợp **Gradle/Maven + Spock hoặc JUnit** (cùng linter `CodeNarc` / `npm-groovy-lint`)",
+        "Selenium WebDriver + Postman",
+        "Terraform Plan + Ansible Lint",
+        "Chỉ có thể kiểm thử bằng cách chạy trực tiếp lên production"
+      ],
+      "answer": 0,
+      "explanation": "`JenkinsPipelineUnit` mô phỏng runtime của Jenkins Pipeline để viết unit test kiểm tra luồng rẽ nhánh, thứ tự gọi step và tham số truyền vào `sh`/`docker`/`helm` trong vài giây mà không cần dựng Controller thật."
+    },
+    {
+      "id": 174,
+      "category": "Shared Libraries",
+      "difficulty": "basic",
+      "question": "Trong `vars/withNotify.groovy`, khi muốn xây dựng một custom step dạng block (như `withNotify(channel: '#ops') { sh './deploy.sh' }`), tham số nào cần nhận vào hàm `call` để thực thi phần lệnh nằm trong cặp dấu ngoặc nhọn `{ ... }`?",
+      "options": [
+        "Một tham số kiểu `int timeout`",
+        "Một tham số kiểu `Closure body` (và gọi `body()` ở đúng vị trí bên trong `try/catch/finally`)",
+        "Một chuỗi JSON chứa tên nhánh Git",
+        "Không thể tạo custom step dạng block trong Shared Library"
+      ],
+      "answer": 1,
+      "explanation": "Truyền `Closure body` làm tham số cuối trong Groovy cho phép viết DSL tự nhiên dạng block `myStep(opts) { ... }`, rất mạnh mẽ khi bọc logic thông báo, metrics hoặc setup/teardown môi trường."
+    },
+    {
+      "id": 175,
+      "category": "Shared Libraries",
+      "difficulty": "intermediate",
+      "question": "Chiến lược đánh phiên bản nào giúp 200 microservice tự động nhận các bản vá lỗi nhỏ (bugfix/patch) từ Shared Library mà KHÔNG bị gãy pipeline khi đội Platform phát hành thay đổi phá vỡ tương thích (breaking changes)?",
+      "options": [
+        "Tất cả 200 repo đều trỏ trực tiếp về `@main`",
+        "Mỗi microservice tự fork một bản Shared Library riêng và không bao giờ đồng bộ lại",
+        "Không dùng Git tag, luôn tải tệp `.zip` qua FTP",
+        "Áp dụng **Semantic Versioning** kết hợp di chuyển nhánh/tag major (ví dụ repo ghim `@v2` để nhận tự động các bản `v2.x.y` tương thích ngược, còn breaking changes được phát hành ở `@v3` để các team chủ động nâng cấp từng bước; hoặc ghim cứng `@v2.3.1` với bot cập nhật PR như Renovate)"
+      ],
+      "answer": 3,
+      "explanation": "SemVer major floating tag (`@v2`) hoặc exact pin (`@v2.3.1`) kết hợp PR tự động giúp cân bằng giữa tốc độ phát hành bản vá bảo mật và khả năng kiểm soát rủi ro breaking change ở quy mô hàng trăm dịch vụ."
+    },
+    {
+      "id": 176,
+      "category": "Shared Libraries",
+      "difficulty": "basic",
+      "question": "Khi sử dụng `libraryResource('scripts/verify.sh')` để nạp một script shell từ thư mục `resources/` của Shared Library và chạy trên Agent, cần thực hiện bước nào trước khi gọi `sh './verify.sh'`?",
+      "options": [
+        "Commit tệp đó vào repo ứng dụng rồi push lên Git",
+        "Không cần làm gì, `libraryResource` tự động chạy script đó trên Agent",
+        "Gọi `writeFile(file: 'verify.sh', text: scriptContent)` và cấp quyền thực thi (`chmod +x verify.sh`) vì `libraryResource` trả về nội dung chuỗi trên Controller chứ không tự tạo tệp trên Agent",
+        "Sao chép tệp đó vào `$JENKINS_HOME/plugins/`"
+      ],
+      "answer": 2,
+      "explanation": "`libraryResource` đọc tệp từ `resources/` và trả về kiểu `String` trong Groovy. Bạn cần ghi nó ra workspace trên Agent bằng `writeFile` (hoặc truyền thẳng vào `sh(scriptContent)`) để thực thi."
+    },
+    {
+      "id": 177,
+      "category": "Artifacts, Docker & K8s",
+      "difficulty": "intermediate",
+      "question": "Trong Jenkins Kubernetes Plugin, khi một Agent Pod có container mặc định `jnlp` và một container công cụ `golang`, điều gì xảy ra bên dưới khi pipeline chạy `container('golang') { sh 'go test ./...' }`?",
+      "options": [
+        "Jenkins khởi động một Pod thứ hai riêng biệt chỉ chứa container `golang`",
+        "Jenkins cài đặt trình biên dịch Go vào bên trong container `jnlp`",
+        "Container `jnlp` (agent.jar) duy trì kênh Remoting với Controller và giữ workspace chung (volume `emptyDir` mount tại `/home/jenkins/agent`), còn Kubernetes Plugin gửi lệnh thực thi trực tiếp vào container `golang` trong CÙNG Pod đó thông qua Kubernetes API exec để thao tác chung trên thư mục workspace",
+        "Lệnh `go test` được gửi về chạy trên Jenkins Controller"
+      ],
+      "answer": 2,
+      "explanation": "Toàn bộ container trong một Agent Pod chia sẻ chung một volume workspace (`emptyDir` mặc định ở `/home/jenkins/agent`) và chung network namespace (`localhost`). `jnlp` điều phối kết nối Remoting còn `container('...')` định tuyến lệnh shell vào đúng container công cụ."
+    },
+    {
+      "id": 178,
+      "category": "Artifacts, Docker & K8s",
+      "difficulty": "advanced",
+      "question": "Một build chạy trên Kubernetes Agent Pod bị ngắt đột ngột kèm lỗi `Agent was removed` / `ClosedChannelException`, trong khi container công cụ `maven` vẫn đang biên dịch bình thường. Kiểm tra `kubectl describe pod` thấy container `jnlp` có `Reason: OOMKilled`. Nguyên nhân phổ biến là gì?",
+      "options": [
+        "Do `jnlp` không phải container quan trọng nên bị xóa ngẫu nhiên",
+        "Do thiếu biến môi trường `GIT_COMMIT`",
+        "Do Kubernetes cấm chạy container tên `jnlp`",
+        "Do đặt `limits.memory` cho container `jnlp` quá thấp (ví dụ 128Mi–256Mi) trong khi tiến trình JVM của `agent.jar` cần xử lý luồng log lớn, `stash`/`unstash` hoặc phân tích báo cáo JUnit/Coverage, dẫn đến `jnlp` bị OOMKilled và làm mất toàn bộ kết nối Agent"
+      ],
+      "answer": 3,
+      "explanation": "Container `jnlp` chạy JVM (`agent.jar`) chịu trách nhiệm Remoting, thu thập log, nén/giải nén stash và phân tích test report. Cấp quá ít RAM (hoặc không đặt `-XX:MaxRAMPercentage` phù hợp với container limit của `jnlp`) là nguyên nhân hàng đầu gây rớt Agent Pod giữa chừng."
+    },
+    {
+      "id": 179,
+      "category": "Artifacts, Docker & K8s",
+      "difficulty": "basic",
+      "question": "Trong `podTemplate` của Jenkins Kubernetes Plugin, tùy chọn `podRetention: onFailure()` giúp ích gì cho kỹ sư DevOps khi gỡ lỗi pipeline?",
+      "options": [
+        "Giữ lại mãi mãi mọi Pod đã chạy thành công để tiết kiệm thời gian tạo Pod",
+        "Tự động xóa ngay Pod khi build thành công để tiết kiệm tài nguyên, nhưng GIỮ LẠI Pod khi build thất bại để kỹ sư có thể kiểm tra event, log container (`kubectl logs`) và trạng thái môi trường (nên kết hợp `activeDeadlineSeconds` để tự dọn sau vài giờ)",
+        "Tự động khởi động lại Pod vô hạn lần khi build lỗi",
+        "Ngăn không cho Kubernetes tạo Pod mới"
+      ],
+      "answer": 1,
+      "explanation": "Với Ephemeral Pods, lỗi ở mức container/OOM/cấu hình thường biến mất ngay khi Pod bị xóa. `podRetention: onFailure()` (kết hợp thời gian tự hủy) cân bằng tuyệt vời giữa khả năng debug và tránh rác Pod trên cluster."
+    },
+    {
+      "id": 180,
+      "category": "Artifacts, Docker & K8s",
+      "difficulty": "advanced",
+      "question": "Khi dùng **Kaniko** (`gcr.io/kaniko-project/executor`) bên trong Kubernetes Agent Pod để build Docker image, mỗi lần build đều phải chạy lại các layer cài đặt tốn 5 phút vì Pod là ephemeral (không có Docker daemon cache cục bộ). Cờ nào của Kaniko giải quyết triệt để vấn đề caching này?",
+      "options": [
+        "`--cache=true --cache-repo=<registry>/kaniko-cache --cache-copy-layers` để lưu và tái sử dụng các layer trung gian trực tiếp trên Container Registry nội bộ (như Harbor/ECR/GAR)",
+        "`--privileged=true --mount-docker-sock`",
+        "`--no-push --skip-tls-verify`",
+        "`--single-snapshot --disable-cache`"
+      ],
+      "answer": 0,
+      "explanation": "Kaniko hỗ trợ Remote Layer Caching bằng cách đẩy các layer trung gian lên một cache repository trên Registry (`--cache=true --cache-repo=...`). Các Ephemeral Pod sau đó chỉ cần kiểm tra hash layer trên Registry và tải lại ngay trong vài giây."
+    },
+    {
+      "id": 181,
+      "category": "Artifacts, Docker & K8s",
+      "difficulty": "advanced",
+      "question": "Trên cụm Kubernetes chạy 20 Agent Pods song song build dự án Maven/Gradle, một kỹ sư đề xuất mount chung một PersistentVolumeClaim (PVC) chế độ `ReadWriteMany` (NFS/EFS) vào `/root/.m2/repository` của cả 20 Pod để chia sẻ cache. Rủi ro thực tế lớn nhất của thiết kế này là gì?",
+      "options": [
+        "Tốc độ biên dịch tăng lên gấp 100 lần mà không có bất kỳ nhược điểm nào",
+        "Tranh chấp ghi đồng thời (race condition) làm hỏng tệp `.jar`/metadata trong local repository Maven và nghẽn IOPS trên NFS; giải pháp bền vững hơn là dùng **Artifact Proxy Cache nội bộ (Nexus/Artifactory)** kết hợp cache theo từng Pod hoặc build cache chuyên dụng (Gradle Remote Build Cache / S3)",
+        "Maven không thể đọc tệp từ đường dẫn `/root/.m2`",
+        "Kubernetes không hỗ trợ mount PVC vào Agent Pod"
+      ],
+      "answer": 1,
+      "explanation": "Local cache của Maven/npm/Go không được thiết kế cho nhiều tiến trình trên nhiều Pod ghi đồng thời vào cùng một NFS mount — rất dễ gây lỗi `corrupted JAR` ngẫu nhiên cực khó debug. Dùng Nexus/Artifactory làm mirror proxy nội bộ (LAN tốc độ cao) hoặc remote build cache an toàn và ổn định hơn nhiều."
+    },
+    {
+      "id": 182,
+      "category": "Artifacts, Docker & K8s",
+      "difficulty": "intermediate",
+      "question": "Khi chạy Jenkins Agent Pods trên các node **Spot / Preemptible** của AWS/GCP để giảm 60–70% chi phí hạ tầng CI, cấu hình nào cần có trong Kubernetes `podTemplate`?",
+      "options": [
+        "Chạy cả Jenkins Controller trên Spot node cùng với Agent Pods",
+        "Tắt hoàn toàn Kubernetes Scheduler",
+        "Khai báo `nodeSelector` (hoặc `nodeAffinity`) và `tolerations` khớp với taint của Spot node pool trong `podTemplate` (trong khi giữ Jenkins Controller trên On-Demand node ổn định), kèm cơ chế retry khi Spot bị thu hồi",
+        "Đặt `replicas: 10` cho Jenkins Controller"
+      ],
+      "answer": 2,
+      "explanation": "Jenkins Controller có trạng thái (stateful) nên phải chạy trên On-Demand node ổn định; ngược lại, Ephemeral Agent Pods là stateless và chạy ngắn hạn nên cực kỳ phù hợp với Spot/Preemptible node pools qua `nodeSelector` + `tolerations`."
+    },
+    {
+      "id": 183,
+      "category": "Artifacts, Docker & K8s",
+      "difficulty": "intermediate",
+      "question": "Trong Jenkins Kubernetes Plugin, khi kế thừa một Pod Template cơ sở (ví dụ đã định nghĩa sẵn `jnlp`, `tolerations`, `serviceAccount`) và muốn thêm riêng container `helm` trong `Jenkinsfile` mà KHÔNG ghi đè mất các cấu hình kế thừa, bạn sử dụng tùy chọn nào?",
+      "options": [
+        "`yamlMergeStrategy: merge()` (kết hợp `inheritFrom` trỏ tới tên Pod Template nền trong cấu hình Cloud/JCasC)",
+        "`yamlMergeStrategy: override()`",
+        "`podRetention: always()`",
+        "`skipDefaultCheckout(true)`"
+      ],
+      "answer": 0,
+      "explanation": "`yamlMergeStrategy: merge()` gộp thông minh YAML trong `Jenkinsfile` với Pod Template cha (từ JCasC), giúp đội Platform áp đặt sẵn `serviceAccount`, `tolerations`, `resource limits` của `jnlp` trong khi developer chỉ khai báo thêm container công cụ cần dùng."
+    },
+    {
+      "id": 184,
+      "category": "Artifacts, Docker & K8s",
+      "difficulty": "intermediate",
+      "question": "Tham số `idleMinutes` trong cấu hình Kubernetes Pod Template có ý nghĩa gì?",
+      "options": [
+        "Thời gian tối đa một lệnh `sh` được phép chạy",
+        "Khoảng thời gian tự động backup `$JENKINS_HOME`",
+        "Thời gian chờ trước khi kéo Docker image",
+        "Số phút giữ lại Agent Pod sau khi hoàn thành một build để tái sử dụng ngay cho build kế tiếp (giảm độ trễ khởi tạo Pod); đặt `0` để hủy ngay lập tức đảm bảo môi trường sạch 100%"
+      ],
+      "answer": 3,
+      "explanation": "`idleMinutes: 0` đảm bảo ephemeral sạch tuyệt đối cho mọi build (chuẩn bảo mật cao). Đặt `idleMinutes: 5` ở các pipeline nội bộ tần suất cao giúp tái sử dụng warm Pod giảm cold-start, nhưng cần lưu ý dọn workspace sạch sẽ giữa các build."
+    },
+    {
+      "id": 185,
+      "category": "Artifacts, Docker & K8s",
+      "difficulty": "basic",
+      "question": "Trong Declarative Pipeline dùng Docker Pipeline Plugin có nhiều stage, khai báo `agent { docker { image 'python:3.12-slim'; reuseNode true } }` trong một stage có tác dụng gì?",
+      "options": [
+        "Tái sử dụng lại container từ lần chạy build tuần trước",
+        "Tự động đẩy image `python:3.12-slim` lên Harbor",
+        "Chia sẻ chung Docker image giữa hai Jenkins Controller khác nhau",
+        "Chạy container `python:3.12-slim` trên CÙNG một Agent node và dùng chung thư mục workspace đã được checkout từ cấp `pipeline`, tránh phải cấp phát Agent khác và checkout lại mã nguồn"
+      ],
+      "answer": 3,
+      "explanation": "Mặc định `agent { docker ... }` ở cấp stage có thể chọn bất kỳ Agent nào khác và tạo workspace mới. Thêm `reuseNode true` giữ nguyên Agent node và workspace của pipeline cha, rất tiện khi các stage kế tiếp cần tệp đã biên dịch ở stage trước."
+    },
+    {
+      "id": 186,
+      "category": "Artifacts, Docker & K8s",
+      "difficulty": "intermediate",
+      "question": "Ngoài Kaniko, công cụ build OCI image nào hoạt động theo kiến trúc client–daemon ở chế độ **rootless (`moby/buildkit:rootless`)** bên trong Kubernetes mà vẫn hỗ trợ đầy đủ cú pháp BuildKit mới (như `RUN --mount=type=cache`, `--mount=type=secret`) mà không cần quyền `privileged: true`?",
+      "options": [
+        "**BuildKit rootless (`buildctl` / `buildctl-daemonless.sh`)** hoặc **Buildah**",
+        "Docker-in-Docker (`docker:dind`) chạy quyền `root` và `privileged: true`",
+        "Chỉ dùng lệnh `tar -czf`",
+        "`kubectl cp`"
+      ],
+      "answer": 0,
+      "explanation": "BuildKit rootless cho phép tận dụng toàn bộ tính năng tối ưu hiện đại của Dockerfile (`--mount=type=secret`, `--mount=type=cache`, multi-arch) mà không cần Docker daemon `privileged` hay mount `/var/run/docker.sock`."
+    },
+    {
+      "id": 187,
+      "category": "Artifacts, Docker & K8s",
+      "difficulty": "basic",
+      "question": "Trong chuỗi cung ứng phần mềm an toàn (Software Supply Chain Security), ngoài việc đẩy container image lên Registry thay vì lưu bằng `archiveArtifacts`, pipeline CI chuẩn production nên tạo và đính kèm thêm thành phần nào trước khi chuyển sang CD?",
+      "options": [
+        "Tệp log Debug đầy đủ chứa biến môi trường của pipeline",
+        "Thư mục `.git` nén toàn bộ lịch sử commit của repo",
+        "**SBOM** (Software Bill of Materials - ví dụ tạo bằng Syft), kết quả quét lỗ hổng (**Trivy/Grype**) và **chữ ký số image (Cosign/Sigstore)** để cụm Kubernetes xác minh trước khi chạy",
+        "Bản sao tệp `credentials.xml` của Jenkins"
+      ],
+      "answer": 2,
+      "explanation": "Đẩy image gắn digest bất biến kèm SBOM, kết quả quét CVE đạt ngưỡng và chữ ký Cosign cho phép Admission Controller (như Kyverno/OPA Gatekeeper) trên Kubernetes chỉ cho chạy các image thực sự do Jenkins CI xác thực xây dựng."
+    },
+    {
+      "id": 188,
+      "category": "Artifacts, Docker & K8s",
+      "difficulty": "intermediate",
+      "question": "Trong `podTemplate` của Kubernetes Plugin, tham số `activeDeadlineSeconds` ở cấp `spec` của Pod có vai trò phòng vệ gì mà chỉ riêng `options { timeout(...) }` của Jenkins Pipeline đôi khi không bao phủ được?",
+      "options": [
+        "Tự động tăng CPU cho container `jnlp`",
+        "Bắt buộc Kubernetes kubelet tự động chấm dứt (terminate) Agent Pod sau một khoảng thời gian trần cứng (ví dụ 3600 giây) ngay cả khi Jenkins Controller bị treo, mất kết nối hoặc bỏ rơi zombie Pod",
+        "Rút ngắn thời gian pull image từ Registry",
+        "Giữ Pod sống mãi mãi kể cả khi node bị drain"
+      ],
+      "answer": 1,
+      "explanation": "Nếu Controller sập đúng lúc Pod đang chạy và cơ chế garbage collection của Kubernetes Plugin lỡ nhịp, Pod mồ côi (zombie Pod) có thể chiếm CPU/RAM hàng ngày trời. `activeDeadlineSeconds` là chốt chặn cuối ở tầng Kubernetes."
+    },
+    {
+      "id": 189,
+      "category": "Admin, JCasC & Ops",
+      "difficulty": "intermediate",
+      "question": "Hiện tượng **JCasC Configuration Drift** xảy ra khi nào và làm thế nào để kiểm soát trong vận hành production?",
+      "options": [
+        "Xảy ra khi quản trị viên chỉnh sửa trực tiếp cấu hình trên Web UI làm trạng thái thực tế lệch khỏi tệp `jenkins.yaml` trong Git (và thay đổi tay sẽ mất trắng ở lần khởi động lại sau); cần áp kỷ luật mọi thay đổi đi qua PR Git -> kiểm tra diff/reload JCasC hoặc triển khai lại Pod Controller bất biến",
+        "Xảy ra khi file `jenkins.yaml` sử dụng khoảng trắng thay vì dấu tab",
+        "Xảy ra khi agent kết nối bằng WebSocket thay vì SSH",
+        "Xảy ra khi bật `buildDiscarder` trên pipeline"
+      ],
+      "answer": 0,
+      "explanation": "JCasC áp dụng cấu hình khi Controller khởi động hoặc khi gọi reload. Mọi thao tác click tay trên UI tạo ra drift và sẽ bị ghi đè mất sau lần restart tiếp theo — quy trình GitOps yêu cầu sửa trong Git và áp dụng đồng bộ qua pipeline hạ tầng."
+    },
+    {
+      "id": 190,
+      "category": "Admin, JCasC & Ops",
+      "difficulty": "advanced",
+      "question": "Khi triển khai Jenkins Controller trên Kubernetes dưới dạng `Deployment` (hoặc `StatefulSet`) với `replicas: 1` gắn PersistentVolumeClaim kiểu **`ReadWriteOnce` (RWO)**, tại sao BẮT BUỘC phải đặt `strategy.type: Recreate` thay vì mặc định `RollingUpdate`?",
+      "options": [
+        "Vì `RollingUpdate` không hỗ trợ chạy tiến trình Java",
+        "Vì `RollingUpdate` tự động xóa toàn bộ dữ liệu trên PVC",
+        "Vì `Recreate` cho phép chạy Active-Active hai Controller cùng lúc",
+        "Vì `RollingUpdate` cố tạo Pod Controller mới trước khi tắt Pod cũ; nếu Pod mới được lập lịch sang node khác, nó sẽ bị kẹt vĩnh viễn ở lỗi **`Multi-Attach error for volume`** do đĩa RWO đang bị gắn trên node cũ (và nếu cùng node thì hai tiến trình Jenkins sẽ cùng ghi hỏng `$JENKINS_HOME`)"
+      ],
+      "answer": 3,
+      "explanation": "Đây là lỗi vận hành Jenkins trên K8s cực kỳ phổ biến: `strategy: Recreate` đảm bảo Pod Controller cũ dừng hẳn và nhả PVC RWO trước khi Pod mới gắn đĩa và khởi động, vừa tránh `Multi-Attach error` vừa bảo vệ toàn vẹn dữ liệu `$JENKINS_HOME`."
+    },
+    {
+      "id": 191,
+      "category": "Admin, JCasC & Ops",
+      "difficulty": "intermediate",
+      "question": "Một Jenkins Controller mới nâng cấp plugin trên Kubernetes liên tục rơi vào vòng lặp **`CrashLoopBackOff`** ngay sau ~60 giây khởi động dù không có lỗi OutOfMemory hay lỗi cấu hình nào trong log. Nguyên nhân cấu hình Kubernetes Probe nào phổ biến nhất?",
+      "options": [
+        "Thiếu `readinessProbe` cho container `jnlp`",
+        "`livenessProbe` có `initialDelaySeconds` quá ngắn và thiếu **`startupProbe`** đủ dài, khiến kubelet tưởng Controller bị treo trong lúc đang nạp plugin/XML mất 90–120 giây nên chủ động kill tiến trình JVM giữa chừng",
+        "Do `serviceAccount` chưa gắn quyền `cluster-admin`",
+        "Do cổng HTTP 8080 bị trùng với cổng 443"
+      ],
+      "answer": 1,
+      "explanation": "Jenkins Controller với nhiều plugin và lịch sử job thường mất 60–180 giây để boot. Bắt buộc dùng `startupProbe` (ví dụ kiểm tra `/login` với `failureThreshold: 30`, `periodSeconds: 10`) để trì hoãn `livenessProbe` cho đến khi Jenkins khởi động hoàn tất."
+    },
+    {
+      "id": 192,
+      "category": "Admin, JCasC & Ops",
+      "difficulty": "advanced",
+      "question": "Tại sao đặt `$JENKINS_HOME` của một Controller tải cao trên hệ thống tệp mạng chậm (như AWS EFS/NFS throughput thấp) thay vì ổ đĩa khối IOPS cao (như AWS EBS gp3/io2 hoặc SSD cục bộ) thường gây đơ Web UI và làm chậm toàn bộ pipeline?",
+      "options": [
+        "Vì Jenkins không thể đọc tệp `.yaml` trên NFS",
+        "Vì NFS không hỗ trợ lưu trữ tệp lớn hơn 1MB",
+        "Vì Jenkins ghi/đọc liên tục hàng nghìn tệp nhỏ (checkpoint CPS `program.dat`, `build.xml`, log build, metadata job) theo kiểu đồng bộ; độ trễ metadata và lock của NFS cao gấp nhiều lần block storage, tạo cổ chai I/O wait trực tiếp lên các luồng Controller",
+        "Vì `jenkins-plugin-cli` chỉ hoạt động trên ổ đĩa ext4"
+      ],
+      "answer": 2,
+      "explanation": "Jenkins cực kỳ nhạy cảm với độ trễ ghi tệp nhỏ (small random write latency & fsync). Chạy `$JENKINS_HOME` trên block storage IOPS cao (gp3/io2) kết hợp `PERFORMANCE_OPTIMIZED` durabilityHint giúp cải thiện độ phản hồi rõ rệt."
+    },
+    {
+      "id": 193,
+      "category": "Admin, JCasC & Ops",
+      "difficulty": "basic",
+      "question": "Vì sao trong môi trường production chuyên nghiệp, đội vận hành KHÔNG nhấn nút cài đặt hay nâng cấp plugin trực tiếp qua Web UI (*Manage Jenkins -> Plugins*) mà thay bằng **Immutable Controller Docker Image**?",
+      "options": [
+        "Vì nút cài plugin trên Web UI không hoạt động trên Linux",
+        "Vì Web UI không hỗ trợ cài đặt plugin JCasC",
+        "Vì đóng gói sẵn Jenkins LTS + `plugins.txt` ghim đúng phiên bản (bằng `jenkins-plugin-cli`) + kiểm thử trên Staging đảm bảo tính tái lập, kiểm soát xung đột phụ thuộc (plugin dependency hell) và rollback nhanh về image tag cũ trong vài giây nếu bản nâng cấp gặp lỗi",
+        "Vì cài bằng Dockerfile không cần khởi động lại Controller"
+      ],
+      "answer": 2,
+      "explanation": "Cài/nâng cấp plugin trực tiếp trên UI dễ kéo theo hàng loạt transitive dependencies âm thầm làm vỡ pipeline hoặc không thể rollback gọn gàng. Mô hình immutable image với `plugins.txt` ghim version là chuẩn vàng DevOps."
+    },
+    {
+      "id": 194,
+      "category": "Admin, JCasC & Ops",
+      "difficulty": "advanced",
+      "question": "Một pipeline đang chạy bị treo cứng vĩnh viễn dù bạn đã bấm nút dấu X (**Stop/Abort**) thông thường nhiều lần nhưng vẫn không dừng. Quy trình chuẩn trên Jenkins để xử lý an toàn trường hợp hung pipeline này là gì?",
+      "options": [
+        "Kiểm tra Console Output và `/threadDump` để xác định step bị kẹt, sau đó dùng các liên kết leo thang xuất hiện trong Console Output theo thứ tự: **`Click here to forcibly terminate running steps`** -> nếu vẫn kẹt mới bấm **`Click here to forcibly kill entire build`** (và chỉ dùng Script Console `build.finish(Result.ABORTED, ...)` ở mức cuối cùng nếu zombie run không thoát)",
+        "Xóa ngay toàn bộ PVC `$JENKINS_HOME`",
+        "Cài lại toàn bộ cụm Kubernetes",
+        "Tăng `-Xmx` lên 128GB để pipeline tự hết treo"
+      ],
+      "answer": 0,
+      "explanation": "Khi nút Abort mềm không ngắt được step bị kẹt (ví dụ mất liên lạc Agent hoặc khóa I/O), Jenkins cung cấp hai nấc ép dừng ngay trong Console Output (`term` -> `kill`) giúp giải phóng executor và đóng trạng thái build an toàn trước khi phải can thiệp sâu."
+    },
+    {
+      "id": 195,
+      "category": "Admin, JCasC & Ops",
+      "difficulty": "intermediate",
+      "question": "Khi thực hiện diễn tập khôi phục thảm họa (DR Drill) cho Jenkins Controller từ bản sao lưu `$JENKINS_HOME` trên một môi trường cô lập, bước phòng ngừa QUAN TRỌNG NHẤT cần làm trước khi mở truy cập là gì?",
+      "options": [
+        "Chạy ngay tất cả các job triển khai production để kiểm tra xem còn hoạt động không",
+        "Gắn chung URL DNS của production sang bản DR ngay lập tức",
+        "Xóa thư mục `secrets/` trước khi khởi động",
+        "Khởi động Controller DR ở chế độ **Quiet Down** (hoặc chặn egress tới cụm production / Git / Slack và tắt triggers) để tránh bản DR vô tình kích hoạt cron jobs, gửi webhook hay triển khai đè lên hệ thống production đang chạy thật"
+      ],
+      "answer": 3,
+      "explanation": "Một sai lầm kinh điển khi restore backup Jenkins sang môi trường test/DR là quên khởi động ở chế độ Quiet Down (`-Djenkins.install.runSetupWizard=false` + init groovy bật `doQuietDown()`), khiến các cron job và webhook trong bản backup tự động chạy deploy nhầm lên production!"
+    },
+    {
+      "id": 196,
+      "category": "Admin, JCasC & Ops",
+      "difficulty": "advanced",
+      "question": "Để chuẩn hóa quy trình nâng cấp định kỳ Jenkins LTS và 80+ plugin mà tránh tình trạng **plugin dependency hell** (xung đột phiên bản phụ thuộc chéo hoặc plugin bị bỏ rơi không tương thích bản core mới), bước nào sau đây là then chốt?",
+      "options": [
+        "Nâng cấp nhảy cóc 2 năm liền trực tiếp trên Production vào giờ cao điểm",
+        "Đọc kỹ Jenkins LTS Upgrade Guide & Changelog, dùng `jenkins-plugin-cli --plugin-file plugins.txt --latest false` kết hợp công cụ kiểm tra cây phụ thuộc, dựng bản Staging sao chép y hệt Production (JCasC + các pipeline đại diện) để chạy smoke test trước, và chụp snapshot `$JENKINS_HOME` trước khi cắt chuyển Production",
+        "Xóa toàn bộ `plugins.txt` và để Jenkins tự chọn bản mới nhất khi container khởi động",
+        "Hạ phiên bản Java xuống Java 8 để tương thích plugin cũ"
+      ],
+      "answer": 1,
+      "explanation": "Nâng cấp nhỏ, đều đặn theo chu kỳ LTS (hàng tháng) với `plugins.txt` ghim phiên bản, kiểm thử trên Staging và có snapshot rollback là cách duy nhất tránh nợ kỹ thuật và xung đột plugin tích tụ."
+    },
+    {
+      "id": 197,
+      "category": "Admin, JCasC & Ops",
+      "difficulty": "basic",
+      "question": "Trong cấu hình giám sát Jenkins Production bằng Prometheus + Grafana, ngoài độ dài hàng đợi (`jenkins_queue_size_value`), nhóm chỉ số hệ thống nào giúp phát hiện sớm nguy cơ Controller sắp bị sập (crash) hoặc đơ Web UI?",
+      "options": [
+        "Tổng số emoji trong tiêu đề job",
+        "Tỉ lệ sử dụng JVM Old Gen Heap, thời gian dừng Garbage Collection (`jvm_gc_collection_seconds`), số lượng File Descriptors đang mở (`process_open_fds` so với `ulimit -n`), mức đầy ổ đĩa/inode `$JENKINS_HOME` và tỉ lệ HTTP 5xx",
+        "Chiều cao cửa sổ trình duyệt của quản trị viên",
+        "Số lượng dòng trống trong `Jenkinsfile`"
+      ],
+      "answer": 1,
+      "explanation": "Cạn Heap/GC thrashing, cạn File Descriptors (`Too many open files` làm chết mọi kết nối HTTP/WebSocket) và đầy đĩa/inode `$JENKINS_HOME` là 3 nguyên nhân hàng đầu làm sập Jenkins Controller đột ngột."
+    },
+    {
+      "id": 198,
+      "category": "Admin, JCasC & Ops",
+      "difficulty": "intermediate",
+      "question": "Trong quản trị Jenkins, công cụ **Script Console** (`/script`) có quyền năng gì và nguyên tắc vận hành nào phải tuân thủ?",
+      "options": [
+        "Chỉ dùng để xem lịch sử Git của một repository",
+        "Tự động chạy trên mọi Agent cùng lúc",
+        "Chạy mã trong Groovy Sandbox nên hoàn toàn vô hại",
+        "Cho phép thực thi mã Groovy tùy ý trực tiếp bên trong JVM của Jenkins Controller với toàn quyền hệ thống; chỉ dùng cho chẩn đoán khẩn cấp (break-glass) của Admin và tuyệt đối không dùng để cấu hình thường nhật thay cho JCasC (vì không có kiểm soát phiên bản và mất sau restart)"
+      ],
+      "answer": 3,
+      "explanation": "Script Console là con dao hai lưỡi có toàn quyền truy cập đối tượng `Jenkins.instance` và OS của Controller. Chỉ dành cho quyền `Overall/Administer`, phải bật Audit Trail ghi nhận và mọi cấu hình lâu dài bắt buộc đưa vào JCasC/Git."
+    },
+    {
+      "id": 199,
+      "category": "Admin, JCasC & Ops",
+      "difficulty": "basic",
+      "question": "Khi sao lưu `$JENKINS_HOME` bằng công cụ chụp snapshot ổ đĩa (EBS Snapshot / Velero) hoặc `ThinBackup`, tại sao nên đưa Jenkins vào chế độ **Quiet Down** (hoặc chờ không có build đang ghi tệp) trước thời điểm chụp?",
+      "options": [
+        "Để đảm bảo các tệp cấu hình XML và trạng thái build không bị chụp ở trạng thái ghi dở dang (half-written / inconsistent XML), giúp bản khôi phục khởi động sạch sẽ không lỗi dữ liệu",
+        "Để giảm tốc độ mạng của cụm Kubernetes",
+        "Vì EBS Snapshot không thể chạy khi JVM đang mở cổng 8080",
+        "Để tự động xóa thư mục `secrets/` trước khi sao lưu"
+      ],
+      "answer": 0,
+      "explanation": "Chụp bản sao lưu khi hàng loạt build đang ghi dở tệp `build.xml` hay `config.xml` có thể tạo ra các tệp XML bị cắt cụt (corrupted) gây lỗi khi khôi phục. Thực hiện backup vào khung giờ thấp tải kết hợp Quiet Down đảm bảo tính nhất quán cao nhất."
+    },
+    {
+      "id": 200,
+      "category": "Admin, JCasC & Ops",
+      "difficulty": "advanced",
+      "question": "Sau khi bật khởi động lại Jenkins Controller, thời gian boot kéo dài tới 15 phút và CPU đạt 100% liên tục trong giai đoạn nạp dữ liệu (`Loading jobs`). Kiểm tra `$JENKINS_HOME/jobs/` phát hiện hàng trăm job có hàng nghìn thư mục lịch sử build không giới hạn. Nguyên nhân kỹ thuật và giải pháp triệt để là gì?",
+      "options": [
+        "Do thiếu plugin Blue Ocean; chỉ cần cài Blue Ocean là tốc độ khởi động tăng gấp 10 lần",
+        "Do số lượng Agent đang kết nối quá ít",
+        "Do thiếu chính sách `buildDiscarder` toàn cục và `Orphaned Item Strategy`, khiến Controller phải quét và nạp metadata của hàng trăm nghìn tệp `build.xml` cũ khi khởi động; cần áp dụng chính sách giữ lịch sử hợp lý (ví dụ `Build Discarders` ở cấp Global System Configuration + `buildDiscarder` trong Shared Library) và dọn dẹp các build/job mồ côi",
+        "Do tệp `jenkins.yaml` dài hơn 50 dòng"
+      ],
+      "answer": 2,
+      "explanation": "Mỗi lịch sử build không được xoay vòng tạo ra hàng chục tệp XML và thư mục trên `$JENKINS_HOME`. Khi tích tụ hàng trăm nghìn build, thời gian khởi động Controller, tiêu thụ Heap và tải disk I/O tăng vọt. Cấu hình **Global Build Discarders** kết hợp `Orphaned Item Strategy` giải quyết tận gốc vấn đề này."
     }
   ]
 }

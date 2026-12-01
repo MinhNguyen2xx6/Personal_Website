@@ -5,6 +5,197 @@
   "icon": "⚡",
   "category": "Messaging & Streaming",
   "description": "Nền tảng Event Streaming phân tán hiệu năng cao: Topics, Partitions, Brokers, Consumer Groups, Replication, KRaft, Delivery Semantics và vận hành production.",
+  "overview": {
+    "intro": [
+      "Apache Kafka là một nền tảng **Distributed Event Streaming** mã nguồn mở được thiết kế xoay quanh cấu trúc dữ liệu **Append-Only Distributed Commit Log** (nhật ký ghi nối đuôi phân tán, bất biến). Khác với các Message Queue truyền thống (như RabbitMQ hay ActiveMQ) thường xóa tin nhắn ngay sau khi Consumer xác nhận đã đọc, Kafka lưu trữ luồng sự kiện bền vững trên đĩa theo chính sách thời gian (`retention.ms`) hoặc nén khóa (`log compaction`). Nhờ đó, nhiều hệ thống độc lập có thể cùng đọc lại lịch sử sự kiện (replayability) ở các tốc độ khác nhau mà không ảnh hưởng lẫn nhau, giải quyết triệt để bài toán ghép nối chằng chịt point-to-point (spaghetti integration) và tắc nghẽn thông lượng.",
+      "Trong kiến trúc DevOps và Platform Engineering hiện đại, Kafka đóng vai trò là **xương sống thần kinh (Central Nervous System)** kết nối Event-Driven Microservices, đường ống dữ liệu thời gian thực (Real-time Data Pipelines), Change Data Capture (CDC) với Debezium, xử lý luồng (Kafka Streams / Apache Flink) và hệ thống Observability/Audit quy mô lớn. Với kiến trúc không còn phụ thuộc ZooKeeper (**KRaft Mode**), tận dụng **Linux Page Cache** cùng **Zero-Copy (`sendfile`)**, Kafka mang lại thông lượng hàng triệu bản ghi mỗi giây, độ trễ chỉ vài mili-giây và khả năng chịu lỗi cao trên môi trường Production phân tán đa vùng (Multi-AZ / Multi-Region)."
+    ],
+    "diagram": {
+      "title": "Sơ đồ liên kết kiến thức & luồng hoạt động của Apache Kafka",
+      "subtitle": "Bấm vào từng khối để xem mối quan hệ giữa các thành phần và nhảy nhanh đến chương lí thuyết tương ứng.",
+      "nodes": [
+        {
+          "id": "producers",
+          "label": "Producers",
+          "sub": "Batch, key & acks",
+          "icon": "📤",
+          "accent": "blue",
+          "row": 0,
+          "col": 0,
+          "sectionId": "producers-deep-dive",
+          "relation": "Producer nhận schema từ Schema Registry để tuần tự hóa (Avro/Protobuf), gom bản ghi thành batch nén (linger.ms, batch.size), tính toán đích đến theo Key Hash (murmur2) hoặc Sticky Partitioner rồi đẩy tới Partition Leader trên Broker với mức độ bền vững acks=all và Idempotence."
+        },
+        {
+          "id": "topics-partitions",
+          "label": "Topic & Partitions",
+          "sub": "Ordered append log",
+          "icon": "🗂️",
+          "accent": "amber",
+          "row": 0,
+          "col": 1,
+          "sectionId": "core-architecture",
+          "relation": "Topic được chia nhỏ thành các Partition — đơn vị cốt lõi quyết định mức độ song song (parallelism) và bảo toàn thứ tự nghiêm ngặt theo Offset. Cấu trúc Topic/Partition được KRaft Metadata quản lý và ánh xạ thành các tập tin Log Segment phân tán trên Brokers & ISR."
+        },
+        {
+          "id": "brokers-isr",
+          "label": "Brokers & ISR",
+          "sub": "Leader/Follower sync",
+          "icon": "🖥️",
+          "accent": "green",
+          "row": 0,
+          "col": 2,
+          "sectionId": "cluster-kraft",
+          "relation": "Kafka Broker lưu trữ thực tế các Partition Replica, điều phối ghi vào Leader và nhân bản sang Follower trong tập ISR (In-Sync Replicas). Broker nhận trạng thái bầu chọn Leader từ KRaft Quorum, tận dụng Page Cache & Zero-Copy để phục vụ Consumer Groups và Kafka Connect/Streams."
+        },
+        {
+          "id": "consumer-groups",
+          "label": "Consumer Groups",
+          "sub": "Poll, lag & rebalance",
+          "icon": "📥",
+          "accent": "purple",
+          "row": 0,
+          "col": 3,
+          "sectionId": "consumers-groups",
+          "relation": "Consumer Groups chủ động kéo (pull) dữ liệu song song từ Brokers theo phân công Partition (CooperativeStickyAssignor / KIP-848), tự theo dõi tiến độ bằng committed offset trong __consumer_offsets và chia sẻ giao thức nhóm với các tác vụ Kafka Connect Sink & Kafka Streams."
+        },
+        {
+          "id": "schema-registry",
+          "label": "Schema Registry",
+          "sub": "Avro/Protobuf checks",
+          "icon": "📜",
+          "accent": "gray",
+          "row": 1,
+          "col": 0,
+          "sectionId": "kafka-ecosystem",
+          "relation": "Schema Registry lưu trữ tập trung các hợp đồng dữ liệu (Avro, Protobuf, JSON Schema) và kiểm tra tính tương thích (BACKWARD/FORWARD/FULL) trước khi Producer ghi dữ liệu. Chỉ 4-byte Schema ID được đính kèm trong bản ghi, ngăn Poison Pill và giảm băng thông truyền tải."
+        },
+        {
+          "id": "kraft-metadata",
+          "label": "KRaft Metadata",
+          "sub": "Quorum & leader elect",
+          "icon": "🧭",
+          "accent": "red",
+          "row": 1,
+          "col": 1,
+          "sectionId": "cluster-kraft",
+          "relation": "KRaft Controller Quorum (thay thế hoàn toàn ZooKeeper) lưu trữ toàn bộ metadata cụm (danh sách Topic/Partition, ACLs, trạng thái Broker, ISR) trong log nội bộ __cluster_metadata theo thuật toán Raft, điều phối bầu Partition Leader cực nhanh khi xảy ra failover."
+        },
+        {
+          "id": "page-cache-disk",
+          "label": "Page Cache & Disk",
+          "sub": "Zero-Copy & segments",
+          "icon": "💾",
+          "accent": "amber",
+          "row": 1,
+          "col": 2,
+          "sectionId": "storage-performance",
+          "relation": "Dữ liệu mỗi Partition được ghi tuần tự (Sequential I/O) xuống các Log Segment (.log, .index, .timeindex) trên đĩa XFS/JBOD và lưu đệm trên Linux Page Cache. Khi Consumer đọc, Broker dùng Zero-Copy (sendfile) đẩy thẳng byte từ Page Cache ra NIC mà không đi qua JVM Heap."
+        },
+        {
+          "id": "connect-streams",
+          "label": "Connect & Streams",
+          "sub": "CDC, ETL & KTable",
+          "icon": "⚡",
+          "accent": "blue",
+          "row": 1,
+          "col": 3,
+          "sectionId": "kafka-ecosystem",
+          "relation": "Kafka Connect (Debezium CDC, JDBC, S3 Sink) tích hợp cấu hình hóa dữ liệu vào/ra Brokers mà không cần viết code boilerplate; còn Kafka Streams/ksqlDB xây dựng xử lý luồng có trạng thái (KTable, Windowing, Joins, EOS) dựa trực tiếp trên Consumer Group protocol và RocksDB."
+        }
+      ],
+      "edges": [
+        {
+          "from": "producers",
+          "to": "topics-partitions",
+          "label": "key hash / batch"
+        },
+        {
+          "from": "topics-partitions",
+          "to": "brokers-isr",
+          "label": "replicate"
+        },
+        {
+          "from": "brokers-isr",
+          "to": "consumer-groups",
+          "label": "poll & commit"
+        },
+        {
+          "from": "schema-registry",
+          "to": "producers",
+          "label": "Avro / Protobuf"
+        },
+        {
+          "from": "kraft-metadata",
+          "to": "topics-partitions",
+          "label": "topic metadata"
+        },
+        {
+          "from": "kraft-metadata",
+          "to": "brokers-isr",
+          "label": "quorum / leader"
+        },
+        {
+          "from": "page-cache-disk",
+          "to": "brokers-isr",
+          "label": "Zero-Copy log"
+        },
+        {
+          "from": "brokers-isr",
+          "to": "connect-streams",
+          "label": "CDC / ETL"
+        },
+        {
+          "from": "consumer-groups",
+          "to": "connect-streams",
+          "label": "group / state"
+        }
+      ]
+    },
+    "useCases": {
+      "whenToUse": [
+        "**Kiến trúc Event-Driven Microservices & Fan-out đa người đọc**: Khi một sự kiện nghiệp vụ (như `OrderCreated`, `PaymentSettled`) cần được nhiều dịch vụ độc lập (Kho, Kế toán, Thông báo, Fraud Detection) cùng tiếp nhận song song mà không cần tạo hàng loạt queue trùng lặp.",
+        "**High-Throughput Data Ingestion & Telemetry/Log Pipeline**: Thu thập hàng trăm nghìn đến hàng triệu sự kiện/giây từ clickstream, IoT sensors, ứng dụng di động hoặc hệ thống logs trước khi đổ về Data Lake (S3/Iceberg), ClickHouse hoặc Elasticsearch.",
+        "**Change Data Capture (CDC) & Transactional Outbox**: Kết hợp Debezium đọc PostgreSQL WAL / MySQL Binlog để đồng bộ dữ liệu thời gian thực giữa các microservice, làm mới Redis cache hoặc đồng bộ tìm kiếm (OpenSearch) mà không làm nặng truy vấn lên DB nguồn.",
+        "**Cần khả năng Replay sự kiện & Event Sourcing**: Khi hệ thống cần đọc lại dữ liệu quá khứ để khắc phục lỗi logic ứng dụng, tái dựng trạng thái (rebuild materialized views) hoặc huấn luyện lại mô hình Machine Learning từ dữ liệu sự kiện gốc.",
+        "**Stream Processing thời gian thực (Real-time Analytics & Fraud)**: Kết hợp Kafka Streams, ksqlDB hoặc Apache Flink để tổng hợp theo cửa sổ thời gian (Windowing), Join luồng dữ liệu và phát hiện gian lận giao dịch dưới ngưỡng vài trăm mili-giây."
+      ],
+      "whenNotToUse": [
+        "**Hàng đợi tác vụ phức tạp cần định tuyến linh hoạt hoặc Priority Queue**: Nếu bài toán cần routing phức tạp theo pattern (Exchange/Binding), Delayed Queue tùy biến từng message, ưu tiên mức độ (Priority Queue) hoặc ACK/NACK từng bản ghi riêng lẻ ngoài thứ tự, RabbitMQ hoặc Amazon SQS phù hợp và gọn nhẹ hơn nhiều.",
+        "**Truyền tải tập tin/payload kích thước siêu lớn (Large Blobs)**: Kafka được tối ưu cho các bản ghi nhỏ/vừa (vài KB đến dưới 1 MB). Đẩy trực tiếp ảnh, video hoặc file 50 MB vào Kafka gây áp lực nặng lên JVM GC, Replication và Page Cache — hãy dùng mô hình Claim-Check (lưu file lên S3/GCS và chỉ gửi URL/metadata qua Kafka).",
+        "**Làm cơ sở dữ liệu truy vấn ngẫu nhiên (OLTP / Ad-hoc Query)**: Kafka không hỗ trợ truy vấn chỉ mục thứ cấp (ví dụ tìm mọi đơn hàng theo `customer_email` trong tháng trước). Luôn dùng Kafka làm luồng truyền/lưu log kết hợp Sink sang PostgreSQL, DynamoDB hoặc ClickHouse để phục vụ truy vấn.",
+        "**Hệ thống quy mô rất nhỏ, đội ngũ mỏng không muốn gánh vận hành cluster phân tán**: Tự vận hành cụm Kafka (tối thiểu 3 Broker + 3 KRaft Controller, giám sát ISR, nâng cấp, cân bằng partition) là gánh nặng lớn cho startup nhỏ; lúc này nên cân nhắc NATS JetStream, Redis Streams, Pub/Sub managed hoặc MSK Serverless."
+      ],
+      "realWorldScenarios": [
+        "**Ngân hàng số & Ví điện tử (Core Payment Ledger)**: Áp dụng `RF=3`, `min.insync.replicas=2`, `acks=all`, `enable.idempotence=true` kết hợp Transactional Outbox + Debezium để đảm bảo không mất giao dịch nào khi 1 AZ bị cô lập, đồng thời cấp luồng dữ liệu tức thời cho hệ thống chấm điểm gian lận (Fraud Engine).",
+        "**Sàn Thương mại điện tử quy mô Flash Sale**: Sử dụng Kafka làm bộ đệm hấp thụ đỉnh tải gấp 20 lần bình thường (Load Leveling) cho luồng tạo đơn hàng và cập nhật tồn kho; Consumer Groups tự động scale bằng KEDA dựa trên chỉ số Consumer Lag để bảo vệ cơ sở dữ liệu phía sau không bị sập.",
+        "**Nền tảng Ride-Hailing / Logistics theo dõi vị trí thời gian thực**: Hàng trăm nghìn tài xế gửi tọa độ GPS mỗi vài giây với `compression.type=lz4`, phân vùng theo `driver_id` hoặc `geohash`; Kafka Streams tính ETA và khớp cuốc xe theo thời gian thực trong khi Sink Connector lưu lịch sử hành trình về S3 Parquet qua Tiered Storage.",
+        "**Hệ thống Đa vùng (Multi-Region Active-Passive / Active-Active)**: Dùng MirrorMaker 2 (hoặc Confluent Cluster Linking) nhân bản sự kiện và đồng bộ checkpoint offset giữa cụm Singapore và Tokyo phục vụ Disaster Recovery với mục tiêu RPO gần bằng 0 và failover tự động."
+      ]
+    },
+    "productionAspects": {
+      "performance": [
+        "**Cân bằng Throughput vs Latency trên Producer**: Tăng `linger.ms` (5–20 ms), `batch.size` (64 KB–256 KB) và bật `compression.type=lz4` hoặc `zstd` giúp gom batch lớn, giảm hàng chục lần số lượng RPC và băng thông cross-AZ. Ngược lại, dịch vụ cực nhạy độ trễ p99 có thể giữ `linger.ms=0–2` nhưng phải tránh gọi `.send().get()` đồng bộ.",
+        "**Tối ưu Linux Page Cache, Zero-Copy & Phân bổ RAM**: Chỉ cấp **6–8 GB JVM Heap** (dùng G1GC) cho Broker dù máy chủ có 64–128 GB RAM; dành toàn bộ phần RAM còn lại cho OS Page Cache để giữ Hot Data trong bộ nhớ và tận dụng Zero-Copy (`sendfile()`). Lưu ý đường dẫn Zero-Copy bị vô hiệu nếu bật TLS ở tầng Java Broker (tuy nhiên vẫn rất cần bật TLS cho bảo mật) hoặc ép Broker giải nén/nén lại khác codec Producer.",
+        "**Thiết kế Partition Sizing & Chống Hot Partition**: Đừng tạo thừa hàng nghìn Partition vô tội vạ (tăng file handle, độ trễ failover bầu leader và phân mảnh Producer batch), nhưng cần tính trước dung lượng peak (`Target Throughput / Single-Partition Throughput`). Kiểm tra phân phối Key để phát hiện dữ liệu lệch (Data Skew) gây Hot Partition và áp dụng Key Salting khi cần thiết.",
+        "**Tuning Disk I/O & Linux Kernel**: Dùng nhiều ổ đĩa độc lập (**JBOD**) với filesystem **XFS** gắn cờ `noatime` (tránh RAID 5/6 vì write penalty); cấu hình `vm.swappiness=1`, tinh chỉnh `vm.dirty_background_ratio` (5%) và `vm.dirty_ratio` (10–20%) để tránh hiện tượng kernel flush hàng chục GB đột ngột gây I/O stall và làm Broker rớt khỏi ISR.",
+        "**Ngăn chặn Rebalance Storm & Tối ưu Fetch Consumer**: Bắt buộc dùng `CooperativeStickyAssignor` (hoặc giao thức KIP-848), kết hợp Static Membership (`group.instance.id`) trên Kubernetes StatefulSet và điều chỉnh `max.poll.records` / `max.poll.interval.ms` khớp với thời gian xử lý thực tế để tránh vòng lặp kick-and-rebalance."
+      ],
+      "security": [
+        "**Mã hóa đường truyền & Xác thực mạnh (TLS + SASL/mTLS)**: Luôn dùng `SASL_SSL` (với `SCRAM-SHA-512` hoặc `OAUTHBEARER`/IAM ngắn hạn) hoặc **mTLS** (`ssl.client.auth=required`); tuyệt đối không mở `PLAINTEXT` hay `SASL_PLAINTEXT` trên mạng production. Tách riêng listener `INTERNAL` (Inter-Broker) và `EXTERNAL` (Clients).",
+        "**Phân quyền Zero-Trust bằng ACLs**: Kích hoạt Authorizer (`StandardAuthorizer` trong KRaft) và đặt cứng `allow.everyone.if.no.acl.found=false` (Deny-by-Default). Cấp quyền tối thiểu theo từng service (`READ`/`DESCRIBE` topic + `READ` group cụ thể cho Consumer; `WRITE`/`DESCRIBE` cho Producer) và khai báo rõ `super.users` cho Broker/Admin.",
+        "**Kiểm soát bề mặt tấn công & Chống lạm dụng tài nguyên**: Tắt `auto.create.topics.enable=false` để chặn tạo topic rác; cấu hình **Client Quotas** (`producer_byte_rate`, `consumer_byte_rate`, `request_percentage`) để ngăn một dịch vụ gặp bug hoặc bị chiếm quyền làm ngập băng thông đánh sập toàn cụm (Noisy Neighbor).",
+        "**Xoay vòng chứng chỉ Zero-Downtime & Bảo vệ dữ liệu nhạy cảm (PII)**: Tận dụng Dynamic Broker Config hoặc cert-manager/Strimzi để xoay vòng TLS Keystore/Truststore tự động không cần restart Broker. Với dữ liệu tuân thủ PCI-DSS/GDPR, bổ sung mã hóa cấp trường (Field-Level Encryption / CSFLE) ở tầng ứng dụng thay vì chỉ trông cậy vào TLS in-transit.",
+        "**Audit Logging & Quản trị theo GitOps**: Bật Authorizer Audit Log để ghi nhận mọi truy cập trái phép (`DENY`) vào SIEM; quản lý Topic, User, ACL và Schema dưới dạng mã nguồn (Strimzi CRDs / Terraform) qua quy trình Pull Request thay vì cấp quyền SSH chạy CLI thủ công trên Broker."
+      ],
+      "reliability": [
+        "**Bộ ba vàng đảm bảo độ bền vững dữ liệu**: Thiết lập `replication.factor=3`, `min.insync.replicas=2`, `unclean.leader.election.enable=false`, Producer `acks=all` + `enable.idempotence=true`, và cấu hình `broker.rack` rải đều replica trên 3 Availability Zones khác nhau. Nhớ nâng cả `offsets.topic.replication.factor=3` và `transaction.state.log.replication.factor=3`.",
+        "**Tách biệt KRaft Dedicated Controllers & Rolling Upgrade an toàn**: Trên Production quy mô vừa và lớn, triển khai 3 hoặc 5 KRaft Controller node độc lập (`process.roles=controller`) tách hẳn khỏi Broker để tránh tải client làm rung lắc Quorum. Khi Rolling Restart, luôn bật `controlled.shutdown.enable=true` và chỉ restart Broker kế tiếp khi `UnderReplicatedPartitions == 0`.",
+        "**Bộ chỉ số JMX & Alerting P1/P2 bắt buộc**: Giám sát chặt `UnderReplicatedPartitions > 0`, `OfflinePartitionsCount > 0`, `ActiveControllerCount != 1`, `IsrShrinksPerSec / IsrExpandsPerSec` (phát hiện flapping), `RequestHandlerAvgIdlePercent < 0.2`, Disk Usage > 75% và đặc biệt là **Consumer Time Lag** kết hợp Offset Lag.",
+        "**Quản lý Dung lượng, Tiered Storage & Chi phí Cloud**: Chi phí ẩn lớn nhất trên AWS/GCP khi chạy Kafka là **Cross-AZ Data Transfer** (replication + consumer đọc chéo AZ); hãy bật **Follower Fetching (KIP-392)** để Consumer đọc từ replica cùng AZ và áp dụng **Tiered Storage (KIP-405)** đẩy segment cũ lên Object Storage nhằm giảm mạnh chi phí đĩa EBS đắt đỏ.",
+        "**Bẫy vận hành cần tránh (Reassignment Throttle & Debezium WAL)**: Khi cân bằng lại Partition bằng `kafka-reassign-partitions.sh` hoặc Cruise Control, luôn đặt `--throttle` để bảo vệ traffic production và nhớ **gỡ bỏ throttle sau khi hoàn tất** (`--verify`). Với Debezium PostgreSQL, bắt buộc đặt cảnh báo dung lượng Replication Slot và cấu hình heartbeat để tránh làm đầy ổ đĩa DB nguồn."
+      ]
+    }
+  },
   "theory": [
     {
       "id": "core-architecture",
@@ -1809,6 +2000,1406 @@
       "difficulty": "advanced",
       "explanation": "Mặc định `DefaultReplicationPolicy` của MirrorMaker 2 đổi tên remote topic thành `<source-cluster-alias>.<topic>` (ví dụ `sg.orders` trên cụm Tokyo và `tokyo.orders` trên cụm Singapore), giúp tách bạch rõ nguồn gốc dữ liệu, chống lặp vô hạn và cho phép Consumer dùng regex `.*orders` để đọc hợp nhất cả hai region.",
       "category": "Cluster & KRaft"
+    },
+    {
+      "id": 101,
+      "category": "Core Concepts",
+      "difficulty": "basic",
+      "question": "Tại sao việc tạo một Kafka Topic với số lượng Partition quá dư thừa ngay từ đầu (ví dụ 2,000 Partition cho dịch vụ lưu lượng nhỏ) lại bị coi là anti-pattern?",
+      "options": [
+        "Tăng mạnh số file handles mở, tiêu tốn bộ nhớ metadata, kéo dài thời gian bầu Leader khi Broker lỗi và làm phân mảnh batch trên Producer",
+        "Kafka không cho phép Consumer Group đọc Topic có nhiều hơn 128 Partition",
+        "Số Partition càng lớn thì dữ liệu càng bị nhân bản nhiều bản sao hơn trên mỗi Broker",
+        "Làm vô hiệu hóa hoàn toàn cơ chế nén dữ liệu (compression) của Producer"
+      ],
+      "answer": 0,
+      "explanation": "Mỗi Partition tương ứng nhiều file segment/index trên đĩa, tốn bộ nhớ metadata trên Controller/Broker và khiến Producer phải chia nhỏ bộ đệm thành nhiều batch nhỏ hơn (giảm hiệu quả batching). Ngoài ra, khi 1 Broker sập, Controller phải bầu lại Leader cho hàng nghìn Partition cùng lúc làm tăng độ trễ failover."
+    },
+    {
+      "id": 102,
+      "category": "Core Concepts",
+      "difficulty": "intermediate",
+      "question": "Sự khác biệt giữa hai chế độ dấu thời gian `CreateTime` và `LogAppendTime` (cấu hình `message.timestamp.type` trên Topic) là gì?",
+      "options": [
+        "`CreateTime` do Broker gán khi Consumer đọc, còn `LogAppendTime` do Producer gán trước khi gửi",
+        "`CreateTime` là thời điểm Producer tạo bản ghi (Event Time), còn `LogAppendTime` là thời điểm Partition Leader ghi bản ghi vào log (Ingestion Time)",
+        "`CreateTime` chỉ dùng cho Compacted Topic, còn `LogAppendTime` chỉ dùng cho Delete Topic",
+        "Hai chế độ này giống hệt nhau về mặt lưu trữ và chỉ khác nhau ở múi giờ hiển thị"
+      ],
+      "answer": 1,
+      "explanation": "`CreateTime` (mặc định) giữ nguyên timestamp lúc Producer tạo sự kiện — lý tưởng cho Event-Time Windowing trong Kafka Streams. `LogAppendTime` ép Broker ghi đè bằng đồng hồ máy chủ Broker lúc append vào log, giúp tránh lỗi đồng hồ lệch (clock skew) từ client ảnh hưởng đến tính toán retention/cắt segment."
+    },
+    {
+      "id": 103,
+      "category": "Core Concepts",
+      "difficulty": "basic",
+      "question": "Tại sao Apache Kafka không phù hợp để phục vụ truy vấn tìm kiếm ngẫu nhiên theo trường dữ liệu (ví dụ: tìm mọi đơn hàng có `customer_email = 'a@b.com'`)?",
+      "options": [
+        "Vì Kafka mã hóa toàn bộ payload nên không thể đọc được nội dung trường dữ liệu",
+        "Vì Kafka chỉ cho phép lưu dữ liệu tối đa 7 ngày",
+        "Vì cấu trúc lưu trữ của Kafka là Append-Only Log chỉ đánh chỉ mục theo Offset và Timestamp, không có chỉ mục thứ cấp (secondary index) theo nội dung bản ghi",
+        "Vì Kafka không hỗ trợ lưu trữ dữ liệu dạng JSON hay Avro"
+      ],
+      "answer": 2,
+      "explanation": "Kafka tối ưu cho ghi/đọc tuần tự theo Offset và không xây dựng B-Tree hay Inverted Index trên giá trị payload. Để truy vấn theo thuộc tính nghiệp vụ, kiến trúc chuẩn là đọc luồng từ Kafka và đổ vào một Materialized View (PostgreSQL, Elasticsearch, ClickHouse hoặc KTable)."
+    },
+    {
+      "id": 104,
+      "category": "Core Concepts",
+      "difficulty": "intermediate",
+      "question": "Trong một Compacted Topic (`cleanup.policy=compact`), hai tham số `min.compaction.lag.ms` và `max.compaction.lag.ms` kiểm soát điều gì?",
+      "options": [
+        "Tốc độ mạng tối thiểu và tối đa của luồng Log Cleaner",
+        "Thời gian tối thiểu để xóa toàn bộ Topic và thời gian tối đa giữ lại Broker offline",
+        "Độ trễ tối thiểu và tối đa khi Consumer kéo dữ liệu từ Compacted Topic",
+        "`min.compaction.lag.ms` giữ bản ghi không bị compact quá sớm để Consumer kịp đọc mọi thay đổi trung gian; `max.compaction.lag.ms` ép bản ghi bẩn phải được compact trong ngưỡng thời gian cam kết (ví dụ tuân thủ GDPR)"
+      ],
+      "answer": 3,
+      "explanation": "`min.compaction.lag.ms` đảm bảo một message vừa ghi sẽ không bị Log Cleaner gộp mất trước khi các Consumer chậm kịp đọc. Ngược lại, `max.compaction.lag.ms` đảm bảo các phiên bản cũ/dữ liệu cần xóa sẽ chắc chắn được dọn sạch trong thời hạn pháp lý dù tỷ lệ dirty ratio chưa chạm ngưỡng."
+    },
+    {
+      "id": 105,
+      "category": "Core Concepts",
+      "difficulty": "intermediate",
+      "question": "Trong Compacted Topic, tại sao Broker vẫn giữ lại bản ghi Tombstone (`value = null`) trong khoảng `delete.retention.ms` (mặc định 24 giờ) thay vì xóa biến mất ngay ở lần compact đầu tiên?",
+      "options": [
+        "Để các Consumer đang bị tụt lag hoặc mới khởi động lại trong khung thời gian đó vẫn kịp nhìn thấy tín hiệu xóa Key nhằm cập nhật đúng trạng thái cục bộ (như KTable/Cache)",
+        "Vì hệ điều hành Linux không cho phép xóa bản ghi null trong vòng 24 giờ đầu",
+        "Để Producer có thể hoàn tác (rollback) thao tác xóa Key trong vòng 24 giờ",
+        "Vì Tombstone không thể bị xóa cho đến khi toàn bộ Partition bị xóa"
+      ],
+      "answer": 0,
+      "explanation": "Nếu Tombstone bị xóa ngay lập tức, một Consumer bị offline vài giờ sau khi quay lại sẽ không bao giờ nhận được thông điệp `value = null` và sẽ giữ mãi Key đã bị xóa trong bộ nhớ đệm/State Store của nó (dữ liệu ma — stale state)."
+    },
+    {
+      "id": 106,
+      "category": "Core Concepts",
+      "difficulty": "advanced",
+      "question": "Một hệ thống SaaS dùng `tenant_id` làm Message Key, nhưng một khách hàng doanh nghiệp lớn chiếm 75% lưu lượng khiến duy nhất 1 Partition quá tải (Hot Partition). Kỹ thuật **Key Salting** (ví dụ biến key thành `tenantA#0` .. `tenantA#7`) giải quyết vấn đề này với đánh đổi gì?",
+      "options": [
+        "Tăng kích thước message lên gấp 8 lần và làm hỏng cơ chế nén zstd",
+        "Phân tán tải của khách hàng lớn ra nhiều Partition hơn, nhưng đánh đổi là KHÔNG còn đảm bảo thứ tự tuyệt đối trên toàn bộ sự kiện của `tenantA` giữa các shard",
+        "Làm mất hoàn toàn khả năng tương thích với `enable.idempotence=true`",
+        "Buộc phải giảm Replication Factor của Topic xuống 1"
+      ],
+      "answer": 1,
+      "explanation": "Key Salting thêm hậu tố ngẫu nhiên hoặc theo thực thể con (như `tenant_id + order_id % N`) để trải đều lưu lượng của tenant lớn lên nhiều Partition. Đánh đổi là thứ tự nghiêm ngặt chỉ còn được giữ trong phạm vi từng salted key (từng Partition), không còn toàn cục cho cả tenant đó."
+    },
+    {
+      "id": 107,
+      "category": "Producers & Delivery",
+      "difficulty": "basic",
+      "question": "Khi tối ưu hóa Kafka Producer cho một dịch vụ thanh toán yêu cầu **độ trễ p99 cực thấp (Low Latency)** thay vì tối đa hóa thông lượng gom lô, cấu hình nào là hợp lý nhất?",
+      "options": [
+        "Đặt `linger.ms=500`, `batch.size=1048576` và `compression.type=gzip`",
+        "Đặt `acks=all`, `linger.ms=200` và tắt hoàn toàn `buffer.memory`",
+        "Giữ `linger.ms=0` (hoặc 1–2 ms) để gửi ngay khi luồng mạng rảnh, chọn `compression.type=none` hoặc `lz4` để giảm thiểu thời gian nén CPU",
+        "Đặt `max.in.flight.requests.per.connection=1` và gọi `.flush()` sau mỗi bản ghi"
+      ],
+      "answer": 2,
+      "explanation": "`linger.ms=0` cho phép Sender thread đẩy batch đi ngay khi có sẵn mà không cố tình chờ tích lũy thêm; `lz4` (hoặc `none` nếu payload nhỏ) giữ chi phí CPU nén cực thấp, tối ưu độ trễ đầu-cuối."
+    },
+    {
+      "id": 108,
+      "category": "Producers & Delivery",
+      "difficulty": "intermediate",
+      "question": "Đối với hệ thống thu thập sự kiện clickstream tốc độ cao (High Throughput), tại sao việc tăng `linger.ms` lên 10–30 ms, tăng `batch.size` lên 64–256 KB và bật `compression.type=lz4/zstd` lại cải thiện mạnh hiệu năng toàn cụm?",
+      "options": [
+        "Vì Broker không còn phải ghi dữ liệu xuống ổ đĩa nữa",
+        "Vì các tham số này ép Producer bỏ qua bước xác thực TLS và ACL",
+        "Vì Consumer sẽ tự động chạy nhanh gấp 10 lần mà không cần thêm Partition",
+        "Vì Producer gom được nhiều bản ghi hơn vào mỗi yêu cầu mạng, tăng tỷ lệ nén thực tế, giảm số lượng lời gọi RPC và giảm đáng kể tải CPU xử lý request trên Broker"
+      ],
+      "answer": 3,
+      "explanation": "Batch lớn giúp thuật toán nén tìm được nhiều mẫu lặp hơn (tỷ lệ nén tốt hơn nhiều), giảm số lượng Produce Request/giây lên Broker và tăng hiệu quả ghi tuần tự, giúp tăng thông lượng tổng thể dù thêm vài mili-giây độ trễ chờ gom lô."
+    },
+    {
+      "id": 109,
+      "category": "Producers & Delivery",
+      "difficulty": "intermediate",
+      "question": "Điều gì xảy ra nếu Producer cấu hình `batch.size=16384` (16 KB) nhưng ứng dụng gửi một bản ghi đơn lẻ có kích thước `100 KB` (nhỏ hơn `max.request.size=1MB`)?",
+      "options": [
+        "Bản ghi vẫn được gửi thành công trong một batch riêng kích thước 100 KB, nhưng bộ nhớ đó không được tái sử dụng trong BufferPool mà bị giải phóng trực tiếp cho GC",
+        "Producer lập tức ném ra ngoại lệ `BatchTooSmallException` và hủy bản ghi",
+        "Producer tự động cắt bản ghi 100 KB thành 7 mảnh nhỏ 16 KB rồi gửi riêng rẽ",
+        "Broker tự động tăng `batch.size` của Producer lên 100 KB vĩnh viễn"
+      ],
+      "answer": 0,
+      "explanation": "`batch.size` là kích thước chuẩn của các vùng nhớ tái sử dụng trong `BufferPool`, không phải giới hạn cứng cho 1 record (giới hạn cứng là `max.request.size`). Record lớn hơn `batch.size` vẫn gửi được ngay lập tức nhưng gây cấp phát/thu hồi bộ nhớ ngoài pool, làm tăng áp lực JVM Garbage Collection nếu xảy ra thường xuyên."
+    },
+    {
+      "id": 110,
+      "category": "Producers & Delivery",
+      "difficulty": "intermediate",
+      "question": "So với `gzip` và `snappy`, thuật toán nén **`zstd`** (Zstandard, hỗ trợ từ Kafka 2.1+) thường được lựa chọn trong các cụm Kafka Production hiện đại nhờ ưu điểm nổi bật nào?",
+      "options": [
+        "Không tốn bất kỳ chu kỳ CPU nào trên Producer lẫn Consumer",
+        "Đạt tỷ lệ nén rất cao (tương đương hoặc vượt `gzip`) nhưng tốc độ nén và giải nén nhanh hơn nhiều lần, giúp tiết kiệm mạnh chi phí đĩa và băng thông liên-AZ",
+        "Là thuật toán duy nhất tương thích với `enable.idempotence=true`",
+        "Cho phép Broker đọc trực tiếp nội dung JSON bên trong mà không cần giải nén"
+      ],
+      "answer": 1,
+      "explanation": "`zstd` cân bằng xuất sắc giữa tỷ lệ nén cao (giảm dung lượng đĩa và phí truyền dữ liệu cross-AZ trên Cloud) và tốc độ xử lý CPU rất tốt so với `gzip` vốn rất chậm và ngốn CPU."
+    },
+    {
+      "id": 111,
+      "category": "Producers & Delivery",
+      "difficulty": "advanced",
+      "question": "Một Producer cấu hình `compression.type=lz4`, nhưng kỹ sư vận hành lại cấu hình cứng cấp Topic là `compression.type=gzip` (thay vì mặc định `producer`). Hậu quả nghiêm trọng nào xảy ra trên Kafka Broker?",
+      "options": [
+        "Producer bị từ chối kết nối ngay với lỗi `UnsupportedCompressionTypeException`",
+        "Dữ liệu lưu trên đĩa bị hỏng và Consumer không thể giải nén được",
+        "Broker buộc phải giải nén toàn bộ batch LZ4 rồi nén lại bằng GZIP bằng chính CPU của Broker, làm CPU Broker tăng vọt và giảm mạnh thông lượng toàn cụm",
+        "Topic tự động tắt tính năng Replication để bù đắp tải CPU"
+      ],
+      "answer": 2,
+      "explanation": "Best practice trên Broker/Topic là giữ `compression.type=producer` để Broker giữ nguyên định dạng nén mà Producer đã gửi (tránh bước re-compression cực kỳ tốn CPU trên Broker)."
+    },
+    {
+      "id": 112,
+      "category": "Producers & Delivery",
+      "difficulty": "intermediate",
+      "question": "Ngoài trường hợp `buffer.memory` bị đầy, tham số `max.block.ms` (mặc định 60,000 ms) trên Kafka Producer còn giới hạn thời gian chờ chặn (blocking) của thao tác nào khi gọi `producer.send()`?",
+      "options": [
+        "Thời gian Consumer xử lý xong bản ghi và commit offset",
+        "Thời gian Follower đồng bộ xong dữ liệu từ Partition Leader",
+        "Thời gian Broker thực hiện Log Compaction trên phân vùng đích",
+        "Thời gian chờ lấy metadata của Topic/Cluster (ví dụ khi cụm không thể kết nối hoặc Topic chưa tồn tại) trước khi ném `TimeoutException`"
+      ],
+      "answer": 3,
+      "explanation": "Khi gọi `send()`, luồng ứng dụng có thể bị block tối đa `max.block.ms` vì hai nguyên nhân chính: (1) chờ fetch metadata của Topic đích nếu chưa có trong cache, hoặc (2) chờ còn chỗ trống trong `buffer.memory`."
+    },
+    {
+      "id": 113,
+      "category": "Producers & Delivery",
+      "difficulty": "advanced",
+      "question": "Một Producer giữ mặc định `buffer.memory=32 MB`, tăng `batch.size=256 KB` và gửi dữ liệu đều đặn vào một Topic có 200 Partition. Hiệu tượng suy giảm hiệu năng tinh vi nào dễ xảy ra?",
+      "options": [
+        "Tổng bộ nhớ cần cho 200 batch hoạt động đồng thời (50 MB) vượt quá `buffer.memory` (32 MB), gây tranh chấp BufferPool, ép xả batch non hoặc block luồng gửi với `TimeoutException`",
+        "Kafka tự động giảm số lượng Partition của Topic từ 200 xuống còn 128",
+        "Producer sẽ tự động chuyển `acks=all` về `acks=0` để giải phóng bộ nhớ",
+        "Broker sẽ từ chối mọi batch có kích thước lớn hơn 64 KB"
+      ],
+      "answer": 0,
+      "explanation": "Mỗi Partition cần ít nhất 1 batch đang tích lũy (cộng thêm các batch đang in-flight). Khi `số Partition × batch.size` vượt quá `buffer.memory`, bộ đệm nhanh chóng cạn kiệt — cần tính toán và nâng `buffer.memory` tương xứng (ví dụ 128–256 MB) hoặc cân nhắc lại kích thước batch."
+    },
+    {
+      "id": 114,
+      "category": "Producers & Delivery",
+      "difficulty": "intermediate",
+      "question": "Trong cấu hình Kafka Producer, ràng buộc hợp lệ bắt buộc giữa `delivery.timeout.ms`, `linger.ms`, và `request.timeout.ms` là gì?",
+      "options": [
+        "`delivery.timeout.ms` phải nhỏ hơn `request.timeout.ms`",
+        "`delivery.timeout.ms` phải lớn hơn hoặc bằng tổng `linger.ms + request.timeout.ms`",
+        "`linger.ms` phải lớn hơn `delivery.timeout.ms` ít nhất 2 lần",
+        "Ba tham số này hoàn toàn độc lập và không có ràng buộc nào với nhau"
+      ],
+      "answer": 1,
+      "explanation": "`delivery.timeout.ms` bao trùm toàn bộ vòng đời từ sau khi `send()` trả về (gồm thời gian chờ gom lô `linger.ms`, thời gian gửi/chờ phản hồi `request.timeout.ms` và các lần retry). Nếu đặt `delivery.timeout.ms < linger.ms + request.timeout.ms`, Producer sẽ báo lỗi `ConfigException` ngay lúc khởi tạo."
+    },
+    {
+      "id": 115,
+      "category": "Producers & Delivery",
+      "difficulty": "basic",
+      "question": "Tại sao việc gọi `producer.send(record).get()` (chờ đồng bộ kết quả từng bản ghi) bên trong một vòng lặp gửi hàng nghìn sự kiện lại làm sụp đổ hoàn toàn thông lượng của Kafka Producer?",
+      "options": [
+        "Vì phương thức `.get()` tắt luôn cơ chế nén dữ liệu trên Producer",
+        "Vì `.get()` buộc Broker phải gọi `fsync()` sau từng byte dữ liệu",
+        "Vì luồng ứng dụng bị chặn chờ trọn vẹn 1 vòng mạng (RTT) cho từng bản ghi một, triệt tiêu hoàn toàn khả năng gom lô (batching) và gửi song song (pipelining)",
+        "Vì `.get()` chỉ hoạt động khi Topic có đúng 1 Partition"
+      ],
+      "answer": 2,
+      "explanation": "Sức mạnh thông lượng của Kafka Producer đến từ gửi bất đồng bộ để `RecordAccumulator` gom hàng trăm bản ghi vào cùng 1 batch và pipelining nhiều request cùng lúc. Gọi `.get()` trên từng record biến luồng gửi thành tuần tự từng tin nhắn một, giảm throughput hàng chục đến hàng trăm lần."
+    },
+    {
+      "id": 116,
+      "category": "Producers & Delivery",
+      "difficulty": "intermediate",
+      "question": "Khi sử dụng bất đồng bộ `producer.send(record, callback)`, đoạn mã bên trong `callback` được thực thi trên luồng nào và điều tối kỵ cần tránh là gì?",
+      "options": [
+        "Chạy trên luồng chính của ứng dụng; tránh đọc biến cục bộ bên ngoài",
+        "Chạy trên luồng của Kafka Broker; tránh ghi log ra console",
+        "Chạy trên một luồng riêng mới tạo cho từng bản ghi; tránh dùng biến tĩnh",
+        "Chạy trực tiếp trên luồng I/O `Sender` của Kafka Producer; tuyệt đối tránh thực hiện tác vụ blocking nặng (như query DB, gọi HTTP) bên trong callback vì sẽ làm đình trệ toàn bộ quá trình gửi của Producer"
+      ],
+      "answer": 3,
+      "explanation": "Callback chạy trên single I/O Sender thread duy nhất của Producer instance. Mọi thao tác chậm/blocking trong callback sẽ chặn luồng này không thể gửi các batch tiếp theo đi Broker; nếu cần xử lý nặng, hãy đẩy sang một Executor/ThreadPool riêng."
+    },
+    {
+      "id": 117,
+      "category": "Producers & Delivery",
+      "difficulty": "advanced",
+      "question": "Khi kích hoạt **Client Quotas** (`producer_byte_rate`) trên Kafka Broker và một Producer gửi vượt ngưỡng băng thông cho phép, Broker xử lý yêu cầu đó như thế nào?",
+      "options": [
+        "Broker vẫn xử lý/lưu request hiện tại nhưng tính toán độ trễ cần thiết, trả về `throttle_time_ms` và tạm ngừng đọc dữ liệu mới từ socket của client đó trong khoảng thời gian delay",
+        "Broker lập tức đóng kết nối TCP và khóa vĩnh viễn `client.id` đó",
+        "Broker âm thầm vứt bỏ các bản ghi vượt ngưỡng mà vẫn trả mã thành công cho Producer",
+        "Broker chuyển hướng toàn bộ lưu lượng vượt ngưỡng sang một Topic dự phòng"
+      ],
+      "answer": 0,
+      "explanation": "Thay vì làm sập ứng dụng bằng lỗi kết nối, Kafka Broker thực hiện làm chậm (throttling) mượt mà bằng cách trì hoãn việc đọc tiếp từ kênh TCP của client vi phạm trong `throttle_time_ms`, giúp bảo vệ các dịch vụ khác trên cùng cụm khỏi hiệu ứng Noisy Neighbor."
+    },
+    {
+      "id": 118,
+      "category": "Producers & Delivery",
+      "difficulty": "intermediate",
+      "question": "Một dịch vụ Java và một dịch vụ Go (dùng `librdkafka`) cùng đẩy sự kiện có chung `order_id` làm Message Key vào cùng một Topic 12 Partition, nhưng các sự kiện cùng `order_id` lại rơi vào 2 Partition khác nhau! Nguyên nhân phổ biến nhất là gì?",
+      "options": [
+        "Do Kafka Broker gán ngẫu nhiên Partition khác nhau theo ngôn ngữ lập trình",
+        "Do sự khác biệt thuật toán Partitioner mặc định: Java client dùng `murmur2`, trong khi `librdkafka` mặc định dùng `consistent_random` (cần cấu hình `partitioner=murmur2_random` để khớp với Java)",
+        "Do dịch vụ Go không hỗ trợ UTF-8 cho Message Key",
+        "Do `enable.idempotence=true` làm thay đổi kết quả băm Key"
+      ],
+      "answer": 1,
+      "explanation": "Các thư viện Kafka đa ngôn ngữ có thuật toán hash mặc định khác nhau (`murmur2` ở Java vs `consistent_random` ở `librdkafka`/Sarama). Khi nhiều ngôn ngữ cùng ghi vào 1 Topic cần bảo toàn thứ tự theo Key, bắt buộc phải cấu hình đồng nhất thuật toán `murmur2_random`."
+    },
+    {
+      "id": 119,
+      "category": "Producers & Delivery",
+      "difficulty": "basic",
+      "question": "Điều nào sau đây mô tả CHÍNH XÁC hành vi của Kafka Producer khi cấu hình `acks=0`?",
+      "options": [
+        "Producer chờ Partition Leader ghi vào đĩa cứng nhưng không chờ Follower",
+        "Producer chờ toàn bộ ISR xác nhận nhưng tắt cơ chế nén",
+        "Producer coi như gửi thành công ngay khi đẩy gói tin vào socket mạng mà không chờ phản hồi từ Broker — độ trễ thấp nhất nhưng không thể phát hiện lỗi ghi và `retries` trở nên vô hiệu",
+        "Producer chỉ gửi bản ghi khi có ít nhất 1 Consumer đang lắng nghe"
+      ],
+      "answer": 2,
+      "explanation": "Với `acks=0`, Broker không trả về phản hồi ghi nhận nên Producer không biết gói tin có tới đích hay Broker có bị lỗi không. Cấu hình này chỉ phù hợp cho dữ liệu metrics/telemetry chấp nhận mất mát để đổi lấy tốc độ tối đa."
+    },
+    {
+      "id": 120,
+      "category": "Producers & Delivery",
+      "difficulty": "advanced",
+      "question": "Khi chạy Idempotent Producer (`enable.idempotence=true`), nếu Producer nhận được ngoại lệ **`OutOfOrderSequenceException`** từ Broker, điều đó cảnh báo vấn đề nghiêm trọng nào?",
+      "options": [
+        "Consumer đang đọc dữ liệu nhanh hơn tốc độ ghi của Producer",
+        "Số lượng Partition của Topic vừa bị giảm đi",
+        "Message Key chứa ký tự đặc biệt không thể băm bằng murmur2",
+        "Một số bản ghi đã gửi trước đó bị mất trên Broker (ví dụ do Unclean Leader Election hoặc trạng thái Producer ID hết hạn) khiến chuỗi Sequence Number không còn liên tục; đây là lỗi nghiêm trọng (fatal) buộc phải đóng/tạo lại Producer hoặc xử lý nghiệp vụ"
+      ],
+      "answer": 3,
+      "explanation": "`OutOfOrderSequenceException` nghĩa là Broker nhận được số thứ tự sequence lớn hơn giá trị kỳ vọng (có lỗ hổng dữ liệu đã mất). Vì tính toàn vẹn chuỗi idempotent đã bị phá vỡ, Producer không thể tự retry mù quáng mà phải xử lý ở tầng ứng dụng."
+    },
+    {
+      "id": 121,
+      "category": "Producers & Delivery",
+      "difficulty": "basic",
+      "question": "Trong cấu hình Kafka Producer và Consumer, tham số `client.id` mang lại giá trị vận hành chính nào trên môi trường Production?",
+      "options": [
+        "Định danh logic dễ đọc cho ứng dụng/dịch vụ, giúp lọc log phía Broker, theo dõi JMX metrics theo từng client và áp dụng Client Quotas chính xác",
+        "Là mật khẩu bí mật dùng để xác thực SASL/SCRAM với Broker",
+        "Quy định Partition cụ thể mà Producer được phép ghi vào",
+        "Thay thế cho `group.id` để phân chia Partition giữa các Consumer"
+      ],
+      "answer": 0,
+      "explanation": "Nếu không đặt `client.id`, Kafka tự sinh tên chung chung như `producer-1`, rất khó truy vết khi điều tra ứng dụng nào đang gây bão kết nối hoặc chạm quota trên Broker. Đặt `client.id` rõ ràng (ví dụ `payment-api-prod`) là best practice bắt buộc."
+    },
+    {
+      "id": 122,
+      "category": "Consumers & Groups",
+      "difficulty": "basic",
+      "question": "Tham số `max.poll.records` (mặc định 500) trên Kafka Consumer kiểm soát điều gì và khi nào kỹ sư nên giảm giá trị này xuống (ví dụ 20–50)?",
+      "options": [
+        "Giới hạn tổng số bản ghi Consumer được phép đọc trong cả ngày",
+        "Số lượng bản ghi tối đa trả về trong mỗi lời gọi `poll()`; nên giảm xuống khi mỗi bản ghi cần thời gian xử lý lâu (gọi API ngoài, chạy AI inference) để tránh vượt ngưỡng `max.poll.interval.ms` gây Rebalance",
+        "Số lượng Partition tối đa mà một Consumer được phép gán",
+        "Số lần retry tối đa trước khi Consumer đẩy bản ghi sang Dead Letter Queue"
+      ],
+      "answer": 1,
+      "explanation": "Nếu 1 record tốn 1 giây xử lý mà `max.poll.records=500`, toàn bộ lô mất 500 giây > mặc định `max.poll.interval.ms` (300 giây), khiến Consumer bị Group Coordinator đá ra khỏi nhóm liên tục. Giảm `max.poll.records` giúp chu kỳ `poll()` ngắn và ổn định hơn."
+    },
+    {
+      "id": 123,
+      "category": "Consumers & Groups",
+      "difficulty": "intermediate",
+      "question": "Một Topic chứa một bản ghi đơn lẻ nặng `4 MB`, trong khi Consumer giữ mặc định `max.partition.fetch.bytes=1 MB`. Điều gì sẽ xảy ra khi Consumer đọc tới bản ghi `4 MB` này?",
+      "options": [
+        "Consumer lập tức crash vĩnh viễn với lỗi `RecordTooLargeException`",
+        "Consumer tự động bỏ qua bản ghi 4 MB đó và nhảy sang offset tiếp theo",
+        "Theo thiết kế chống kẹt của Kafka (0.10.2+), Broker vẫn trả về bản ghi đầu tiên lớn hơn ngưỡng để Consumer tiến tiếp không bị kẹt vĩnh viễn, nhưng hiệu năng đọc song song sẽ kém nếu không nâng `max.partition.fetch.bytes` và `fetch.max.bytes` tương ứng",
+        "Broker tự động cắt nhỏ bản ghi 4 MB thành 4 bản ghi 1 MB"
+      ],
+      "answer": 2,
+      "explanation": "Kafka đảm bảo tiến trình (liveness) bằng quy tắc: nếu bản ghi đầu tiên của batch đầu tiên vượt `max.partition.fetch.bytes`, Broker vẫn gửi trọn bản ghi đó để Consumer không bị chết đứng. Tuy nhiên, trên Production với message lớn, luôn cần nâng đồng bộ `max.partition.fetch.bytes` và `fetch.max.bytes` để duy trì throughput."
+    },
+    {
+      "id": 124,
+      "category": "Consumers & Groups",
+      "difficulty": "intermediate",
+      "question": "Trong giao thức Consumer Group Rebalance cổ điển (Classic Protocol), sự phân công vai trò giữa **Group Coordinator** và **Group Leader** là gì?",
+      "options": [
+        "Group Leader là một Broker đặc biệt, còn Group Coordinator là Consumer mạnh nhất",
+        "Cả hai đều là tiến trình chạy bên trong KRaft Active Controller",
+        "Group Coordinator chạy thuật toán chia Partition, còn Group Leader lưu trữ committed offset",
+        "Group Coordinator (một Kafka Broker) quản lý danh sách thành viên, heartbeat và offset; còn Group Leader (một Consumer trong nhóm) chạy `PartitionAssignor` để tính toán phân bổ Partition rồi gửi lại cho Coordinator phân phát"
+      ],
+      "answer": 3,
+      "explanation": "Trong giao thức cổ điển, logic chia Partition nằm ở phía client (Consumer được bầu làm Group Leader) — đây chính là điểm yếu gây độ trễ đồng bộ toàn nhóm mà giao thức KIP-848 chuyển hẳn về phía Server (Broker Group Coordinator)."
+    },
+    {
+      "id": 125,
+      "category": "Consumers & Groups",
+      "difficulty": "advanced",
+      "question": "Khi bật Static Group Membership (`group.instance.id`) cho Consumer chạy trên Kubernetes, lỗi triển khai nào sẽ gây ra ngoại lệ **`FencedInstanceIdException`** làm ứng dụng crash liên tục?",
+      "options": [
+        "Triển khai bằng Kubernetes `Deployment` cấu hình cứng cùng một giá trị `group.instance.id` tĩnh cho nhiều Pod chạy đồng thời (thay vì `StatefulSet` gán tên Pod duy nhất như `consumer-0`, `consumer-1`)",
+        "Cấu hình `session.timeout.ms` lớn hơn 30 giây",
+        "Sử dụng `CooperativeStickyAssignor` cùng với Static Membership",
+        "Đặt số lượng Pod nhỏ hơn số lượng Partition của Topic"
+      ],
+      "answer": 0,
+      "explanation": "Mỗi thành viên tĩnh trong cùng một Consumer Group BẮT BUỘC phải có `group.instance.id` duy nhất. Nếu 2 Pod khởi động cùng `group.instance.id` (rất hay gặp khi dùng RollingUpdate `maxSurge=1` của Deployment), Broker sẽ đá (fence) instance cũ bằng `FencedInstanceIdException`."
+    },
+    {
+      "id": 126,
+      "category": "Consumers & Groups",
+      "difficulty": "intermediate",
+      "question": "So với việc dừng ứng dụng đột ngột bằng `kill -9` (`SIGKILL`), việc thực hiện **Graceful Shutdown** (gọi `consumer.wakeup()` và `consumer.close()`) mang lại lợi ích cụ thể nào cho Consumer Group?",
+      "options": [
+        "Xóa toàn bộ committed offset cũ để tiết kiệm dung lượng đĩa Broker",
+        "Consumer chủ động commit offset cuối cùng và gửi yêu cầu `LeaveGroup` ngay lập tức tới Group Coordinator, giúp kích hoạt phân bổ lại Partition tức thì thay vì phải chờ hết `session.timeout.ms`",
+        "Ngăn không cho Producer gửi thêm dữ liệu vào Topic trong lúc Consumer đang tắt",
+        "Giữ nguyên các Partition không bị giao cho bất kỳ Consumer nào khác mãi mãi"
+      ],
+      "answer": 1,
+      "explanation": "Nếu bị `kill -9`, Group Coordinator không biết Consumer đã chết cho đến khi hết thời hạn `session.timeout.ms` (có thể tới 45 giây), khiến các Partition của Consumer đó bị đình trệ không ai đọc trong suốt thời gian chờ."
+    },
+    {
+      "id": 127,
+      "category": "Consumers & Groups",
+      "difficulty": "basic",
+      "question": "Khi hệ thống downstream (ví dụ dịch vụ thanh toán bên thứ ba) đang tạm thời quá tải nhưng bạn muốn tạm ngừng lấy thêm dữ liệu từ một số Partition mà KHÔNG làm Consumer bị loại khỏi nhóm (tránh Rebalance), phương thức API nào cần được sử dụng?",
+      "options": [
+        "Gọi `Thread.sleep(600000)` trực tiếp trong vòng lặp xử lý",
+        "Gọi `consumer.unsubscribe()` rồi `subscribe()` lại sau 10 phút",
+        "Gọi `consumer.pause(partitions)` để tạm ngừng nhận bản ghi nhưng vẫn tiếp tục gọi `consumer.poll()` đều đặn nhằm duy trì heartbeat, sau đó gọi `consumer.resume(partitions)` khi downstream hồi phục",
+        "Đặt `enable.auto.commit=false` và ngắt kết nối TCP tạm thời"
+      ],
+      "answer": 2,
+      "explanation": "`pause()`/`resume()` là cơ chế Backpressure chuẩn của Kafka Consumer: vòng lặp vẫn gọi `poll()` (trả về rỗng cho các partition bị pause) để giữ kết nối sống và vượt qua kiểm tra `max.poll.interval.ms` mà không gây Rebalance Storm."
+    },
+    {
+      "id": 128,
+      "category": "Consumers & Groups",
+      "difficulty": "intermediate",
+      "question": "Một Topic có 16 Partition hiện đang chạy 8 Consumer instance cùng Group, và Consumer Lag đang tăng vọt lên 12 triệu bản ghi do sự kiện Flash Sale. Tổ hợp hành động nào dưới đây giúp giải tỏa Lag nhanh và đúng nguyên lý nhất?",
+      "options": [
+        "Scale ngay lên 64 Consumer instance trong cùng Group để xử lý gấp 8 lần",
+        "Tăng `replication.factor` của Topic từ 3 lên 6",
+        "Giảm `session.timeout.ms` xuống 1 giây để tăng tốc độ heartbeat",
+        "Scale Consumer lên tối đa 16 instance (bằng số Partition), tối ưu xử lý theo lô (batch insert vào DB thay vì từng dòng) và tinh chỉnh `fetch.min.bytes`/`max.poll.records` phù hợp"
+      ],
+      "answer": 3,
+      "explanation": "Trong 1 Consumer Group, 1 Partition chỉ gán cho tối đa 1 Consumer — scale lên 64 instance sẽ tạo ra 48 Consumer nhàn rỗi vô ích. Kết hợp scale đúng bằng 16 Partition và chuyển sang batch processing ở downstream mới giải phóng nút cổ chai thực sự."
+    },
+    {
+      "id": 129,
+      "category": "Consumers & Groups",
+      "difficulty": "advanced",
+      "question": "Tại sao mô hình 1 Kafka Consumer đọc dữ liệu rồi đẩy ngay sang một `ExecutorService` (nhiều worker thread chạy bất đồng bộ) trong khi vẫn bật `enable.auto.commit=true` lại là một lỗi kiến trúc cực kỳ nguy hiểm?",
+      "options": [
+        "Auto-commit có thể commit offset của các bản ghi đã `poll()` ngay khi các worker thread vẫn chưa xử lý xong hoặc đã gặp lỗi crash, dẫn tới mất dữ liệu âm thầm và đảo lộn thứ tự xử lý trong cùng Partition",
+        "Kafka Broker không cho phép ứng dụng Java tạo thêm thread phụ",
+        "Auto-commit sẽ tự động khóa `ExecutorService` gây deadlock sau 5 giây",
+        "Worker thread không thể giải tuần tự (deserialize) định dạng Avro"
+      ],
+      "answer": 0,
+      "explanation": "Khi bạn đẩy bản ghi sang thread khác và lập tức gọi `poll()` vòng tiếp theo, Kafka Consumer mặc định coi các bản ghi của lần `poll()` trước đã xong và tự động commit offset. Nếu ứng dụng crash giữa chừng khi queue trong RAM còn chưa xử lý, toàn bộ bản ghi đó bị mất vĩnh viễn."
+    },
+    {
+      "id": 130,
+      "category": "Consumers & Groups",
+      "difficulty": "intermediate",
+      "question": "Các thư viện như **Confluent Parallel Consumer** cho phép xử lý song song hàng trăm bản ghi trên **cùng một Partition** (vượt giới hạn 1 Consumer/Partition) mà vẫn giữ nguyên thứ tự theo Key và an toàn khi commit bằng cơ chế nào?",
+      "options": [
+        "Tự động nhân bản Partition ẩn trên Kafka Broker",
+        "Tách các bản ghi thành hàng đợi nhỏ theo từng Message Key, xử lý song song các Key khác nhau, và lưu metadata theo dõi trạng thái hoàn tất của từng offset riêng lẻ vào phần metadata của `__consumer_offsets`",
+        "Chuyển toàn bộ Topic sang chế độ `acks=0`",
+        "Yêu cầu tắt hoàn toàn cơ chế Consumer Group và đọc thủ công từ offset 0"
+      ],
+      "answer": 1,
+      "explanation": "Parallel Consumer duy trì 1 Kafka Consumer chuẩn để kéo dữ liệu, phân phối công việc song song theo từng Key (bảo đảm 2 record cùng Key luôn chạy tuần tự) và chỉ đẩy mốc offset liên tục cao nhất cộng với bảng mã hóa offset đã hoàn tất vào trường metadata của commit."
+    },
+    {
+      "id": 131,
+      "category": "Consumers & Groups",
+      "difficulty": "basic",
+      "question": "Nguyên tắc cấu hình chuẩn giữa `heartbeat.interval.ms` và `session.timeout.ms` trên Kafka Consumer là gì?",
+      "options": [
+        "`heartbeat.interval.ms` phải bằng chính xác `session.timeout.ms`",
+        "`heartbeat.interval.ms` phải lớn hơn `session.timeout.ms` để giảm lưu lượng mạng",
+        "`heartbeat.interval.ms` phải nhỏ hơn đáng kể — khuyến nghị tối đa bằng 1/3 giá trị `session.timeout.ms` — để đảm bảo gửi kịp nhiều nhịp tim tránh bị đá nhầm khi mạng chập chờn",
+        "Chỉ cần cấu hình `heartbeat.interval.ms`, Kafka sẽ tự bỏ qua `session.timeout.ms`"
+      ],
+      "answer": 2,
+      "explanation": "Đặt `heartbeat.interval.ms <= session.timeout.ms / 3` (ví dụ 3s cho session timeout 10s–45s) đảm bảo ngay cả khi 1–2 gói heartbeat bị trễ do GC pause hoặc jitter mạng, Consumer vẫn kịp xác nhận sống trước khi bị loại khỏi nhóm."
+    },
+    {
+      "id": 132,
+      "category": "Consumers & Groups",
+      "difficulty": "intermediate",
+      "question": "Một dịch vụ Consumer bị tắt để bảo trì trong 10 ngày, trong khi Broker giữ mặc định `offsets.retention.minutes=10080` (7 ngày). Điều gì xảy ra khi dịch vụ này khởi động lại vào ngày thứ 10?",
+      "options": [
+        "Consumer tự động khôi phục lại đúng offset ngày thứ 1 từ KRaft metadata",
+        "Consumer bị Broker từ chối kết nối vĩnh viễn với mã lỗi `GroupExpiredException`",
+        "Broker tự động xóa toàn bộ dữ liệu trong Topic gốc tương ứng",
+        "Committed offset của Consumer Group đã bị Broker hết hạn và xóa sạch khỏi `__consumer_offsets`, khiến Consumer áp dụng `auto.offset.reset` (`earliest` sẽ đọc lại toàn bộ lịch sử, còn `latest` sẽ bỏ lỡ toàn bộ 10 ngày dữ liệu)"
+      ],
+      "answer": 3,
+      "explanation": "Đây là bẫy vận hành kinh điển với các dịch vụ ít chạy hoặc bị tạm dừng dài ngày! Nếu dữ liệu Topic còn lưu dài hơn `offsets.retention.minutes`, cần tăng `offsets.retention.minutes` tương xứng (hoặc lưu checkpoint ở ngoài) để không bị mất dấu vị trí đọc."
+    },
+    {
+      "id": 133,
+      "category": "Consumers & Groups",
+      "difficulty": "advanced",
+      "question": "Một Consumer Group gồm 2 Consumer (`C0`, `C1`) cùng đăng ký đọc 4 Topic khác nhau (`T1`, `T2`, `T3`, `T4`), mỗi Topic đều có 3 Partition. Nếu sử dụng **`RangeAssignor`** (mặc định cũ), sự mất cân bằng tải nào sẽ xảy ra?",
+      "options": [
+        "`RangeAssignor` chia độc lập từng Topic và luôn dồn phần dư cho Consumer đầu tiên theo thứ tự, khiến `C0` phải gánh 8 Partition (2×4) trong khi `C1` chỉ xử lý 4 Partition (1×4)",
+        "`C0` ôm toàn bộ 12 Partition còn `C1` hoàn toàn nhàn rỗi (0 Partition)",
+        "Cả hai Consumer bị lỗi xung đột và không thể nhận bất kỳ Partition nào",
+        "`RangeAssignor` tự động chia đều mỗi Consumer đúng 6 Partition"
+      ],
+      "answer": 0,
+      "explanation": "Do `RangeAssignor` tính phân bổ riêng rẽ trên từng Topic (3 chia 2 dư 1 -> gán phần dư cho thành viên đầu danh sách), sai lệch cộng dồn qua nhiều Topic làm `C0` chịu tải gấp đôi `C1`. `CooperativeStickyAssignor` hoặc `RoundRobinAssignor` giải quyết triệt để sự lệch này."
+    },
+    {
+      "id": 134,
+      "category": "Consumers & Groups",
+      "difficulty": "intermediate",
+      "question": "Khi thiết lập cảnh báo giám sát Consumer trên Production, tại sao theo dõi thêm **Consumer Time Lag (độ trễ tính theo giây)** lại quan trọng hơn việc chỉ đặt ngưỡng cứng theo **Offset Lag (số lượng bản ghi)**?",
+      "options": [
+        "Vì Kafka không cung cấp thông tin Offset Lag qua JMX",
+        "Vì cùng một con số 100,000 bản ghi Lag có thể chỉ là 1 giây trễ bình thường ở Topic thông lượng 100k msg/s, nhưng lại là thảm họa trễ hơn 2 giờ ở Topic quan trọng có lưu lượng 10 msg/s",
+        "Vì Offset Lag luôn bằng 0 khi bật nén zstd",
+        "Vì Time Lag thay thế hoàn toàn nhu cầu giám sát `UnderReplicatedPartitions`"
+      ],
+      "answer": 1,
+      "explanation": "Offset Lag phụ thuộc hoàn toàn vào tốc độ vào (produce rate) của từng Topic nên rất khó đặt ngưỡng cảnh báo chung và dễ gây nhiễu (alert fatigue). Time Lag (tính bằng hiệu thời gian giữa bản ghi mới nhất và bản ghi Consumer đang đọc) phản ánh trực tiếp SLA thực tế của nghiệp vụ."
+    },
+    {
+      "id": 135,
+      "category": "Consumers & Groups",
+      "difficulty": "basic",
+      "question": "Khi chạy lệnh `kafka-consumer-groups.sh --describe --group billing-svc`, ý nghĩa của 3 cột `CURRENT-OFFSET`, `LOG-END-OFFSET`, và `LAG` là gì?",
+      "options": [
+        "Số Partition đang lỗi, tổng dung lượng đĩa và tốc độ đọc MB/s",
+        "Offset nhỏ nhất còn trên đĩa, offset đang bị compact và số message lỗi DLQ",
+        "Offset đã commit gần nhất của Group, offset mới nhất trên Partition Leader, và số lượng bản ghi tồn đọng chưa được xử lý (`LOG-END-OFFSET - CURRENT-OFFSET`)",
+        "Thời điểm tạo Group, thời điểm Rebalance gần nhất và số giây downtime"
+      ],
+      "answer": 2,
+      "explanation": "Ba cột này cung cấp bức tranh tức thời về tiến độ tiêu thụ của từng Partition trong Consumer Group, giúp phát hiện nhanh Partition nào đang bị chậm, treo hoặc hot partition."
+    },
+    {
+      "id": 136,
+      "category": "Consumers & Groups",
+      "difficulty": "intermediate",
+      "question": "Sau 4 giờ bảo trì, một Consumer đọc dữ liệu báo giá thời gian thực bị tồn đọng 50 triệu bản ghi cũ không còn giá trị nghiệp vụ. Quy trình chuẩn xác nhất để bỏ qua backlog cũ và cho Consumer đọc ngay dữ liệu mới nhất là gì?",
+      "options": [
+        "Xóa toàn bộ Topic rồi tạo lại Topic mới khi Producer đang ghi",
+        "Chạy `--reset-offsets --to-latest --execute` trong khi toàn bộ Consumer vẫn đang chạy",
+        "Đổi `retention.ms=1000` trên tất cả các Topic trong cluster",
+        "Dừng toàn bộ Consumer trong Group (trạng thái `Empty`), chạy `kafka-consumer-groups.sh --reset-offsets --to-latest --execute` (kiểm tra trước với `--dry-run`), rồi khởi động lại Consumer"
+      ],
+      "answer": 3,
+      "explanation": "Kafka CLI chỉ cho phép reset offset khi Consumer Group không có thành viên nào đang hoạt động (`Empty`). Luôn chạy `--dry-run` trước để xác minh phạm vi Topic/Partition rồi mới chạy `--execute` nhằm tránh thao tác nhầm làm mất dữ liệu nhóm khác."
+    },
+    {
+      "id": 137,
+      "category": "Cluster & KRaft",
+      "difficulty": "intermediate",
+      "question": "Tham số `replica.lag.time.max.ms` (mặc định 30,000 ms) trên Kafka Broker quyết định trực tiếp sự kiện nào trong vòng đời Replication?",
+      "options": [
+        "Nếu một Follower không gửi Fetch request hoặc không bắt kịp Log End Offset của Leader trong khoảng thời gian này, Leader sẽ loại Follower đó khỏi tập ISR (ISR Shrink)",
+        "Thời gian tối đa một Producer được phép chờ khi `acks=all`",
+        "Thời gian tối đa một Consumer được phép tụt lag trước khi bị đá khỏi Group",
+        "Khoảng thời gian giữa hai lần KRaft chụp Metadata Snapshot"
+      ],
+      "answer": 0,
+      "explanation": "Từ Kafka 0.9+, Kafka loại bỏ ngưỡng lag theo số lượng message và chỉ dựa vào `replica.lag.time.max.ms` để xử lý tốt các đợt tăng đột biến (burst traffic). Tuy nhiên nếu đặt quá thấp, một nhịp GC pause ngắn hoặc nghẽn mạng tạm thời sẽ gây bão ISR Shrink/Expand."
+    },
+    {
+      "id": 138,
+      "category": "Cluster & KRaft",
+      "difficulty": "advanced",
+      "question": "Khi triển khai KRaft Mode cho cụm Kafka Production quy mô lớn, tại sao mô hình **Isolated / Dedicated Controllers** (`process.roles=controller` tách riêng khỏi `process.roles=broker`) lại vượt trội hơn **Combined Mode**?",
+      "options": [
+        "Vì Combined Mode không hỗ trợ Replication Factor bằng 3",
+        "Tách biệt hoàn toàn tài nguyên CPU, đĩa, mạng và JVM GC của KRaft Metadata Quorum khỏi tải đọc/ghi dữ liệu client trên Broker, ngăn tình trạng Broker quá tải làm rung lắc việc bầu chọn Controller và metadata",
+        "Vì Combined Mode bị giới hạn tối đa 10 Topic trên toàn cụm",
+        "Vì Dedicated Controllers không cần sử dụng giao thức Raft"
+      ],
+      "answer": 1,
+      "explanation": "Combined Mode tiện cho môi trường dev/test hoặc cụm nhỏ, nhưng trên Production lớn, nếu tải client làm nghẽn đĩa hoặc gây GC pause trên node Combined, Controller Quorum có thể bị mất nhịp bầu chọn (election churn) ảnh hưởng toàn bộ cluster."
+    },
+    {
+      "id": 139,
+      "category": "Cluster & KRaft",
+      "difficulty": "advanced",
+      "question": "Trong cơ chế lưu trữ nội bộ của KRaft, vai trò của **Metadata Snapshots** đối với log phân vùng `__cluster_metadata` là gì?",
+      "options": [
+        "Sao lưu dữ liệu nghiệp vụ của người dùng lên Amazon S3 mỗi giờ",
+        "Nén các bản ghi của Consumer Group để giảm kích thước `__consumer_offsets`",
+        "Đóng băng trạng thái metadata hiện tại thành một điểm chụp gọn nhẹ giúp cắt bỏ các bản ghi lịch sử cũ trong `__cluster_metadata`, rút ngắn đáng kể thời gian khởi động Controller và đồng bộ Broker mới",
+        "Thay thế hoàn toàn nhu cầu cấu hình `replication.factor=3`"
+      ],
+      "answer": 2,
+      "explanation": "Không có snapshot, `__cluster_metadata` sẽ phình to vô hạn theo thời gian và mọi Controller/Broker mới khởi động phải replay hàng triệu sự kiện metadata từ lúc thành lập cụm. Snapshot giữ kích thước log kiểm soát được và giúp recovery tính bằng giây."
+    },
+    {
+      "id": 140,
+      "category": "Cluster & KRaft",
+      "difficulty": "intermediate",
+      "question": "Một cụm Kafka KRaft có 5 Broker và 3 Dedicated Controller nodes. Nếu **2 trong 3 Controller nodes bị mất điện cùng lúc** (5 Broker vẫn khỏe mạnh), trạng thái của cụm sẽ như thế nào?",
+      "options": [
+        "Toàn bộ 5 Broker lập tức tắt máy và mất sạch dữ liệu trên đĩa",
+        "Controller còn lại tự động biến thành Quorum 1 node và hoạt động bình thường không giới hạn",
+        "Một trong 5 Broker sẽ tự động nâng cấp vai trò thành Controller để bù đủ 3 node",
+        "Quorum mất đa số (còn 1/3 < 2) nên mọi thay đổi metadata (tạo/xóa Topic, bầu Leader mới, thay đổi ISR/ACL) đều bị đóng băng; tuy nhiên các Partition đang có Leader khỏe vẫn tiếp tục phục vụ đọc/ghi hiện hữu"
+      ],
+      "answer": 3,
+      "explanation": "Raft yêu cầu đa số tuyệt đối (`⌊N/2⌋ + 1`) để ghi nhận thay đổi trạng thái (với N=3 cần ít nhất 2 node sống). Data Plane trên các Broker khỏe vẫn phục vụ được với metadata cached hiện tại, nhưng Control Plane hoàn toàn không thể xử lý failover nếu có thêm 1 Broker lỗi."
+    },
+    {
+      "id": 141,
+      "category": "Cluster & KRaft",
+      "difficulty": "basic",
+      "question": "Để tạo thành công một Topic có `replication.factor=3`, số lượng Broker tối thiểu phải đang hoạt động trong cụm Kafka là bao nhiêu?",
+      "options": [
+        "Tối thiểu 3 Broker, vì Kafka không bao giờ đặt hai bản sao (replica) của cùng một Partition lên cùng một Broker",
+        "Tối thiểu 1 Broker, vì Kafka có thể lưu 3 bản sao trên 3 thư mục đĩa khác nhau của cùng 1 Broker",
+        "Tối thiểu 2 Broker, vì 1 Broker chứa Leader và 1 Broker chứa 2 Follower",
+        "Tối thiểu 6 Broker để đảm bảo mỗi Broker chỉ giữ 0.5 replica"
+      ],
+      "answer": 0,
+      "explanation": "Mục đích của Replication Factor là chống lỗi cấp máy chủ (Broker failure), do đó Kafka cưỡng chế `RF <= số lượng Broker`. Nếu tạo Topic RF=3 trên cụm chỉ có 2 Broker, lệnh sẽ thất bại với lỗi `InvalidReplicationFactorException`."
+    },
+    {
+      "id": 142,
+      "category": "Cluster & KRaft",
+      "difficulty": "intermediate",
+      "question": "Trên các cụm Kafka Production có thông lượng ghi rất lớn hoặc nhiều Partition, việc tăng tham số `num.replica.fetchers` (mặc định là `1`) lên `2` hoặc `4` giúp cải thiện khía cạnh nào?",
+      "options": [
+        "Tăng số lượng Consumer tối đa có thể kết nối tới cụm",
+        "Tăng số luồng song song mà Broker Follower dùng để kéo dữ liệu đồng bộ từ Leader, giúp Follower bắt kịp tốc độ ghi cao và giảm nguy cơ bị văng khỏi tập ISR",
+        "Tăng số lượng Partition tự động cho các Topic mới tạo",
+        "Giảm dung lượng RAM cần thiết cho Linux Page Cache"
+      ],
+      "answer": 1,
+      "explanation": "Mặc định mỗi cặp Broker chỉ dùng 1 luồng `ReplicaFetcherThread` để kéo dữ liệu cho tất cả các Partition mà nó làm Follower từ một Leader. Khi lưu lượng ghi vượt ngưỡng xử lý của 1 luồng mạng/nén, tăng `num.replica.fetchers` giúp song song hóa quá trình replication."
+    },
+    {
+      "id": 143,
+      "category": "Cluster & KRaft",
+      "difficulty": "intermediate",
+      "question": "Khi thực hiện Rolling Restart từng Broker trên Production, tham số `controlled.shutdown.enable=true` (mặc định bật) mang lại lợi ích trực tiếp nào?",
+      "options": [
+        "Tự động tạo bản sao lưu toàn bộ dữ liệu cụm lên Object Storage trước khi tắt",
+        "Tự động tắt toàn bộ ứng dụng Producer đang kết nối trước khi tắt Broker",
+        "Broker chủ động thông báo cho Controller chuyển giao êm ái quyền Partition Leader của mọi Partition nó đang giữ sang các Follower trong ISR trước khi dừng tiến trình, giảm thiểu tối đa gián đoạn dịch vụ",
+        "Giữ nguyên quyền Leader cho Broker đang tắt trong tối đa 5 phút"
+      ],
+      "answer": 2,
+      "explanation": "Không có Controlled Shutdown, khi Broker tắt, Controller phải chờ hết phiên hết hạn rồi mới phát hiện Broker chết và bầu lại Leader cho hàng trăm Partition, gây lỗi kết nối và tăng vọt latency cho client."
+    },
+    {
+      "id": 144,
+      "category": "Cluster & KRaft",
+      "difficulty": "basic",
+      "question": "Công cụ mã nguồn mở nổi tiếng nào (do LinkedIn phát triển) thường được tích hợp với cụm Kafka Production để tự động phát hiện mất cân bằng CPU/Disk/Network giữa các Broker và tự động thực thi kế hoạch di chuyển Partition?",
+      "options": [
+        "Apache Airflow",
+        "Prometheus Alertmanager",
+        "Fluent Bit",
+        "Cruise Control"
+      ],
+      "answer": 3,
+      "explanation": "Cruise Control liên tục thu thập metrics tài nguyên thực tế của từng Broker/Partition và cung cấp khả năng self-healing (tự di dời replica khỏi Broker hỏng) cũng như cân bằng tải đa chiều (CPU, Disk, Network I/O, Rack awareness) thay vì làm thủ công bằng CLI."
+    },
+    {
+      "id": 145,
+      "category": "Cluster & KRaft",
+      "difficulty": "basic",
+      "question": "Lợi ích kiến trúc chính của việc tách riêng listener giao tiếp nội bộ (`inter.broker.listener.name=INTERNAL`) khỏi listener dành cho ứng dụng bên ngoài (`EXTERNAL`) trên Kafka Broker là gì?",
+      "options": [
+        "Tách biệt lưu lượng Replication nội bộ đi qua mạng riêng tốc độ cao và cơ chế xác thực riêng (ví dụ mTLS nội bộ), cách ly tường lửa và chính sách bảo mật khỏi traffic client bên ngoài",
+        "Cho phép Broker chạy song song hai phiên bản Kafka khác nhau trên cùng một JVM",
+        "Tăng gấp đôi giới hạn `max.message.bytes` cho Producer",
+        "Loại bỏ hoàn toàn nhu cầu cấu hình `advertised.listeners`"
+      ],
+      "answer": 0,
+      "explanation": "Multi-listener giúp kiểm soát chặt chẽ bề mặt bảo mật (client ngoài không thể chạm cổng nội bộ), áp dụng phương thức xác thực riêng cho từng đối tượng và thậm chí định tuyến traffic Replication qua card mạng (NIC) riêng để không bị client làm nghẽn."
+    },
+    {
+      "id": 146,
+      "category": "Cluster & KRaft",
+      "difficulty": "advanced",
+      "question": "Trong quá trình nâng cấp luân phiên (Rolling Upgrade) một cụm Kafka 3 Broker (`RF=3`, `min.insync.replicas=2`, Producer `acks=all`), một kỹ sư restart Broker 2 ngay khi Broker 1 vừa mới bật lên được 5 giây mà không kiểm tra metrics. Sự cố nghiêm trọng nào lập tức xảy ra?",
+      "options": [
+        "KRaft tự động chuyển toàn bộ Topic sang `acks=1` để cứu cụm",
+        "Do Broker 1 chưa kịp đồng bộ lại để quay về tập ISR, việc tắt tiếp Broker 2 làm số replica trong ISR tụt xuống còn 1 (< `min.insync.replicas=2`), khiến toàn bộ Producer `acks=all` bị lỗi `NotEnoughReplicasException` và gián đoạn ghi!",
+        "Các bản ghi đang ghi tự động lưu tạm trong KRaft Controller chờ Broker sống lại",
+        "Dữ liệu trên Broker 3 tự động bị xóa để giải phóng bộ nhớ"
+      ],
+      "answer": 1,
+      "explanation": "Quy tắc vàng bất di bất dịch khi Rolling Restart Kafka: sau khi 1 Broker khởi động lại, BẮT BUỘC phải chờ chỉ số `UnderReplicatedPartitions == 0` (và `OfflinePartitionsCount == 0`) trên toàn cụm trước khi chạm tới Broker tiếp theo."
+    },
+    {
+      "id": 147,
+      "category": "Cluster & KRaft",
+      "difficulty": "intermediate",
+      "question": "Khi dựng cụm Kafka Production từ bộ cài chuẩn (3+ Broker), nếu quên nâng `offsets.topic.replication.factor` và `transaction.state.log.replication.factor` (mặc định là `1` trên bản single-node), rủi ro chí mạng nào xảy ra khi 1 Broker gặp sự cố?",
+      "options": [
+        "Chỉ mất dữ liệu của các Topic do người dùng mới tạo gần đây",
+        "Consumer vẫn commit offset bình thường sang Broker khác không bị ảnh hưởng",
+        "Các Partition của `__consumer_offsets` và `__transaction_state` nằm trên Broker bị sập sẽ lập tức Offline, làm tê liệt khả năng commit offset của hàng loạt Consumer Group và làm treo toàn bộ Transactional Producer",
+        "Cụm tự động nâng hệ số nhân bản của hai internal topic này lên 3 khi phát hiện Broker lỗi"
+      ],
+      "answer": 2,
+      "explanation": "Đây là lỗi cấu hình Production cực kỳ phổ biến! Hai internal topic xương sống này phải luôn được đặt `replication.factor=3` và `min.isr=2` NGAY TỪ LÚC KHỞI TẠO CỤM trước khi các client đầu tiên kết nối."
+    },
+    {
+      "id": 148,
+      "category": "Cluster & KRaft",
+      "difficulty": "advanced",
+      "question": "Trong quy trình nâng cấp cụm KRaft từ phiên bản Kafka 3.6 lên 3.8, vai trò của lệnh `kafka-features.sh upgrade --metadata 3.8` (quản lý **`metadata.version`**) là gì?",
+      "options": [
+        "Tải tự động gói binary Kafka 3.8 về tất cả các Broker qua mạng",
+        "Chuyển đổi tự động toàn bộ định dạng JSON của người dùng sang Avro",
+        "Xóa toàn bộ log cũ trên ổ đĩa để nâng cấp hệ thống tập tin XFS",
+        "Cho phép nâng cấp binary toàn bộ Broker/Controller trước mà vẫn giữ định dạng metadata cũ để đảm bảo tương thích ngược (rollback được), sau khi cụm ổn định mới chính thức kích hoạt định dạng/tính năng metadata mới của bản 3.8"
+      ],
+      "answer": 3,
+      "explanation": "`metadata.version` trong KRaft (thay thế cho `inter.broker.protocol.version` cũ) tách biệt bước nâng cấp mã thực thi (binary upgrade) khỏi bước kích hoạt định dạng metadata mới, giúp quá trình Rolling Upgrade không downtime và có cửa sổ an toàn để kiểm chứng."
+    },
+    {
+      "id": 149,
+      "category": "Cluster & KRaft",
+      "difficulty": "basic",
+      "question": "Khi Partition Leader (Broker 1) của một Partition có `ISR = [1, 2, 3]` bất ngờ bị sập nguồn, thành phần nào chịu trách nhiệm chọn Broker 2 hoặc Broker 3 lên làm Leader mới và thông báo cho toàn cụm?",
+      "options": [
+        "Active Controller trong KRaft Controller Quorum",
+        "Producer có `client.id` lớn nhất đang gửi vào Partition đó",
+        "Group Leader của Consumer Group đang đọc Partition đó",
+        "Broker 2 và Broker 3 tự tung đồng xu ngẫu nhiên mà không cần điều phối"
+      ],
+      "answer": 0,
+      "explanation": "KRaft Active Controller phát hiện Broker 1 mất heartbeat, lập tức chọn một replica hợp lệ trong tập ISR làm Leader mới, ghi quyết định vào `__cluster_metadata` và phát tán tới các Broker còn lại."
+    },
+    {
+      "id": 150,
+      "category": "Cluster & KRaft",
+      "difficulty": "advanced",
+      "question": "Một cụm Kafka triển khai rải đều 3 Broker trên 3 Availability Zones (`az-a`, `az-b`, `az-c`) với `broker.rack`, Topic đặt `RF=3`, `min.insync.replicas=2` và Producer đặt `acks=all`. Yếu tố vật lý nào chi phối trực tiếp độ trễ ghi (Produce Latency) tối thiểu?",
+      "options": [
+        "Tốc độ quay của đĩa cứng tại AZ của Consumer",
+        "Độ trễ mạng liên-AZ (cross-AZ RTT), vì Leader tại một AZ bắt buộc phải chờ các Follower đang nằm trong ISR ở hai AZ khác ghi xong vào Page Cache và xác nhận trước khi trả phản hồi cho Producer",
+        "Số lượng Consumer Group đang đọc Topic đó",
+        "Thời gian chạy Log Compaction của Broker"
+      ],
+      "answer": 1,
+      "explanation": "Với `acks=all`, Leader phải đợi toàn bộ replica trong tập ISR xác nhận (không chỉ riêng `min.insync.replicas` — tham số `min.insync.replicas` chỉ là ngưỡng tối thiểu số ISR phải còn sống). Vì Rack Awareness rải 3 replica ra 3 AZ khác nhau, mỗi lần ghi luôn chịu ít nhất 1 vòng RTT mạng liên-AZ."
+    },
+    {
+      "id": 151,
+      "category": "Semantics & Ordering",
+      "difficulty": "intermediate",
+      "question": "Khi kích hoạt **Exactly-Once Semantics (EOS)** bằng Kafka Transactions (`transactional.id`), nguồn chi phí phụ trội (performance overhead) lớn nhất so với chế độ chỉ bật Idempotence là gì?",
+      "options": [
+        "Producer bị buộc phải tắt hoàn toàn cơ chế nén dữ liệu",
+        "Consumer không thể sử dụng tính năng Consumer Group để chạy song song",
+        "Chi phí giao thức 2-Phase Commit trao đổi RPC với Transaction Coordinator, ghi trạng thái vào `__transaction_state` và chèn các Transaction Control Marker (`COMMIT`/`ABORT`) vào mọi Partition tham gia",
+        "Kafka tự động tăng Replication Factor của mọi Topic lên 5"
+      ],
+      "answer": 2,
+      "explanation": "Mỗi Kafka Transaction cần các bước `AddPartitionsToTxn`, ghi dữ liệu, `AddOffsetsToTxn`, ghi `PREPARE_COMMIT` vào `__transaction_state`, phát marker xuống các Partition rồi ghi `COMPLETE_COMMIT`. Nếu mở transaction cho từng bản ghi đơn lẻ, thông lượng sẽ sụt giảm mạnh."
+    },
+    {
+      "id": 152,
+      "category": "Semantics & Ordering",
+      "difficulty": "intermediate",
+      "question": "Trong pipeline Consume-Transform-Produce sử dụng Kafka Transactions (EOS), cách tối ưu thực tế nhất để giảm overhead của 2-Phase Commit mà vẫn duy trì độ trễ chấp nhận được là gì?",
+      "options": [
+        "Tắt `acks=all` xuống `acks=1` trong khi chạy transaction",
+        "Tăng `transaction.timeout.ms` lên 24 giờ và chỉ commit 1 lần mỗi ngày",
+        "Chuyển Consumer downstream sang `isolation.level=read_uncommitted`",
+        "Gom nhiều bản ghi vào chung một transaction theo khoảng thời gian ngắn (ví dụ 100 ms – 500 ms, tương tự `commit.interval.ms` trong Kafka Streams) thay vì mở và commit transaction riêng cho từng bản ghi đơn lẻ"
+      ],
+      "answer": 3,
+      "explanation": "Gom lô trong mỗi transaction giúp phân bổ chi phí 2-Phase Commit lên hàng trăm hoặc hàng nghìn bản ghi thay vì từng bản ghi một, vừa đạt thông lượng cao vừa giữ độ trễ nhìn thấy dữ liệu (read_committed visibility latency) ở mức vài trăm mili-giây."
+    },
+    {
+      "id": 153,
+      "category": "Semantics & Ordering",
+      "difficulty": "advanced",
+      "question": "Tại sao một Transactional Producer bị treo (hanging transaction) mà chưa kịp gọi `commitTransaction()` hay `abortTransaction()` lại có thể làm **tắc nghẽn (stall)** toàn bộ Consumer cấu hình `isolation.level=read_committed` đang đọc Partition đó — kể cả với những bản ghi của các Producer khác đã commit sau đó?",
+      "options": [
+        "Vì `read_committed` Consumer không được phép đọc vượt qua **LSO (Last Stable Offset)**, mà LSO bị ghim chặt tại offset đầu tiên của transaction đang mở cho đến khi giao dịch đó commit hoặc bị Transaction Coordinator hủy (abort) khi quá `transaction.timeout.ms`",
+        "Vì Broker khóa toàn bộ ổ đĩa của Partition đó ở mức hệ điều hành",
+        "Vì Consumer `read_committed` tự động ngắt kết nối TCP ngay khi thấy một transaction đang mở",
+        "Vì `read_committed` chỉ cho phép duy nhất 1 Producer ghi vào Topic trong suốt vòng đời cụm"
+      ],
+      "answer": 0,
+      "explanation": "LSO là mốc offset đầu tiên của transaction mở lâu nhất trên Partition. Để bảo toàn thứ tự đọc chỉ gồm dữ liệu đã chốt, Consumer `read_committed` phải dừng chờ tại LSO. Do đó trên Production không nên đặt `transaction.timeout.ms` quá dài (ví dụ 15 phút) kẻo 1 producer treo làm nghẽn Consumer rất lâu."
+    },
+    {
+      "id": 154,
+      "category": "Semantics & Ordering",
+      "difficulty": "basic",
+      "question": "Kiến trúc chuẩn công nghiệp nào giải quyết triệt để bài toán **Dual-Write** (vừa cập nhật trạng thái vào PostgreSQL vừa phát sự kiện ra Kafka một cách nguyên tử, không mất sự kiện và không phát sự kiện ma khi DB rollback)?",
+      "options": [
+        "Gọi `kafkaProducer.send()` trước rồi mới gọi `COMMIT` PostgreSQL",
+        "**Transactional Outbox Pattern** kết hợp với CDC (như Debezium) đọc bảng `outbox` từ WAL/Binlog để đẩy sự kiện lên Kafka",
+        "Dùng chung một `transactional.id` của Kafka cho cả PostgreSQL và Kafka Broker",
+        "Bật `enable.auto.commit=true` trên cả Producer và PostgreSQL"
+      ],
+      "answer": 1,
+      "explanation": "Vì Kafka Transactions không thể gộp chung vào ACID transaction của PostgreSQL, Transactional Outbox Pattern biến bài toán ghi hai hệ thống thành ghi nguyên tử vào duy nhất PostgreSQL (bảng nghiệp vụ + bảng `outbox`), sau đó Debezium CDC đảm bảo đọc tin cậy từ WAL đẩy sang Kafka."
+    },
+    {
+      "id": 155,
+      "category": "Semantics & Ordering",
+      "difficulty": "intermediate",
+      "question": "Khi triển khai **Transactional Outbox Pattern**, ứng dụng nghiệp vụ phải thực hiện những thao tác nào bên trong cùng một Database Transaction cục bộ?",
+      "options": [
+        "Chỉ ghi vào bảng `outbox`, sau đó để Debezium tự cập nhật lại bảng nghiệp vụ chính",
+        "Ghi vào bảng nghiệp vụ chính, gửi HTTP sang Kafka Connect rồi mới commit DB",
+        "Cập nhật bảng nghiệp vụ chính (ví dụ `orders`) VÀ chèn bản ghi sự kiện tương ứng vào bảng `outbox` trong cùng một ACID DB Transaction duy nhất",
+        "Xóa toàn bộ các bản ghi cũ trong bảng `outbox` trước khi gọi `producer.send()`"
+      ],
+      "answer": 2,
+      "explanation": "Tính nguyên tử của cơ sở dữ liệu quan hệ đảm bảo cả thay đổi nghiệp vụ lẫn sự kiện trong bảng `outbox` đều cùng thành công hoặc cùng rollback — loại bỏ hoàn toàn kịch bản DB đã lưu nhưng ứng dụng crash trước khi kịp gửi lên Kafka."
+    },
+    {
+      "id": 156,
+      "category": "Semantics & Ordering",
+      "difficulty": "advanced",
+      "question": "Một hệ thống dùng mô hình **Non-Blocking Retry Topics** (`orders` → `orders.retry.1m`). Đơn hàng #99 phát sinh 2 sự kiện nối tiếp: `ORDER_CREATED` (lỗi tạm thời nên đẩy sang `orders.retry.1m`) và 5 giây sau là `ORDER_CANCELLED` (xử lý thành công ngay trên topic `orders`). Hậu quả tinh vi nào đã xảy ra?",
+      "options": [
+        "Cả hai sự kiện đều tự động bị hủy bởi Kafka Broker",
+        "Topic `orders` tự động dừng mọi Partition khác để chờ `orders.retry.1m` xử lý xong",
+        "Bản ghi `ORDER_CANCELLED` bị biến thành Tombstone",
+        "**Xử lý sai thứ tự (Out-of-Order)**: `ORDER_CANCELLED` được áp dụng trước khi `ORDER_CREATED` được thử lại sau 1 phút! Ứng dụng phải thiết kế kiểm tra state machine/version (hoặc chỉ dùng Non-Blocking Retry khi chấp nhận nới lỏng thứ tự)"
+      ],
+      "answer": 3,
+      "explanation": "Đánh đổi lớn nhất của Non-Blocking Retry là phá vỡ thứ tự cục bộ đối với các sự kiện cùng Key khi một sự kiện bị rẽ nhánh sang retry topic còn sự kiện sau lại đi thẳng. Cần kiểm soát bằng version/timestamp hoặc kiểm tra trạng thái hợp lệ ở phía Consumer."
+    },
+    {
+      "id": 157,
+      "category": "Semantics & Ordering",
+      "difficulty": "basic",
+      "question": "Nếu một Consumer giữ giá trị mặc định `isolation.level=read_uncommitted` khi đọc từ một Topic có Transactional Producer đang hoạt động, điều gì sẽ xảy ra?",
+      "options": [
+        "Consumer sẽ đọc cả những bản ghi thuộc các transaction đang mở hoặc về sau bị Abort, làm phá vỡ hoàn toàn đảm bảo Exactly-Once",
+        "Broker từ chối kết nối của Consumer với lỗi `InvalidIsolationLevelException`",
+        "Consumer chỉ đọc được các bản ghi đã commit nhưng chậm hơn 10 lần",
+        "Consumer tự động chuyển sang chế độ `read_committed` khi thấy Control Marker"
+      ],
+      "answer": 0,
+      "explanation": "Kafka Transactions chỉ phát huy tác dụng đầu-cuối khi Consumer phía đọc cấu hình tường minh `isolation.level=read_committed` để tự động lọc bỏ mọi bản ghi của các transaction bị Abort và chờ các transaction đang mở chốt xong."
+    },
+    {
+      "id": 158,
+      "category": "Semantics & Ordering",
+      "difficulty": "intermediate",
+      "question": "Khi xây dựng một **Idempotent Consumer** (theo mô hình At-Least-Once) đọc sự kiện trừ tiền từ Kafka và ghi vào PostgreSQL, kỹ thuật thực tế nào đảm bảo xử lý lại cùng một bản ghi không bao giờ trừ tiền 2 lần?",
+      "options": [
+        "Đặt `enable.auto.commit=true` với chu kỳ 100 ms",
+        "Gắn một khóa duy nhất (`event_id` hoặc bộ `(topic, partition, offset)`) có ràng buộc `UNIQUE` trong bảng kiểm soát đã xử lý và thực hiện cập nhật số dư cùng chèn `event_id` trong cùng một ACID DB Transaction (`INSERT ... ON CONFLICT DO NOTHING`)",
+        "Dùng `HashSet` trong bộ nhớ RAM của ứng dụng Java để nhớ các `event_id` đã qua",
+        "Cấu hình `acks=all` ở phía Consumer"
+      ],
+      "answer": 1,
+      "explanation": "Dùng `HashSet` trong RAM sẽ mất sạch khi Pod restart. Lưu `event_id` (hoặc `(topic, partition, offset)`) bền vững trong cùng DB transaction với thao tác nghiệp vụ đảm bảo ngay cả khi Consumer crash trước khi kịp commit offset lên Kafka và đọc lại bản ghi đó, DB vẫn chặn trùng lặp tuyệt đối."
+    },
+    {
+      "id": 159,
+      "category": "Semantics & Ordering",
+      "difficulty": "advanced",
+      "question": "Cải tiến kiến trúc cốt lõi của **EOS v2 (KIP-447, từ Kafka 2.5+)** giúp một ứng dụng Consume-Transform-Produce chỉ cần dùng **một Transactional Producer duy nhất cho mỗi luồng xử lý** thay vì phải tạo 1 Producer riêng cho từng Partition như EOS v1 là gì?",
+      "options": [
+        "Bỏ hoàn toàn internal topic `__transaction_state`",
+        "Chuyển toàn bộ việc kiểm tra trùng lặp sang Schema Registry",
+        "Truyền `ConsumerGroupMetadata` (chứa `group.id`, `generationId`, `memberId`) vào `sendOffsetsToTransaction()`, cho phép Broker dùng thế hệ Consumer Group để chặn (fence) zombie producer mà không cần gắn cứng 1 `transactional.id` cho mỗi Partition",
+        "Ép mọi Topic tham gia EOS phải có đúng 1 Partition"
+      ],
+      "answer": 2,
+      "explanation": "EOS v1 tốn rất nhiều kết nối TCP và tài nguyên vì cần 1 Producer instance/Partition để fence zombie. EOS v2 kết hợp Fencing với Consumer Group Generation ID, giúp giảm mạnh số kết nối, độ trễ Rebalance và tài nguyên trên Broker."
+    },
+    {
+      "id": 160,
+      "category": "Semantics & Ordering",
+      "difficulty": "intermediate",
+      "question": "Tại sao trong thiết kế hệ thống Production, chính sách lưu trữ (`retention.ms`) của **Dead Letter Queue (DLQ) Topic** thường được đặt dài hơn nhiều lần so với Topic nghiệp vụ chính (ví dụ 30–90 ngày thay vì 7 ngày)?",
+      "options": [
+        "Vì Kafka Broker không hỗ trợ xóa dữ liệu sớm hơn 30 ngày cho Topic có tên chứa `dlq`",
+        "Vì bản ghi trong DLQ luôn được nhân bản với Replication Factor bằng 1",
+        "Vì Consumer của DLQ chỉ được phép chạy mỗi tháng một lần",
+        "Để đội ngũ kỹ sư có đủ thời gian điều tra nguyên nhân gốc rễ, sửa lỗi ứng dụng, kiểm thử bản vá và replay lại các sự kiện bị lỗi mà không sợ dữ liệu trong DLQ bị hết hạn xóa mất trước khi kịp xử lý"
+      ],
+      "answer": 3,
+      "explanation": "DLQ thường có lưu lượng rất nhỏ so với Topic chính (chi phí lưu trữ gần như không đáng kể), nhưng chứa các bản ghi cần con người can thiệp điều tra — đặc biệt qua các kỳ nghỉ lễ dài ngày — nên retention dài là bắt buộc để tránh mất dữ liệu kiểm toán/kinh doanh."
+    },
+    {
+      "id": 161,
+      "category": "Storage & Performance",
+      "difficulty": "basic",
+      "question": "Tại sao Kafka có thể đạt thông lượng ghi hàng trăm MB/s ngay cả trên ổ đĩa cứng xoay cơ học (HDD) truyền thống thay vì bắt buộc lưu toàn bộ dữ liệu trong RAM?",
+      "options": [
+        "Nhờ cơ chế ghi tuần tự nối đuôi (**Sequential Disk I/O**) vào cuối file Log Segment, loại bỏ gần như hoàn toàn độ trễ di chuyển đầu đọc cơ học (random seek), kết hợp đệm ghi qua Linux Page Cache",
+        "Vì Kafka nén mọi bản ghi xuống kích thước 1 byte trước khi ghi",
+        "Vì Kafka chỉ ghi dữ liệu xuống đĩa khi Broker chuẩn bị tắt máy",
+        "Vì ổ HDD nhanh hơn bộ nhớ RAM trong các phép ghi ngẫu nhiên"
+      ],
+      "answer": 0,
+      "explanation": "Hiệu năng ghi tuần tự trên ổ đĩa hiện đại (kể cả HDD) nhanh hơn ghi ngẫu nhiên hàng trăm đến hàng nghìn lần và có thể tiệm cận tốc độ truy cập bộ nhớ tuần tự. Thiết kế Append-Only Log của Kafka khai thác triệt để đặc tính vật lý này."
+    },
+    {
+      "id": 162,
+      "category": "Storage & Performance",
+      "difficulty": "intermediate",
+      "question": "Trên một Kafka Broker đang chạy mượt với 99% lượt đọc trúng **Linux Page Cache**, tình huống vận hành thực tế nào dễ gây ra **Page Cache Miss nặng**, làm IOPS đọc đĩa tăng vọt và ảnh hưởng độ trễ cụm?",
+      "options": [
+        "Producer bật `enable.idempotence=true`",
+        "Một Consumer Group bị tụt lag quá sâu (đọc dữ liệu cũ cách đây nhiều giờ/ngày không còn nằm trong RAM) hoặc có tác vụ chạy Replay toàn bộ lịch sử 7 ngày",
+        "Cụm chuyển từ ZooKeeper sang KRaft Mode",
+        "Consumer cấu hình `auto.offset.reset=latest`"
+      ],
+      "answer": 1,
+      "explanation": "Các Consumer realtime (Hot Reads) đọc ngay dữ liệu vừa được Producer ghi vào Page Cache nên gần như không chạm đĩa. Ngược lại, Cold Reads (Consumer lag sâu hoặc job backfill) buộc OS đọc trực tiếp từ đĩa cứng và đẩy dữ liệu nóng ra khỏi Page Cache (cache pollution)."
+    },
+    {
+      "id": 163,
+      "category": "Storage & Performance",
+      "difficulty": "advanced",
+      "question": "Giải pháp kiến trúc nào hiệu quả nhất để ngăn các tác vụ chạy **Replay dữ liệu lịch sử (Cold Reads)** làm bão hòa băng thông đĩa cục bộ của Broker và gây suy giảm độ trễ cho các Consumer realtime (Hot Reads)?",
+      "options": [
+        "Tăng JVM Heap của Kafka Broker lên 90% tổng dung lượng RAM máy chủ",
+        "Chuyển toàn bộ các Consumer realtime sang `acks=0`",
+        "Áp dụng **Tiered Storage (KIP-405)** để dữ liệu lịch sử được phục vụ tách biệt từ Object Storage (S3/GCS) thay vì tranh chấp I/O đĩa cục bộ, kết hợp đặt **Consumer Byte-Rate Quotas** cho các group chạy backfill",
+        "Giảm `log.segment.bytes` xuống 1 MB"
+      ],
+      "answer": 2,
+      "explanation": "Tiered Storage tách rời tầng lưu trữ lạnh (Remote Storage) khỏi ổ đĩa nóng cục bộ, đồng thời Consumer Quotas giới hạn tốc độ hút băng thông của các job replay, bảo vệ tuyệt đối SLA cho các dịch vụ realtime."
+    },
+    {
+      "id": 164,
+      "category": "Storage & Performance",
+      "difficulty": "intermediate",
+      "question": "Trong thư mục vật lý của một Partition trên đĩa Broker, tập tin chỉ mục **`.timeindex`** được Kafka sử dụng cho mục đích gì?",
+      "options": [
+        "Lưu danh sách thời điểm đăng nhập của các kỹ sư quản trị vào Broker",
+        "Đồng bộ đồng hồ NTP giữa các Broker trong cụm KRaft",
+        "Lưu trữ toàn bộ nội dung payload ở dạng chuỗi thời gian",
+        "Ánh xạ từ Timestamp sang Offset để tra cứu nhanh vị trí bắt đầu khi Client gọi `offsetsForTimes()` (hoặc CLI `--to-datetime`) và giúp Broker xác định Log Segment đã hết hạn `retention.ms`"
+      ],
+      "answer": 3,
+      "explanation": "Mỗi Log Segment có 3 file chính: `.log` (dữ liệu thô), `.index` (ánh xạ Offset -> vị trí byte trong `.log`), và `.timeindex` (ánh xạ Timestamp -> Offset) giúp tìm kiếm nhị phân theo thời gian cực nhanh mà không phải quét toàn bộ file `.log`."
+    },
+    {
+      "id": 165,
+      "category": "Storage & Performance",
+      "difficulty": "basic",
+      "question": "Bộ thu gom rác (Garbage Collector) nào của JVM thường được khuyến nghị tiêu chuẩn cho Kafka Broker trên Production (Java 11/17 với JVM Heap ~6 GB)?",
+      "options": [
+        "**G1GC** (Garbage-First Collector) — tinh chỉnh mục tiêu thời gian tạm dừng thấp để hạn chế Stop-The-World pause làm Broker bị rớt khỏi ISR",
+        "SerialGC (đơn luồng) để tiết kiệm nhân CPU",
+        "Tắt hoàn toàn Garbage Collector (`-XX:+UseEpsilonGC`) để không bao giờ bị dừng",
+        "Parallel Old GC với JVM Heap đặt 60 GB trên máy 64 GB RAM"
+      ],
+      "answer": 0,
+      "explanation": "G1GC với Heap gọn (6–8 GB) kiểm soát thời gian tạm dừng GC (Stop-The-World) rất tốt, tránh tình trạng Broker bị đóng băng nhiều giây dẫn tới mất nhịp heartbeat KRaft hoặc văng khỏi ISR."
+    },
+    {
+      "id": 166,
+      "category": "Storage & Performance",
+      "difficulty": "advanced",
+      "question": "Khi thiết kế lưu trữ vật lý nhiều ổ đĩa cho một Kafka Broker Production, tại sao cấu hình **JBOD (nhiều ổ đĩa độc lập qua `log.dirs`)** thường được ưu tiên hơn **RAID 5 hoặc RAID 6**?",
+      "options": [
+        "Vì Linux không hỗ trợ định dạng XFS trên mảng RAID 5/6",
+        "Vì RAID 5/6 chịu hình phạt ghi tính toán parity rất nặng (write penalty) và quá trình rebuild đĩa làm nghẽn I/O nghiêm trọng; bản thân Kafka đã cung cấp chịu lỗi phân tán bằng Replication (`RF=3`) nên JBOD tối ưu cả tốc độ ghi lẫn dung lượng sử dụng",
+        "Vì RAID 5/6 không tương thích với giao thức KRaft",
+        "Vì JBOD tự động nhân bản dữ liệu giữa các ổ đĩa trên cùng một máy chủ"
+      ],
+      "answer": 1,
+      "explanation": "RAID 5/6 đánh đổi hiệu năng ghi rất lớn để đổi lấy dự phòng ở tầng 1 máy chủ — điều vốn đã thừa thãi và kém hiệu quả hơn so với cơ chế Replication liên máy chủ/liên AZ của Kafka. JBOD (hoặc RAID 10 nếu cần chịu lỗi đĩa cấp phần cứng) luôn là lựa chọn tối ưu."
+    },
+    {
+      "id": 167,
+      "category": "Storage & Performance",
+      "difficulty": "intermediate",
+      "question": "Hệ thống tập tin (Filesystem) nào trên Linux thường được khuyến nghị hàng đầu cho các phân vùng lưu trữ dữ liệu (`log.dirs`) của Kafka Broker trên môi trường Production?",
+      "options": [
+        "FAT32 để tương thích đa nền tảng",
+        "NFS gắn từ xa qua mạng nội bộ để dùng chung giữa mọi Broker",
+        "**XFS** (hoặc ext4 tối ưu với `noatime`), vì XFS xử lý vượt trội các tập tin log dung lượng lớn, cấp phát không gian mượt và ít gặp tranh chấp khóa khi cắt/xóa nhiều Log Segment",
+        "NTFS để tối ưu cho Java Virtual Machine"
+      ],
+      "answer": 2,
+      "explanation": "XFS được cộng đồng Kafka và Confluent khuyến nghị hàng đầu cho production nhờ hiệu năng xuất sắc với file lớn (1 GB segment), khả năng mở rộng song song tốt và độ trễ ổn định khi xóa hàng loạt segment cũ. Tuyệt đối tránh lưu Kafka log trên NFS."
+    },
+    {
+      "id": 168,
+      "category": "Storage & Performance",
+      "difficulty": "advanced",
+      "question": "Trên một Kafka Broker cấu hình JBOD với 4 ổ đĩa độc lập (`/data1,/data2,/data3,/data4`), nếu **duy nhất ổ đĩa `/data3` bị hỏng phần cứng (I/O Error)**, Broker xử lý tình huống này như thế nào?",
+      "options": [
+        "Toàn bộ cụm Kafka tự động tắt nguồn để bảo vệ dữ liệu",
+        "Broker lập tức dừng toàn bộ tiến trình JVM khiến cả 3 ổ đĩa khỏe mạnh còn lại ngừng phục vụ",
+        "Broker tự động di chuyển dữ liệu từ ổ hỏng `/data3` sang `/data1` ngay lập tức",
+        "Broker đánh dấu riêng thư mục `/data3` ở trạng thái offline (chỉ các Partition nằm trên ổ hỏng mới mất vai trò Leader để cụm bầu Leader mới trên Broker khác), còn các Partition trên 3 ổ khỏe mạnh vẫn tiếp tục hoạt động bình thường"
+      ],
+      "answer": 3,
+      "explanation": "Tính năng JBOD failure handling (KIP-112 và hoàn thiện trên KRaft qua KIP-858) cho phép cô lập lỗi ở mức từng thư mục đĩa thay vì làm sập cả Broker, giảm mạnh bán kính ảnh hưởng (blast radius) khi hỏng 1 ổ đĩa."
+    },
+    {
+      "id": 169,
+      "category": "Storage & Performance",
+      "difficulty": "intermediate",
+      "question": "Trong kiến trúc đa luồng nội bộ của Kafka Broker, hai tham số `num.network.threads` và `num.io.threads` chịu trách nhiệm tương ứng cho nhóm luồng nào?",
+      "options": [
+        "`num.network.threads` xử lý nhận/gửi gói tin mạng TCP từ socket vào `RequestQueue` và đẩy phản hồi từ `ResponseQueue`; `num.io.threads` lấy yêu cầu ra thực thi nghiệp vụ và đọc/ghi vào đĩa/Page Cache",
+        "`num.network.threads` phục vụ Producer, còn `num.io.threads` chỉ phục vụ Consumer",
+        "`num.network.threads` dùng cho KRaft Controller, còn `num.io.threads` dùng cho Log Compaction",
+        "`num.network.threads` quản lý mã hóa TLS, còn `num.io.threads` quản lý giải nén dữ liệu"
+      ],
+      "answer": 0,
+      "explanation": "Hiểu rõ hai tầng luồng này giúp đọc chính xác hai chỉ số JMX tương ứng: `NetworkProcessorAvgIdlePercent` thấp -> cần kiểm tra TLS/mạng/tăng `num.network.threads`; `RequestHandlerAvgIdlePercent` thấp -> nút cổ chai đĩa/xử lý/tăng `num.io.threads`."
+    },
+    {
+      "id": 170,
+      "category": "Storage & Performance",
+      "difficulty": "basic",
+      "question": "Khi mount ổ đĩa lưu trữ dữ liệu Kafka trên máy chủ Linux, việc thêm tùy chọn **`noatime`** vào `/etc/fstab` mang lại lợi ích hiệu năng gì?",
+      "options": [
+        "Tắt hoàn toàn cơ chế ghi timestamp vào mỗi bản ghi Kafka",
+        "Ngăn hệ điều hành thực hiện thao tác ghi cập nhật thuộc tính `last access time` lên đĩa mỗi khi Broker đọc file Log Segment, loại bỏ hoàn toàn lượng Disk Write I/O thừa không cần thiết",
+        "Tăng kích thước tối đa của mỗi Log Segment lên gấp đôi",
+        "Bật tự động nén cấp hệ thống tập tin cho các file `.index`"
+      ],
+      "answer": 1,
+      "explanation": "Kafka thực hiện hàng nghìn lượt đọc file segment liên tục cho Consumer và Follower. Nếu không có `noatime`, mỗi lượt đọc lại kéo theo thao tác ghi metadata xuống đĩa làm suy giảm đáng kể hiệu năng I/O."
+    },
+    {
+      "id": 171,
+      "category": "Storage & Performance",
+      "difficulty": "advanced",
+      "question": "Khi nhân bản dữ liệu liên khu vực (Cross-Region, RTT ~80 ms) bằng MirrorMaker 2 hoặc liên cụm, băng thông thực tế chỉ đạt 15 MB/s dù đường truyền 1 Gbps còn dư rất nhiều. Nút cổ chai tầng mạng phổ biến nhất cần kiểm tra là gì?",
+      "options": [
+        "Do `num.partitions` của Topic quá lớn",
+        "Do thuật toán băm `murmur2` chạy chậm trên đường truyền xa",
+        "Kích thước bộ đệm TCP (`socket.send.buffer.bytes`, `socket.receive.buffer.bytes` và kernel `net.core.rmem_max`/`wmem_max`) quá nhỏ so với tích Băng thông × Độ trễ (**Bandwidth-Delay Product — BDP**), khiến luồng TCP liên tục phải dừng chờ ACK",
+        "Do `enable.idempotence=true` giới hạn tốc độ tối đa ở 15 MB/s"
+      ],
+      "answer": 2,
+      "explanation": "Trên đường truyền độ trễ cao (Long Fat Network), BDP = 125 MB/s × 0.08 s = 10 MB. Nếu bộ đệm TCP mặc định chỉ ~100 KB–256 KB, đường truyền bị bỏ trống hơn 95% thời gian chờ ACK -> cần tăng đồng bộ TCP window của OS và Kafka socket buffers."
+    },
+    {
+      "id": 172,
+      "category": "Storage & Performance",
+      "difficulty": "intermediate",
+      "question": "Nếu kỹ sư cấu hình nhầm `log.segment.bytes` quá nhỏ (ví dụ `10 MB` thay vì mặc định `1 GB`) trên một Topic thông lượng lớn lưu trữ 7 ngày, hậu quả vận hành nào sẽ xảy ra trên Kafka Broker?",
+      "options": [
+        "Producer không thể gửi các bản ghi có kích thước lớn hơn 10 KB",
+        "Dữ liệu tự động bị xóa sau mỗi 10 phút bất kể `retention.ms`",
+        "Tốc độ đọc của Consumer tăng gấp 100 lần nhờ chia nhỏ file",
+        "Số lượng file `.log`, `.index`, `.timeindex` bùng nổ lên hàng trăm nghìn tập tin, dễ gây cạn kiệt file descriptor (`ulimit -n`), chạm trần `vm.max_map_count` và làm chậm thời gian khởi động Broker"
+      ],
+      "answer": 3,
+      "explanation": "Mỗi Log Segment tạo ra tối thiểu 3 file và sử dụng memory-mapped files (`mmap`) cho `.index`/`.timeindex`. Segment quá nhỏ tạo ra vô số file mảnh vụn gây áp lực lớn lên hệ điều hành và kéo dài thời gian recovery log khi restart."
+    },
+    {
+      "id": 173,
+      "category": "Storage & Performance",
+      "difficulty": "advanced",
+      "question": "Trong cấu hình tối ưu Linux Kernel cho Kafka Broker, tại sao cần hạ thấp `vm.dirty_background_ratio` (ví dụ 5%) và `vm.dirty_ratio` (ví dụ 10–20%) thay vì để giá trị mặc định quá cao trên máy chủ có 128 GB RAM?",
+      "options": [
+        "Để kernel xả (flush) các trang dữ liệu bẩn từ Page Cache xuống đĩa một cách đều đặn ở chế độ nền thay vì tích tụ hàng chục GB rồi mới xả ồ ạt một lúc gây nghẽn đĩa kéo dài (I/O stall), làm tăng vọt độ trễ và khiến Broker rớt khỏi ISR",
+        "Để ép Linux đẩy toàn bộ JVM Heap của Kafka ra vùng Swap trên ổ đĩa",
+        "Để vô hiệu hóa hoàn toàn Linux Page Cache giúp Kafka đọc trực tiếp từ SSD",
+        "Để giới hạn số lượng kết nối TCP tối đa của Producer ở mức 20%"
+      ],
+      "answer": 0,
+      "explanation": "Trên máy 128 GB RAM, nếu `vm.dirty_ratio=40%`, kernel có thể tích tụ tới ~50 GB dữ liệu chưa ghi xuống đĩa; khi chạm ngưỡng, toàn bộ tiến trình ghi sẽ bị kernel chặn cứng (blocked) chờ xả 50 GB xuống đĩa — gây đột biến latency nghiêm trọng."
+    },
+    {
+      "id": 174,
+      "category": "Storage & Performance",
+      "difficulty": "intermediate",
+      "question": "Trong kiến trúc nội bộ của Kafka Broker, cấu trúc **Request Purgatory** (sử dụng Hierarchical Timing Wheel) được thiết kế để xử lý loại yêu cầu nào một cách hiệu quả?",
+      "options": [
+        "Lưu trữ tạm thời các bản ghi lỗi trước khi chuyển sang Dead Letter Queue",
+        "Giữ các yêu cầu chưa thể phản hồi ngay (như Produce `acks=all` chờ Follower đồng bộ xong, hoặc Consumer Fetch chờ đủ `fetch.min.bytes`/`fetch.max.wait.ms`) mà không làm block các luồng I/O xử lý yêu cầu khác",
+        "Chứa danh sách các Consumer bị khóa quyền ACL",
+        "Nén dữ liệu định kỳ vào ban đêm khi cụm ít tải"
+      ],
+      "answer": 1,
+      "explanation": "Nhờ Purgatory dựa trên cấu trúc Timing Wheel với độ phức tạp O(1), một Broker có thể giữ đồng thời hàng chục nghìn yêu cầu Fetch/Produce đang chờ điều kiện thỏa mãn hoặc hết timeout chỉ với vài luồng I/O nhỏ gọn."
+    },
+    {
+      "id": 175,
+      "category": "Operations & Security",
+      "difficulty": "basic",
+      "question": "Sự khác biệt cốt lõi giữa **One-way TLS** và **Mutual TLS (mTLS — cấu hình `ssl.client.auth=required`)** trong bảo mật kết nối Kafka là gì?",
+      "options": [
+        "One-way TLS chỉ mã hóa chiều Producer gửi đi, còn mTLS mã hóa cả chiều Consumer đọc về",
+        "One-way TLS không sử dụng chứng chỉ số X.509",
+        "One-way TLS chỉ xác thực danh tính Broker và mã hóa đường truyền; mTLS bắt buộc cả Client cũng phải xuất trình chứng chỉ X.509 tin cậy để Broker xác thực danh tính Client (Authentication)",
+        "mTLS tự động bật tính năng phân quyền ACL mà không cần cấu hình Authorizer"
+      ],
+      "answer": 2,
+      "explanation": "Với mTLS, chứng chỉ Client (thường trích xuất Subject/CN làm Principal name) đóng vai trò vừa mã hóa đường truyền vừa xác thực danh tính mạnh mẽ mà không cần mật khẩu tĩnh."
+    },
+    {
+      "id": 176,
+      "category": "Operations & Security",
+      "difficulty": "intermediate",
+      "question": "Tại sao trên môi trường Production, khi sử dụng cơ chế xác thực **SASL/SCRAM-SHA-512**, ta BẮT BUỘC phải cấu hình giao thức bảo mật là **`SASL_SSL`** thay vì `SASL_PLAINTEXT`?",
+      "options": [
+        "Vì Kafka Broker sẽ từ chối khởi động nếu thấy cấu hình `SASL_PLAINTEXT`",
+        "Vì `SASL_PLAINTEXT` không hỗ trợ phân quyền bằng Kafka ACLs",
+        "Vì `SASL_PLAINTEXT` không tương thích với thuật toán nén LZ4",
+        "Vì `SASL_PLAINTEXT` chỉ bảo vệ bước bắt tay xác thực ban đầu, còn toàn bộ dữ liệu nghiệp vụ trao đổi sau đó đi qua mạng ở dạng văn bản thuần (plaintext), dễ bị nghe lén hoặc tấn công xen giữa (MITM)"
+      ],
+      "answer": 3,
+      "explanation": "Xác thực (Authentication) và Mã hóa đường truyền (Encryption in Transit) là hai lớp độc lập. Luôn phải bọc lớp TLS (`SASL_SSL`) bên dưới SASL để bảo vệ toàn bộ dữ liệu lưu thông trên mạng."
+    },
+    {
+      "id": 177,
+      "category": "Operations & Security",
+      "difficulty": "intermediate",
+      "question": "Ưu điểm nổi bật của việc sử dụng **SASL/OAUTHBEARER** (hoặc AWS MSK IAM) so với **SASL/SCRAM** tĩnh khi vận hành hàng trăm microservice kết nối vào Kafka Cluster là gì?",
+      "options": [
+        "Xác thực bằng token ngắn hạn được cấp và tự động xoay vòng từ Identity Provider trung tâm (Keycloak, Okta, Cloud IAM), loại bỏ rủi ro lộ mật khẩu tĩnh dài hạn và hỗ trợ thu hồi quyền tập trung tức thì",
+        "Không cần bật TLS mã hóa đường truyền nữa",
+        "Tăng thông lượng ghi của Producer lên gấp 5 lần",
+        "Tự động tạo Schema Avro cho mọi microservice"
+      ],
+      "answer": 0,
+      "explanation": "Quản lý và xoay vòng thủ công hàng trăm cặp username/password SCRAM rất dễ sai sót. OAUTHBEARER / IAM tích hợp mượt với hệ sinh thái định danh doanh nghiệp và nguyên tắc Zero-Trust dùng credential ngắn hạn."
+    },
+    {
+      "id": 178,
+      "category": "Operations & Security",
+      "difficulty": "basic",
+      "question": "Theo nguyên tắc quyền tối thiểu (**Least Privilege**), khi cấp Kafka ACL cho một microservice chỉ có nhiệm vụ đọc Topic `orders` thuộc Consumer Group `invoice-svc`, bộ quyền nào là chuẩn xác nhất?",
+      "options": [
+        "Cấp quyền `ALL` trên tài nguyên `CLUSTER` và toàn bộ Topic `*`",
+        "Cấp quyền `READ` và `DESCRIBE` trên Topic `orders`, kết hợp quyền `READ` trên Group `invoice-svc` (không cấp `WRITE`, `DELETE` hay quyền quản trị cụm)",
+        "Chỉ cấp quyền `WRITE` trên Topic `orders`",
+        "Đưa tài khoản `invoice-svc` vào danh sách `super.users` của Broker"
+      ],
+      "answer": 1,
+      "explanation": "Consumer chỉ cần `READ` + `DESCRIBE` trên Topic đích và `READ` trên đúng `group.id` của mình để tham gia nhóm và commit offset. Tránh tuyệt đối việc dùng wildcard `*` hay cấp quyền dư thừa `WRITE`/`DELETE`."
+    },
+    {
+      "id": 179,
+      "category": "Operations & Security",
+      "difficulty": "advanced",
+      "question": "Khi sử dụng **Prefixed ACL** (`--resource-pattern-type prefixed --topic payments.`) cho đội phát triển thanh toán, lợi ích và rủi ro bảo mật cần kiểm soát chặt chẽ nhất là gì?",
+      "options": [
+        "Lợi ích là mã hóa dữ liệu nhanh hơn; rủi ro là làm tăng độ trễ Rebalance",
+        "Prefixed ACL chỉ áp dụng cho tối đa 5 Topic đầu tiên khớp tiền tố",
+        "Lợi ích là tự động bao phủ mọi Topic mới mang tiền tố `payments.` mà không phải cấp lại ACL thủ công; rủi ro là nếu không có quy ước đặt tên chặt chẽ, một Topic nhạy cảm mới tạo trùng tiền tố (ví dụ `payments.audit.secrets`) sẽ vô tình bị mở quyền truy cập",
+        "Prefixed ACL ghi đè và vô hiệu hóa tất cả các luật `DENY` ACL đã thiết lập trước đó"
+      ],
+      "answer": 2,
+      "explanation": "Trong Kafka Authorizer, luật `DENY` luôn có độ ưu tiên cao hơn `ALLOW`, nhưng Prefixed ACL mở quyền theo tiền tố đòi hỏi kỷ luật đặt tên namespace nghiêm ngặt (ví dụ `<domain>.<team>.<sensitivity>.<event>`) để tránh rò rỉ quyền ngoài ý muốn."
+    },
+    {
+      "id": 180,
+      "category": "Operations & Security",
+      "difficulty": "intermediate",
+      "question": "Làm thế nào để xoay vòng chứng chỉ TLS (**Certificate Rotation**) sắp hết hạn trên cụm Kafka Production mà đạt **Zero-Downtime** (không cần khởi động lại tiến trình JVM Broker)?",
+      "options": [
+        "Xóa trực tiếp file keystore cũ rồi tắt đồng loạt tất cả Broker trong 5 phút",
+        "Tạm thời chuyển toàn bộ cụm về `PLAINTEXT` rồi mới thay chứng chỉ mới",
+        "Kafka không hỗ trợ thay chứng chỉ khi đang chạy; bắt buộc phải dựng một cụm mới hoàn toàn",
+        "Sử dụng cơ chế **Dynamic Broker Config** (`kafka-configs.sh --alter` cập nhật `ssl.keystore.location`/`password` hoặc công cụ như Strimzi/cert-manager) để Broker nạp nóng chứng chỉ mới cho các kết nối tiếp theo mà không cần restart"
+      ],
+      "answer": 3,
+      "explanation": "Từ Kafka 1.1+, nhiều cấu hình SSL keystore/truststore là thuộc tính động (`cluster-wide` hoặc `per-broker`). Khi file chứng chỉ mới được cập nhật và kích hoạt qua `kafka-configs.sh`, Broker tự xác thực và nạp mới hoàn toàn êm ái không gián đoạn."
+    },
+    {
+      "id": 181,
+      "category": "Operations & Security",
+      "difficulty": "advanced",
+      "question": "Khi kích hoạt Kafka Authorizer với chế độ Deny-by-Default (`allow.everyone.if.no.acl.found=false`), tại sao định danh (Principal) của chính các Broker giao tiếp nội bộ phải được khai báo trong **`super.users`** (hoặc cấp tường minh `CLUSTER_ACTION`)?",
+      "options": [
+        "Vì Broker cần quyền `CLUSTER_ACTION` để thực hiện nhân bản dữ liệu (Replication) và trao đổi trạng thái với KRaft Controller; nếu thiếu quyền này, chính Authorizer sẽ chặn giao tiếp liên-Broker làm tê liệt toàn cụm",
+        "Vì `super.users` giúp Broker bỏ qua bước kiểm tra tổng kiểm (CRC32) của bản ghi",
+        "Vì chỉ các tài khoản trong `super.users` mới được phép lưu dữ liệu vào Page Cache",
+        "Vì KRaft không hỗ trợ xác thực mTLS nếu không bật `super.users` cho tất cả Consumer"
+      ],
+      "answer": 0,
+      "explanation": "Một lỗi chết người khi mới bật ACL trên cụm là quên khai báo Principal của Broker (ví dụ `User:CN=kafka-broker`) vào `super.users`, dẫn đến các Broker tự từ chối lệnh Fetch replication của nhau và toàn bộ cụm lập tức xuất hiện `UnderReplicatedPartitions`."
+    },
+    {
+      "id": 182,
+      "category": "Operations & Security",
+      "difficulty": "intermediate",
+      "question": "Một Kafka Broker chạy dưới dạng dịch vụ `systemd` trên Linux bị crash trong giờ cao điểm với lỗi `java.io.IOException: Too many open files`, dù kỹ sư đã sửa tăng `nofile` trong `/etc/security/limits.conf`. Nguyên nhân và cách khắc phục đúng là gì?",
+      "options": [
+        "Do ổ đĩa bị phân mảnh; cần chạy chống phân mảnh đĩa",
+        "`systemd` bỏ qua cấu hình trong `/etc/security/limits.conf` cho các service unit; phải khai báo trực tiếp `LimitNOFILE=128000` (hoặc cao hơn) trong file unit `kafka.service` (hoặc drop-in override), sau đó chạy `systemctl daemon-reload` và restart Broker",
+        "Do phiên bản Java 17 giới hạn cứng 1024 file mở",
+        "Cần giảm `num.io.threads` xuống 1 để giảm số file mở"
+      ],
+      "answer": 1,
+      "explanation": "Đây là bẫy Linux cực kỳ hay gặp trên Production! Các dịch vụ quản lý bởi `systemd` lấy giới hạn tài nguyên từ chính file unit (`LimitNOFILE`), không đọc PAM `limits.conf`. Có thể kiểm chứng thực tế bằng `cat /proc/<kafka_pid>/limits`."
+    },
+    {
+      "id": 183,
+      "category": "Operations & Security",
+      "difficulty": "basic",
+      "question": "Tại sao cấu hình **`auto.create.topics.enable=false`** được coi là yêu cầu bắt buộc trên mọi cụm Kafka Production?",
+      "options": [
+        "Để tăng tốc độ đọc của Consumer lên gấp đôi",
+        "Để ngăn chặn KRaft tự động tạo internal topic `__cluster_metadata`",
+        "Để ngăn một ứng dụng gõ sai tên Topic vô tình sinh ra hàng loạt Topic rác với cấu hình mặc định không đạt chuẩn (như 1 Partition, RF=1 hoặc retention sai), ép mọi Topic phải được tạo qua quy trình kiểm soát/IaC",
+        "Để giảm dung lượng bộ nhớ JVM Heap của Broker"
+      ],
+      "answer": 2,
+      "explanation": "Chỉ cần một dev gõ nhầm `order.events` thay vì `orders.events`, nếu bật `auto.create.topics.enable=true`, Kafka sẽ âm thầm tạo topic mới và nuốt trọn dữ liệu vào đó mà không có Consumer nào đọc — gây mất dữ liệu sản xuất rất khó phát hiện."
+    },
+    {
+      "id": 184,
+      "category": "Operations & Security",
+      "difficulty": "basic",
+      "question": "Khi triển khai và vận hành Apache Kafka trên Kubernetes theo mô hình **GitOps / Infrastructure as Code**, Operator mã nguồn mở phổ biến nhất (thuộc CNCF) cho phép khai báo Cluster, Topic và User ACL bằng Custom Resource Definitions (`Kafka`, `KafkaTopic`, `KafkaUser`) là gì?",
+      "options": [
+        "Cert-Manager Operator",
+        "Argo Rollouts",
+        "Cilium Hubble",
+        "**Strimzi Kafka Operator**"
+      ],
+      "answer": 3,
+      "explanation": "Strimzi là tiêu chuẩn vàng để chạy Kafka chuẩn Production trên Kubernetes, tự động hóa KRaft mode, xoay vòng chứng chỉ TLS, quản lý Topic/ACL dạng khai báo YAML, tích hợp sẵn Cruise Control và Prometheus JMX Exporter."
+    },
+    {
+      "id": 185,
+      "category": "Operations & Security",
+      "difficulty": "advanced",
+      "question": "Một Kafka Broker gặp sự cố khẩn cấp **ổ đĩa lưu log đạt 100% (Disk Full)** khiến tiến trình Broker crash và không thể khởi động lại. Hành động ứng cứu nào sau đây là an toàn và đúng kỹ thuật nhất?",
+      "options": [
+        "Mở rộng ngay dung lượng ổ đĩa/volume (ví dụ tăng kích thước EBS/PV và `xfs_growfs`) hoặc tạm thời giảm `retention.ms`/`retention.bytes` của các Topic ít quan trọng qua cụm đang sống để Broker tự dọn segment ngay khi bật lại; tránh tự ý `rm -rf` bừa bãi file segment đang hoạt động làm hỏng log/metadata",
+        "Xóa toàn bộ thư mục `__cluster_metadata-0` để lấy lại không gian trống ngay lập tức",
+        "Bật `unclean.leader.election.enable=true` rồi xóa thư mục `__consumer_offsets`",
+        "Đặt `log.retention.bytes=0` cho toàn bộ các Topic trên cụm"
+      ],
+      "answer": 0,
+      "explanation": "Trên hạ tầng Cloud/K8s, mở rộng phân vùng đĩa trực tiếp (resize PV/EBS + grow filesystem) là cách an toàn tuyệt đối không mất một bản ghi nào. Nếu bị giới hạn ổ vật lý không thể mở rộng, chỉ được phép cắt gọn cẩn trọng theo quy trình chuẩn hoặc hạ retention các topic không trọng yếu."
+    },
+    {
+      "id": 186,
+      "category": "Operations & Security",
+      "difficulty": "intermediate",
+      "question": "Bạn đã nâng `max.request.size` trên Producer và `message.max.bytes` trên Broker lên `5 MB`, nhưng Producer gửi bản ghi `3 MB` vào Topic `invoices` vẫn nhận lỗi **`RecordTooLargeException`**. Nguyên nhân tinh vi nhất cần kiểm tra là gì?",
+      "options": [
+        "Do Consumer chưa cấu hình `auto.offset.reset=earliest`",
+        "Cấu hình ghi đè cấp Topic có tên **`max.message.bytes`** trên Topic `invoices` vẫn đang giữ giá trị nhỏ hơn (ví dụ mặc định `1 MB`) — lưu ý tên tham số cấp Topic khác thứ tự từ so với `message.max.bytes` ở cấp Broker!",
+        "Do KRaft Controller giới hạn cứng mọi bản ghi dưới 2 MB",
+        "Do thuật toán nén zstd luôn làm phình to bản ghi gấp đôi"
+      ],
+      "answer": 1,
+      "explanation": "Đây là chi tiết dễ gây nhầm lẫn nổi tiếng trong Kafka: cấp Broker là `message.max.bytes`, cấp Topic là `max.message.bytes`, và còn phải đảm bảo `replica.fetch.max.bytes` trên Broker đủ lớn (>= `max.message.bytes`) để Follower có thể kéo đồng bộ bản ghi lớn đó!"
+    },
+    {
+      "id": 187,
+      "category": "Operations & Security",
+      "difficulty": "advanced",
+      "question": "Tại sao đối với hệ thống tài chính tuân thủ PCI-DSS hoặc GDPR chứa dữ liệu thẻ/PII, việc chỉ bật **TLS mã hóa đường truyền** và **mã hóa ổ đĩa (Disk Encryption at Rest)** trên Kafka Broker vẫn CHƯA đủ để ngăn rò rỉ dữ liệu nội bộ?",
+      "options": [
+        "Vì TLS không hoạt động được trên giao thức TCP của Kafka",
+        "Vì mã hóa ổ đĩa làm vô hiệu hóa hoàn toàn tính năng Log Compaction",
+        "Vì sau khi gói tin qua lớp TLS vào Broker, dữ liệu nằm dạng văn bản rõ trong Page Cache và bất kỳ quản trị viên hạ tầng hoặc Consumer có quyền đọc Topic nào cũng thấy trọn vẹn PII — cần bổ sung **Client-Side Field-Level Encryption (CSFLE)** mã hóa trường nhạy cảm bằng khóa KMS riêng trước khi đẩy lên Kafka",
+        "Vì ổ đĩa mã hóa chỉ bảo vệ dữ liệu trong tối đa 24 giờ"
+      ],
+      "answer": 2,
+      "explanation": "CSFLE (kết hợp Envelope Encryption + KMS) đảm bảo chỉ các microservice được cấp quyền khóa giải mã tương ứng mới đọc được các trường nhạy cảm (như số CMND, số thẻ), đồng thời hỗ trợ tuân thủ quyền được lãng quên (Crypto-shredding cho GDPR) bằng cách hủy khóa mã hóa của người dùng đó."
+    },
+    {
+      "id": 188,
+      "category": "Operations & Security",
+      "difficulty": "basic",
+      "question": "Bộ công cụ CLI tích hợp sẵn nào đi kèm bản phân phối Apache Kafka giúp kỹ sư SRE đo đạc benchmark thông lượng (MB/s, records/sec) và phân vị độ trễ (p50, p95, p99) của cụm mới trước khi go-live Production?",
+      "options": [
+        "`kafka-topics.sh` và `kafka-acls.sh`",
+        "`kafka-storage.sh` và `kafka-features.sh`",
+        "`kafka-dump-log.sh` và `kafka-metadata-shell.sh`",
+        "`kafka-producer-perf-test.sh` và `kafka-consumer-perf-test.sh`"
+      ],
+      "answer": 3,
+      "explanation": "`kafka-producer-perf-test.sh` và `kafka-consumer-perf-test.sh` cho phép giả lập chính xác kích thước bản ghi, mức nén, `acks`, `batch.size` và `linger.ms` để đo giới hạn chịu tải thực tế của phần cứng và cấu hình mạng trước khi nhận lưu lượng thật."
+    },
+    {
+      "id": 189,
+      "category": "Ecosystem (Connect/Streams)",
+      "difficulty": "basic",
+      "question": "Trong cấu hình một **Kafka Connect Sink Connector**, tham số `tasks.max` kiểm soát điều gì và giới hạn song song hữu ích tối đa của nó là bao nhiêu?",
+      "options": [
+        "Số lượng tác vụ (task) chạy song song tối đa; với Sink Connector, mỗi task hoạt động như một Consumer trong cùng nhóm nên số task hữu ích tối đa bằng tổng số Partition của các Topic đầu vào",
+        "Số lượng Worker node tối đa trong cụm Kafka Connect",
+        "Số lượng bản ghi tối đa mà Connector được phép ghi vào Database mỗi giây",
+        "Số lần Connector tự động khởi động lại khi gặp lỗi mạng"
+      ],
+      "answer": 0,
+      "explanation": "Nếu Topic đầu vào chỉ có 6 Partition mà đặt `tasks.max=12`, 6 task còn lại sẽ ở trạng thái nhàn rỗi không nhận được Partition nào (tương tự quy tắc Consumer Group)."
+    },
+    {
+      "id": 190,
+      "category": "Ecosystem (Connect/Streams)",
+      "difficulty": "intermediate",
+      "question": "Khi vận hành một **Kafka Connect Sink Connector** ghi sang Elasticsearch hoặc PostgreSQL, để tránh tình trạng chỉ 1 bản ghi lỗi định dạng (Poison Pill) làm dừng toàn bộ Connector ở trạng thái `FAILED`, tổ hợp cấu hình cách ly lỗi chuẩn là gì?",
+      "options": [
+        "`tasks.max=0` và `errors.log.enable=false`",
+        "`errors.tolerance=all`, khai báo `errors.deadletterqueue.topic.name`, và bật `errors.deadletterqueue.context.headers.enable=true` để đính kèm stacktrace/metadata lỗi vào Header",
+        "`auto.offset.reset=none` và `cleanup.policy=compact`",
+        "`acks=0` và `isolation.level=read_uncommitted`"
+      ],
+      "answer": 1,
+      "explanation": "Mặc định `errors.tolerance=none` sẽ lập tức fail-fast dừng task ngay khi gặp lỗi chuyển đổi/deserialization. Đặt `errors.tolerance=all` kèm DLQ topic và context headers giúp pipeline chạy liên tục đồng thời lưu vết đầy đủ bản ghi hỏng để xử lý sau."
+    },
+    {
+      "id": 191,
+      "category": "Ecosystem (Connect/Streams)",
+      "difficulty": "advanced",
+      "question": "Sự cố Production cực kỳ nguy hiểm nào xảy ra trên máy chủ cơ sở dữ liệu **PostgreSQL** nếu **Debezium Source Connector** bị tắt hoặc chết nhiều ngày mà không giám sát/xử lý **Replication Slot**?",
+      "options": [
+        "PostgreSQL tự động xóa sạch các bảng đang được Debezium theo dõi",
+        "Debezium tự động xóa Replication Slot sau 5 phút nên không có ảnh hưởng gì",
+        "PostgreSQL không thể thu hồi các tập tin WAL (Write-Ahead Log) chưa được Replication Slot tiêu thụ, khiến phân vùng ổ đĩa của Database Server phình to chạm 100% và làm sập toàn bộ PostgreSQL!",
+        "Các truy vấn `SELECT` trên PostgreSQL bị khóa vĩnh viễn"
+      ],
+      "answer": 2,
+      "explanation": "Đây là sự cố kinh điển khi chạy Debezium CDC trên PostgreSQL! Bắt buộc phải giám sát kích thước lag của Replication Slot (qua `pg_replication_slots` + `pg_wal_lsn_diff`), cấu hình ngưỡng an toàn `max_slot_wal_keep_size` trên PostgreSQL 13+ và xóa slot khi ngừng dùng connector."
+    },
+    {
+      "id": 192,
+      "category": "Ecosystem (Connect/Streams)",
+      "difficulty": "intermediate",
+      "question": "Trong Debezium PostgreSQL Connector, tại sao cần bật cơ chế **Heartbeat (`heartbeat.interval.ms` + `heartbeat.action.query`)** khi bảng nghiệp vụ được theo dõi có lưu lượng ghi rất thấp trong khi các bảng khác trong cùng Database lại có lượng ghi khổng lồ?",
+      "options": [
+        "Để giữ kết nối SSH tới máy chủ PostgreSQL không bị timeout",
+        "Để giảm kích thước của mỗi sự kiện Avro xuống một nửa",
+        "Để tự động tăng số lượng Partition trên Kafka Topic đích",
+        "Vì nếu bảng theo dõi không có thay đổi nào, Debezium không thể xác nhận tiến LSN của Replication Slot lên, làm PostgreSQL giữ lại toàn bộ hàng chục GB file WAL phát sinh từ các bảng khác; bảng heartbeat giúp định kỳ đẩy tiến LSN để giải phóng WAL"
+      ],
+      "answer": 3,
+      "explanation": "Một Replication Slot trên PostgreSQL theo dõi dòng WAL của toàn bộ instance DB. Khi các bảng trong whitelist của Debezium im ắng, LSN xác nhận đứng yên dù các bảng ngoài whitelist sinh hàng trăm GB WAL -> cơ chế Heartbeat định kỳ ghi 1 dòng nhỏ vào bảng heartbeat giúp tiến LSN và tránh đầy đĩa DB."
+    },
+    {
+      "id": 193,
+      "category": "Ecosystem (Connect/Streams)",
+      "difficulty": "advanced",
+      "question": "Một ứng dụng **Kafka Streams** có State Store (RocksDB) dung lượng 20 GB chạy trên Kubernetes bị mất tới 15 phút downtime mỗi lần 1 Pod restart vì phải đọc lại toàn bộ Changelog Topic để dựng lại trạng thái. Cấu hình nào giúp rút ngắn thời gian chuyển giao xuống chỉ còn vài giây?",
+      "options": [
+        "Bật **Standby Replicas** (`num.standby.replicas=1` hoặc `2`) kết hợp lưu `state.dir` trên Persistent Volume (PVC) để luôn có sẵn bản sao RocksDB nóng trên Pod khác sẵn sàng tiếp quản ngay khi Rebalance",
+        "Tắt hoàn toàn Changelog Topic của State Store",
+        "Đặt `processing.guarantee=at_least_once` và xóa RocksDB mỗi 5 phút",
+        "Tăng `max.poll.records` lên 50,000"
+      ],
+      "answer": 0,
+      "explanation": "Standby Replicas liên tục duy trì bản sao cập nhật gần như thời gian thực của State Store trên các instance dự phòng. Khi Pod Active gặp sự cố, Kafka Streams (với Cooperative Rebalancing + Warmup Replicas) chuyển giao gần như tức thì sang instance đã có sẵn dữ liệu nóng."
+    },
+    {
+      "id": 194,
+      "category": "Ecosystem (Connect/Streams)",
+      "difficulty": "intermediate",
+      "question": "Trong ứng dụng **Kafka Streams**, việc thiết lập cấu hình **`processing.guarantee=exactly_once_v2`** tự động kích hoạt tổ hợp đảm bảo nào bên dưới?",
+      "options": [
+        "Chỉ bật `enable.idempotence=true` trên Producer mà không dùng Transaction",
+        "Tự động bật Transactional Producer EOS v2, đặt `isolation.level=read_committed` cho Consumer nội bộ, và đảm bảo tính nguyên tử giữa cập nhật State Store/Changelog, phát bản ghi ra Output Topic và commit Input Offset",
+        "Tự động chuyển mọi KTable thành GlobalKTable",
+        "Vô hiệu hóa hoàn toàn cơ chế lưu trữ đĩa của RocksDB"
+      ],
+      "answer": 1,
+      "explanation": "Chỉ với một dòng cấu hình `processing.guarantee=exactly_once_v2`, Kafka Streams tự điều phối toàn bộ giao dịch Kafka Transactions (EOS v2) để ngay cả khi ứng dụng crash giữa lúc cập nhật tổng hợp và ghi kết quả, không có bản ghi nào bị tính hai lần hay mất sót."
+    },
+    {
+      "id": 195,
+      "category": "Ecosystem (Connect/Streams)",
+      "difficulty": "advanced",
+      "question": "Trong Kafka Streams, thiết lập **Grace Period (`TimeWindows.ofSizeAndGrace(...)`)** trên các phép tổng hợp theo cửa sổ thời gian (Windowed Aggregation) giải quyết bài toán thực tế nào?",
+      "options": [
+        "Cho phép Broker trì hoãn xóa file log thêm một khoảng thời gian sau khi hết `retention.ms`",
+        "Cho phép Consumer bỏ qua lỗi `DeserializationException` trong khoảng thời gian đầu khởi động",
+        "Xác định khoảng thời gian chấp nhận các **sự kiện đến trễ (Late-Arriving Events)** dựa trên Event Time sau khi cửa sổ đã kết thúc; mọi sự kiện trễ vượt quá Grace Period sẽ bị loại bỏ thay vì mở lại cửa sổ mãi mãi",
+        "Tạm hoãn việc bầu chọn Leader của KRaft trong thời gian nâng cấp cụm"
+      ],
+      "answer": 2,
+      "explanation": "Trong thực tế (đặc biệt ứng dụng di động mất sóng rồi kết nối lại), sự kiện có thể đến trễ vài phút so với Event Time thực của nó. Grace Period cho phép cân bằng giữa độ chính xác dữ liệu (chờ sự kiện trễ) và độ trễ phát kết quả cuối cùng (khi kết hợp `suppress()`)."
+    },
+    {
+      "id": 196,
+      "category": "Ecosystem (Connect/Streams)",
+      "difficulty": "basic",
+      "question": "Theo chuẩn **Confluent Wire Format** khi dùng Schema Registry với Avro/Protobuf, 5 byte đầu tiên của mỗi Kafka message payload chứa thông tin gì?",
+      "options": [
+        "5 ký tự đầu tiên của tên Topic đích",
+        "Toàn bộ định nghĩa JSON Schema được nén bằng GZIP",
+        "Giá trị Partition ID và Offset của bản ghi",
+        "1 Magic Byte (`0x00`) theo sau bởi 4 byte lưu **Schema ID** dạng số nguyên (big-endian), giúp Consumer tra cứu và cache đúng phiên bản schema mà không phải lặp lại toàn bộ văn bản schema trong từng bản ghi"
+      ],
+      "answer": 3,
+      "explanation": "Chỉ tốn đúng 5 byte overhead cho mỗi message thay vì hàng trăm/nghìn byte văn bản schema (hoặc tên trường lặp lại như JSON), Wire Format giúp tối ưu vượt trội băng thông mạng và dung lượng lưu trữ."
+    },
+    {
+      "id": 197,
+      "category": "Ecosystem (Connect/Streams)",
+      "difficulty": "intermediate",
+      "question": "Trong Schema Registry, khi nào kỹ sư nên chuyển Subject Name Strategy từ mặc định **`TopicNameStrategy`** sang **`TopicRecordNameStrategy`**?",
+      "options": [
+        "Khi cần chứa nhiều loại sự kiện có cấu trúc schema khác nhau trong **cùng một Topic** (ví dụ `OrderCreated`, `OrderPaid`, `OrderShipped` cùng ghi vào Topic `orders.lifecycle` theo `order_id` để đảm bảo tuyệt đối thứ tự thời gian giữa các loại sự kiện)",
+        "Khi muốn tắt hoàn toàn cơ chế kiểm tra tính tương thích schema",
+        "Khi Topic chỉ lưu trữ dữ liệu dạng chuỗi văn bản thuần không có schema",
+        "Khi muốn chia một bản ghi duy nhất ra ghi vào nhiều Topic khác nhau"
+      ],
+      "answer": 0,
+      "explanation": "`TopicNameStrategy` áp 1 subject duy nhất `<topic>-value` (tức 1 schema tiến hóa duy nhất cho cả Topic). `TopicRecordNameStrategy` đặt tên subject theo `<topic>-<RecordName>`, cho phép đa hình nhiều loại sự kiện trong cùng 1 Topic mà vẫn kiểm tra tương thích chặt chẽ cho từng loại."
+    },
+    {
+      "id": 198,
+      "category": "Ecosystem (Connect/Streams)",
+      "difficulty": "advanced",
+      "question": "Một Pod chạy ứng dụng **Kafka Streams** có trạng thái trên Kubernetes liên tục bị **OOMKilled (`Exit Code 137`)**, mặc dù biểu đồ Grafana cho thấy JVM Heap chỉ sử dụng khoảng 50% mức `-Xmx`. Nguyên nhân gốc rễ phổ biến nhất là gì?",
+      "options": [
+        "Do Kafka Broker gửi nhầm các bản ghi nén bị lỗi vào Pod",
+        "**RocksDB** (cơ sở dữ liệu nhúng của State Store) cấp phát **Native / Off-Heap Memory** (Block Cache, Write Buffers, Index/Filter blocks) thông qua JNI nằm hoàn toàn bên ngoài JVM Heap -> tổng `JVM Heap + RocksDB Off-Heap` vượt trần Kubernetes memory limit! Cần giới hạn bộ nhớ RocksDB bằng `RocksDBConfigSetter` (`WriteBufferManager` + shared `LRUCache`)",
+        "Do `CooperativeStickyAssignor` làm rò rỉ bộ nhớ JVM Heap",
+        "Do `enable.auto.commit=false` giữ toàn bộ Topic trong JVM Heap"
+      ],
+      "answer": 1,
+      "explanation": "Đây là sự cố vận hành Kafka Streams kinh điển nhất trên Container/K8s! Mỗi Partition tạo ra một thực thể RocksDB riêng — nếu có hàng chục Partition và nhiều State Store, bộ nhớ off-heap của RocksDB cộng dồn rất nhanh và kích hoạt Linux OOM Killer dù Heap vẫn còn dư."
+    },
+    {
+      "id": 199,
+      "category": "Ecosystem (Connect/Streams)",
+      "difficulty": "intermediate",
+      "question": "Khi xây dựng một State Store / KTable trong **Kafka Streams** lưu trữ trạng thái theo từng phiên giao dịch hoặc mã đơn hàng mới liên tục phát sinh (số lượng Key tăng vô hạn theo thời gian), rủi ro dài hạn nào sẽ xảy ra nếu không dọn dẹp Key cũ?",
+      "options": [
+        "Kafka Streams sẽ tự động xóa sạch toàn bộ State Store sau mỗi 24 giờ",
+        "Producer sẽ không thể gửi thêm sự kiện có Key mới vào Topic đầu vào",
+        "Dung lượng RocksDB trên đĩa cục bộ và Changelog Topic sẽ phình to vô hạn gây đầy đĩa, suy giảm hiệu năng tra cứu và kéo dài thời gian khôi phục trạng thái; cần dùng Windowed Store có retention hoặc gửi bản ghi Tombstone (qua Punctuator) để xóa các Key đã hết hạn",
+        "Ứng dụng tự động chuyển đổi KTable sang KStream để tiết kiệm đĩa"
+      ],
+      "answer": 2,
+      "explanation": "Khác với Windowed Store có cơ chế tự cắt bỏ các cửa sổ quá `retention`, một Key-Value Store (KTable) tiêu chuẩn lưu vĩnh viễn mọi Key từng gặp cho đến khi nhận được bản ghi Tombstone (`value = null`). Không lập chiến lược dọn dẹp Key hết hạn là quả bom nổ chậm về dung lượng đĩa."
+    },
+    {
+      "id": 200,
+      "category": "Ecosystem (Connect/Streams)",
+      "difficulty": "advanced",
+      "question": "Trong kịch bản chuyển đổi thảm họa (**Disaster Recovery Failover**) sử dụng **MirrorMaker 2** từ Cluster Primary (Singapore) sang Cluster DR (Tokyo), tại sao ứng dụng Consumer KHÔNG thể lấy trực tiếp con số committed offset cũ của Cluster Primary để chạy trên Cluster DR mà phải thông qua **`MirrorCheckpointConnector`** (`sync.group.offsets.enabled=true` hoặc `RemoteClusterUtils.translateOffsets()`)?",
+      "options": [
+        "Vì Cluster DR sử dụng định dạng số nguyên 32-bit còn Cluster Primary dùng 64-bit",
+        "Vì MirrorMaker 2 mã hóa toàn bộ số offset nên Consumer không đọc được",
+        "Vì trên Cluster DR mọi Consumer bắt buộc phải đọc lại từ offset 0",
+        "Vì offset vật lý của cùng một bản ghi trên Cluster Primary và Cluster DR **không giống nhau 1-1** (do khác biệt thời điểm bắt đầu nhân bản, retention, compaction hoặc các transaction bị abort); `MirrorCheckpointConnector` liên tục ánh xạ và dịch chính xác offset tương đương giữa hai cụm"
+      ],
+      "answer": 3,
+      "explanation": "Offset chỉ có ý nghĩa cục bộ trong phạm vi một Cluster cụ thể. `MirrorCheckpointConnector` phát hành các bản ghi checkpoint chứa cặp `(upstream_offset -> downstream_offset)` và tự động đồng bộ nhóm offset đã dịch sang Cluster DR, giúp Consumer failover tiếp tục đọc đúng điểm dừng với độ trùng lặp tối thiểu."
     }
   ]
 }

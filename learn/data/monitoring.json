@@ -5,6 +5,202 @@
   "icon": "📊",
   "category": "Observability",
   "description": "Giám sát toàn diện hệ thống production với 3 trụ cột Metrics, Logs, Traces: Prometheus, PromQL, Grafana, Alertmanager, Loki/ELK, OpenTelemetry và SRE Golden Signals.",
+  "overview": {
+    "intro": [
+      "Trong kỷ nguyên microservices, Kubernetes và kiến trúc cloud-native phân tán, **Monitoring** truyền thống (chỉ đặt ngưỡng cố định như CPU > 85% hay đĩa đầy) không còn đủ để giải mã các sự cố phức tạp xảy ra giữa hàng trăm dịch vụ giao tiếp bất đồng bộ. **Monitoring & Observability** hiện đại giải quyết bài toán này bằng cách hợp nhất **3 trụ cột dữ liệu (Metrics, Logs, Traces)** — cùng trụ cột thứ tư đang lên là **Continuous Profiling** — giúp kỹ sư không chỉ phát hiện *cái gì đang hỏng* (known unknowns) mà còn truy ngược được *tại sao nó hỏng* (unknown unknowns) trực tiếp từ dữ liệu telemetry mà không phải vá code để gắn thêm log.",
+      "Trong kiến trúc DevOps và SRE chuẩn production, hệ thống Observability đóng vai trò là **hệ thần kinh trung ương và vòng lặp phản hồi (feedback loop)** cho toàn bộ vòng đời phần mềm: từ xác thực tự động các đợt phát hành Canary/Blue-Green trong CI/CD, quản trị độ tin cậy bằng **SLI / SLO / Error Budget**, kích hoạt cảnh báo thông minh chống mệt mỏi trực ca (alert fatigue), cho đến tối ưu hiệu năng, hoạch định năng lực (capacity planning) và cung cấp bằng chứng định lượng cho các buổi **Blameless Postmortem** nhằm liên tục rút ngắn **MTTD** và **MTTR**."
+    ],
+    "diagram": {
+      "title": "Sơ đồ liên kết kiến thức & luồng hoạt động của Monitoring & Observability",
+      "subtitle": "Bấm vào từng khối để xem mối quan hệ giữa các thành phần và nhảy nhanh đến chương lí thuyết tương ứng.",
+      "nodes": [
+        {
+          "id": "apps-infra",
+          "label": "Apps & Infra",
+          "sub": "K8s, Pods & Hosts",
+          "icon": "🖥️",
+          "accent": "gray",
+          "row": 0,
+          "col": 0,
+          "sectionId": "production-scaling-sre",
+          "relation": "Nguồn phát sinh toàn bộ telemetry: ứng dụng xuất metrics (/metrics), structured JSON logs (stdout) và spans (OTLP); hạ tầng Kubernetes/Node cung cấp dữ liệu cAdvisor, kube-state-metrics và node_exporter cho lớp thu thập phía sau."
+        },
+        {
+          "id": "exporters-otel",
+          "label": "Exporters & OTel",
+          "sub": "Collect & OTLP Agent",
+          "icon": "🔌",
+          "accent": "blue",
+          "row": 0,
+          "col": 1,
+          "sectionId": "prometheus-architecture",
+          "relation": "Lớp thu thập và chuẩn hóa dữ liệu: Prometheus Exporters (node, blackbox, postgres) phơi bày metrics để scrape, trong khi OpenTelemetry Collector / Grafana Alloy gom OTLP metrics & traces, lọc PII, batch và đẩy tới TSDB cùng backend tracing."
+        },
+        {
+          "id": "prometheus-tsdb",
+          "label": "Prometheus TSDB",
+          "sub": "Time-Series & PromQL",
+          "icon": "🔥",
+          "accent": "amber",
+          "row": 0,
+          "col": 2,
+          "sectionId": "prometheus-metrics-promql",
+          "relation": "Lưu trữ chuỗi thời gian tốc độ cao (WAL, Head Block, immutable blocks) và mở rộng dài hạn qua Thanos/Mimir. Cung cấp PromQL, Recording Rules cho Grafana hiển thị và đánh giá Alerting Rules để bắn cảnh báo sang Alertmanager."
+        },
+        {
+          "id": "grafana-dashboards",
+          "label": "Grafana Dashboards",
+          "sub": "Panels & Correlation",
+          "icon": "📊",
+          "accent": "green",
+          "row": 0,
+          "col": 3,
+          "sectionId": "grafana-visualization",
+          "relation": "Mặt phẳng trực quan hóa hợp nhất cả 3 trụ cột: truy vấn PromQL từ Prometheus, LogQL/ES từ Logs và TraceQL từ Tempo; liên kết liền mạch Metrics → Traces → Logs nhờ Exemplars và Derived Fields (`trace_id`)."
+        },
+        {
+          "id": "sli-slo-goals",
+          "label": "SLI / SLO Goals",
+          "sub": "Golden Signals & SRE",
+          "icon": "🎯",
+          "accent": "purple",
+          "row": 1,
+          "col": 0,
+          "sectionId": "observability-foundations",
+          "relation": "Kim chỉ nam định nghĩa hệ thống 'khỏe mạnh' theo trải nghiệm người dùng (Four Golden Signals, RED/USE). Chuyển hóa thành các biểu đồ Error Budget trên Grafana và quy tắc Multi-Window Multi-Burn-Rate đẩy tới Alertmanager."
+        },
+        {
+          "id": "logs-loki-elk",
+          "label": "Logs (Loki / ELK)",
+          "sub": "JSON Logs & LogQL",
+          "icon": "📜",
+          "accent": "blue",
+          "row": 1,
+          "col": 1,
+          "sectionId": "centralized-logging",
+          "relation": "Thu thập structured logs từ Apps & Infra thông qua Fluent Bit / Grafana Alloy, lưu trữ tập trung trên Loki (chỉ index labels + chunk trên Object Storage) hoặc ELK/OpenSearch, rồi tích hợp trực tiếp vào Grafana để truy vấn chi tiết lỗi."
+        },
+        {
+          "id": "traces-tempo",
+          "label": "Traces (Tempo)",
+          "sub": "Spans & Trace Context",
+          "icon": "🧵",
+          "accent": "purple",
+          "row": 1,
+          "col": 2,
+          "sectionId": "distributed-tracing-otel",
+          "relation": "Nhận các span có gắn W3C `traceparent` từ Exporters & OTel Collector (có thể qua Tail-based Sampling), lưu nén rẻ trên Object Storage (Grafana Tempo) và liên kết ngược vào Grafana để mổ xẻ nút thắt độ trễ giữa các microservices."
+        },
+        {
+          "id": "alertmanager",
+          "label": "Alertmanager",
+          "sub": "Route, Group & Page",
+          "icon": "🚨",
+          "accent": "red",
+          "row": 1,
+          "col": 3,
+          "sectionId": "alerting-alertmanager",
+          "relation": "Tiếp nhận cảnh báo bắn ra từ Prometheus và các rule SLO burn-rate; thực hiện khử trùng lặp HA (gossip), Grouping gom nhóm, Inhibition ức chế cảnh báo dây chuyền, Silence khi bảo trì và định tuyến tới PagerDuty/Slack đúng đội trực."
+        }
+      ],
+      "edges": [
+        {
+          "from": "apps-infra",
+          "to": "exporters-otel",
+          "label": "scrape / push"
+        },
+        {
+          "from": "exporters-otel",
+          "to": "prometheus-tsdb",
+          "label": "metrics / OTLP"
+        },
+        {
+          "from": "prometheus-tsdb",
+          "to": "grafana-dashboards",
+          "label": "PromQL / rules"
+        },
+        {
+          "from": "apps-infra",
+          "to": "logs-loki-elk",
+          "label": "stdout JSON logs"
+        },
+        {
+          "from": "logs-loki-elk",
+          "to": "grafana-dashboards",
+          "label": "LogQL / ES"
+        },
+        {
+          "from": "exporters-otel",
+          "to": "traces-tempo",
+          "label": "spans / context"
+        },
+        {
+          "from": "traces-tempo",
+          "to": "grafana-dashboards",
+          "label": "TraceQL / links"
+        },
+        {
+          "from": "prometheus-tsdb",
+          "to": "alertmanager",
+          "label": "route & notify"
+        },
+        {
+          "from": "sli-slo-goals",
+          "to": "alertmanager",
+          "label": "error budget"
+        },
+        {
+          "from": "sli-slo-goals",
+          "to": "grafana-dashboards",
+          "label": "SLO burn rate"
+        }
+      ]
+    },
+    "useCases": {
+      "whenToUse": [
+        "**Hệ thống Microservices & Kubernetes động**: Pod tự sinh/hủy liên tục (ephemeral workloads) khiến giám sát IP tĩnh thất bại; cần Kubernetes Service Discovery, cAdvisor, `kube-state-metrics` và Distributed Tracing để theo dõi luồng gọi chéo giữa hàng chục service.",
+        "**Quản trị độ tin cậy theo cam kết dịch vụ (SRE & SLO)**: Khi doanh nghiệp cần đo lường định lượng trải nghiệm khách hàng (Availability 99.95%, P99 < 300ms), áp dụng Error Budget và cảnh báo Multi-Window Multi-Burn-Rate thay vì các alert hạ tầng gây nhiễu.",
+        "**Chẩn đoán nút thắt hiệu năng & sự cố đuôi dài (Tail Latency)**: Khi P99 tăng đột biến nhưng CPU trung bình vẫn thấp; kết hợp Prometheus Histogram + Exemplars + Grafana Tempo + Loki `trace_id` giúp khoanh vùng đúng truy vấn SQL chậm, CPU throttling hoặc retry storm trong vài phút.",
+        "**Triển khai Progressive Delivery & Automated Rollback**: Tích hợp PromQL (error rate, P99 latency) vào Argo Rollouts hoặc Flagger để tự động thúc đẩy hoặc rollback bản Canary ngay khi phát hiện suy giảm chất lượng thực tế.",
+        "**Vận hành đa cụm (Multi-Cluster) & đa nhóm (Multi-Tenant)**: Khi công ty mở rộng lên hàng chục cluster ở nhiều region, sử dụng kiến trúc Prometheus Agent / `remote_write` kết hợp Grafana Mimir, Thanos, Loki và Tempo trên Object Storage để tập trung quan sát toàn cục."
+      ],
+      "whenNotToUse": [
+        "**Ứng dụng nhỏ đơn khối hoặc website tĩnh ít biến động**: Dựng trọn bộ stack Prometheus + Thanos/Mimir + Loki + Tempo + OTel Collector cho 1–2 VM nhỏ sẽ tạo gánh nặng vận hành (toil) và chi phí tài nguyên cao hơn cả hệ thống chính; dịch vụ managed nhẹ (CloudWatch, Datadog starter hoặc uptime check đơn giản) phù hợp hơn.",
+        "**Dùng Prometheus TSDB làm kho phân tích nghiệp vụ (BI) hoặc sổ cái thanh toán**: Prometheus đánh đổi độ chính xác tuyệt đối lấy tốc độ (nội suy `rate`/`increase`, xấp xỉ histogram) và vỡ bộ nhớ khi gặp nhãn high-cardinality (`user_id`, `order_id`). Dữ liệu sự kiện chính xác tuyệt đối cần lưu vào PostgreSQL, ClickHouse hoặc Data Warehouse.",
+        "**Đánh chỉ mục toàn văn (Full-text Index) bằng Elasticsearch cho khối lượng log khổng lồ ít truy vấn**: Nếu 95% log chỉ để lưu trữ tuân thủ (compliance) hoặc tìm theo nhãn cơ bản + `trace_id`, dùng ELK sẽ tốn gấp 3–5 lần chi phí RAM/SSD so với Grafana Loki kết hợp Object Storage.",
+        "**Cảnh báo trực ca (Paging) chỉ dựa trên ngưỡng tài nguyên thô**: Không nên dựng hàng trăm alert kiểu `CPU > 80%` hay `RAM > 85%` đánh thức kỹ sư lúc 3 giờ sáng khi người dùng không hề bị ảnh hưởng — hãy chuyển thành ticket bảo trì hoặc điều tra qua SLO."
+      ],
+      "realWorldScenarios": [
+        "**Sàn Thương mại điện tử xử lý Flash Sale (100k RPS)**: Prometheus + Native Histograms phát hiện P99 API Checkout vọt từ 180ms lên 2.4s. SRE click trực tiếp vào điểm Exemplar trên Grafana để nhảy sang Trace trong Tempo, phát hiện span gọi Redis bị timeout do connection pool bão hòa, rồi mở ngay log liên quan bằng `trace_id` trong Loki để xác định đúng pod lỗi — rút ngắn MTTR từ 45 phút xuống còn 4 phút.",
+        "**Nền tảng SaaS Multi-Cluster Kubernetes (20+ cụm EKS/GKE)**: Mỗi cụm chạy Prometheus ở chế độ `remote_write` (hoặc Grafana Alloy) đẩy metrics về cụm Grafana Mimir tập trung có phân tách tenant theo header `X-Scope-OrgID`, đồng thời bật Thanos/Mimir Compactor lưu dữ liệu 13 tháng trên S3 phục vụ đối chiếu mùa vụ (Year-over-Year capacity planning).",
+        "**Ngân hàng số & Fintech tuân thủ PCI-DSS**: Luồng log và trace đi qua tầng OpenTelemetry Collector Gateway áp dụng `redaction` và `transform` processor để băm/che số thẻ PAN, CCCD, JWT token trước khi rời VPC; toàn bộ dashboard Grafana khóa quyền xem theo phòng ban qua OIDC/RBAC và chỉ lưu log nhạy cảm trên cụm có mã hóa KMS.",
+        "**Đội ngũ SRE áp dụng SLO Burn-Rate & Blameless Postmortem**: Thay thế 400 alert hạ tầng nhiễu bằng 12 bộ Multi-Window Multi-Burn-Rate alerts gắn kèm `runbook_url` và Alertmanager Inhibition (tự động im lặng cảnh báo Pod khi cả Node/AZ mất kết nối). Số lượng page ngoài giờ giảm 78% trong khi vẫn phát hiện 100% sự cố ảnh hưởng khách hàng."
+      ]
+    },
+    "productionAspects": {
+      "performance": [
+        "**Kiểm soát High Cardinality & TSDB Memory**: Mỗi tổ hợp nhãn duy nhất tạo ra một active time-series chiếm ~2–4 KB RAM trong Head Block và phình to inverted index. Luôn cấm đưa `user_id`, `request_id`, `email`, raw URL path chưa chuẩn hóa vào label; áp dụng `metric_relabel_configs` để drop nhãn rác, cấu hình `sample_limit`/`series_limit` và cân nhắc **Native Histograms** để giảm bùng nổ chuỗi `_bucket`.",
+        "**Tối ưu PromQL bằng Recording Rules & giới hạn Subquery**: Các truy vấn `rate()` trên hàng nghìn pod hoặc subquery dài (`[24h:1m]`) làm quá tải Query Engine và timeout Grafana. Hãy tính trước (pre-compute) các biểu thức phức tạp bằng Recording Rules theo chuẩn `level:metric:operations`, đồng thời bật Query Frontend caching/splitting trên Mimir/Thanos.",
+        "**Tối ưu chi phí & tốc độ truy vấn Loki**: Giữ số lượng stream labels cực thấp (`cluster`, `namespace`, `app`, `env`), đẩy các trường biến thiên trung bình (`trace_id`, `pod_uid`) vào **Structured Metadata** (Loki 3.x + Bloom Filters), và luôn viết Line Filter (`|=`, `!=`) trước Parser (`| json`, `| logfmt`) để loại bỏ >90% dòng log trước khi tốn CPU parse.",
+        "**Kiến trúc Tail-based Sampling hiệu năng cao trên OTel Collector**: Không đặt `tail_sampling` trực tiếp trên DaemonSet Agent (vì span cùng một trace phân tán khắp nhiều node). Phải dùng kiến trúc 2 tầng: Agent (bật `memory_limiter` đầu tiên + `batch`) → `loadbalancing` exporter băm theo `traceID` → tầng Gateway thực hiện `tail_sampling` giữ lại 100% trace lỗi/chậm và chỉ lấy mẫu 1–5% trace bình thường.",
+        "**Tối ưu Compaction, Downsampling & Elastic Shard Sizing**: Trên Thanos/Mimir, bật downsampling (5m và 1h) để vẽ biểu đồ 30–90 ngày mượt mà mà không đọc hàng triệu mẫu raw. Trên Elasticsearch, giữ kích thước mỗi shard khoảng 10–50 GB để tránh oversharding làm cạn JVM Heap, và tăng `refresh_interval` (ví dụ `30s`) cho các index ghi log cường độ cao."
+      ],
+      "security": [
+        "**PII Scrubbing & Secret Redaction trước khi rời nguồn**: Log và Span Attributes là nguồn rò rỉ dữ liệu nghiêm trọng nhất (mật khẩu, Authorization header, số thẻ, PII). Bắt buộc làm sạch ở ứng dụng (structured logger whitelist) và có lớp chốt chặn thứ hai tại OTel Collector (`redaction`/`transform` processor) hoặc Fluent Bit/Vector trước khi đẩy ra kho lưu trữ tập trung.",
+        "**Cô lập Multi-Tenancy & Least-Privilege RBAC**: Trên môi trường dùng chung, bắt buộc bật phân tách tenant bằng `X-Scope-OrgID` (Mimir/Loki/Tempo) để một team không thể viết PromQL/LogQL đọc trộm dữ liệu team khác; áp dụng Grafana RBAC (Folder/Data Source permissions), đồng bộ nhóm qua SSO/OIDC và thay thế API key cũ bằng Service Accounts có thời hạn.",
+        "**Bảo vệ Scrape Endpoints & mã hóa đường truyền Telemetry**: Không bao giờ phơi bày `/metrics` ra Internet công cộng (dễ lộ phiên bản thư viện, cấu trúc nội bộ, endpoint nhạy cảm). Giới hạn bằng Kubernetes NetworkPolicy, yêu cầu mTLS/TLS 1.3 cho OTLP gRPC/HTTP và `remote_write`, đồng thời khóa cứng Admin API của Prometheus (`--web.enable-admin-api` tắt mặc định).",
+        "**Chống tấn công Telemetry DoS (Cardinality & Ingestion Flooding)**: Một lỗi code hoặc kẻ tấn công gửi hàng triệu URL ngẫu nhiên có thể tạo chuỗi vô hạn làm OOM Prometheus/Loki. Phải cấu hình giới hạn per-tenant ingestion rate, `max_global_series_per_user` (Mimir), `ingestion_rate_mb` (Loki), `scrape_series_added` alerts và `memory_limiter` trên OTel Collector.",
+        "**Quản lý bí mật Webhook & Kiểm soát truy cập Alerting**: Lưu webhook URL (Slack, PagerDuty, MS Teams) và chứng chỉ TLS của Alertmanager/Grafana trong Secret Manager (Vault, AWS Secrets Manager, External Secrets Operator), không commit plaintext lên Git; đồng thời audit lịch sử tạo Silence để tránh việc che giấu sự cố."
+      ],
+      "reliability": [
+        "**High Availability & Chống trùng lặp dữ liệu**: Chạy tối thiểu cặp 2 Prometheus độc lập (cùng cấu hình `external_labels` khác `replica`) kết hợp Thanos/Mimir deduplication; chạy Alertmanager dạng cluster 3 node kết nối qua gossip protocol để không mất cảnh báo và không bắn trùng thông báo; chạy Grafana HA phía sau Load Balancer gắn vào PostgreSQL/MySQL bên ngoài thay vì SQLite.",
+        "**Giám sát chính hệ thống Giám sát (Watchdog / Dead Man's Switch)**: Luôn duy trì một Watchdog alert (`expr: vector(1)`) bắn nhịp tim liên tục từ Prometheus → Alertmanager → dịch vụ ngoài (PagerDuty / Healthchecks.io / Dead Man's Snitch). Nếu đường ống cảnh báo bị đứt hoặc cụm monitoring chết, hệ thống ngoài sẽ lập tức báo động.",
+        "**Quản trị dung lượng đĩa & Chi phí lưu trữ dài hạn**: Luôn kết hợp cả hai cờ `--storage.tsdb.retention.time` và `--storage.tsdb.retention.size` trên Prometheus để tránh đầy đĩa gây crash TSDB; cấu hình Object Storage lifecycle (S3 Intelligent-Tiering / Glacier) cho Loki/Mimir/Tempo và chính sách ILM (Hot–Warm–Cold–Delete) cho Elasticsearch.",
+        "**Observability as Code & Kiểm thử trong CI/CD**: Quản lý toàn bộ Prometheus Rules, Alertmanager configs và Grafana Dashboards trên Git (GitOps), kiểm tra cú pháp & unit test alert bằng `promtool check rules`, `promtool test rules` và `amtool check-config` trong CI pipeline để ngăn cấu hình lỗi lên production.",
+        "**Kỷ luật Vận hành Sự cố SRE**: Mọi critical alert bắt buộc đi kèm `runbook_url` có hướng dẫn giảm thiểu (mitigation) từng bước; phân vai rõ ràng theo Incident Command System (Incident Commander, Comms Lead, Ops Lead); kiểm chứng định kỳ qua GameDays và tổng kết bằng Blameless Postmortem với các action item có chủ sở hữu và hạn chót cụ thể."
+      ]
+    }
+  },
   "theory": [
     {
       "id": "observability-foundations",
@@ -1797,6 +1993,1406 @@
       "difficulty": "advanced",
       "explanation": "Cơ chế `remote_write` của Prometheus hoạt động bằng cách tailing WAL (WAL watcher). Khi mạng gián đoạn, tiến trình gửi tạm dừng/retry với exponential backoff và tiếp tục gửi bù từ vị trí checkpoint trong WAL ngay khi endpoint hoạt động trở lại.",
       "category": "Prometheus Architecture"
+    },
+    {
+      "id": 101,
+      "category": "Metrics & PromQL",
+      "difficulty": "intermediate",
+      "question": "Tại sao một nhãn (label) có độ phân tán cao như `user_id` trong Prometheus lại gây bùng nổ bộ nhớ RAM (OOM) nhanh chóng ngay cả khi tổng số request không thay đổi?",
+      "options": [
+        "Prometheus tự động nén từng chuỗi thời gian bằng thuật toán RSA gây tốn bộ nhớ đệm CPU",
+        "Mỗi tổ hợp giá trị nhãn duy nhất tạo ra một active time-series riêng trong Head Block cùng các mục trong inverted index và symbol table trên RAM",
+        "Mỗi giá trị `user_id` buộc Prometheus mở thêm một kết nối TCP riêng tới target để scrape",
+        "Nhãn dạng chuỗi dài hơn 16 ký tự sẽ tắt hoàn toàn cơ chế flush block xuống đĩa của TSDB"
+      ],
+      "answer": 1,
+      "explanation": "Trong Prometheus TSDB, mỗi tổ hợp nhãn duy nhất là một active series riêng biệt chiếm vài KB RAM cho Head chunks, inverted index (posting lists) và symbol table. Hàng trăm nghìn `user_id` tạo ra hàng trăm nghìn series đồng thời làm cạn RAM rất nhanh."
+    },
+    {
+      "id": 102,
+      "category": "Metrics & PromQL",
+      "difficulty": "advanced",
+      "question": "Trong PromQL, ý nghĩa chính xác của truy vấn Subquery `max_over_time(rate(http_requests_total[5m])[1h:1m])` là gì?",
+      "options": [
+        "Lọc ra những chuỗi thời gian có ít nhất 5 mẫu trong 1 giờ và trả về mẫu cuối cùng",
+        "Tăng tốc độ scrape của Prometheus lên 1 phút/lần trong vòng 1 giờ để tính đỉnh lưu lượng",
+        "Tính trung bình tốc độ request mỗi 1 phút và lấy tổng trong vòng 5 phút cuối",
+        "Đánh giá biểu thức `rate(http_requests_total[5m])` lặp lại mỗi bước 1 phút suốt 1 giờ qua, sau đó lấy giá trị lớn nhất trong các kết quả đó"
+      ],
+      "answer": 3,
+      "explanation": "Cú pháp subquery `<instant_expr>[<range>:<resolution>]` đánh giá `<instant_expr>` tại mỗi bước `<resolution>` (`1m`) xuyên suốt khoảng thời gian `<range>` (`1h`), tạo ra một range vector để hàm `max_over_time()` tìm giá trị đỉnh."
+    },
+    {
+      "id": 103,
+      "category": "Metrics & PromQL",
+      "difficulty": "advanced",
+      "question": "Cơ chế **Staleness Handling** trong Prometheus hoạt động như thế nào khi một target (ví dụ một Pod vừa bị scale down) biến mất khỏi Service Discovery?",
+      "options": [
+        "Prometheus tự động xóa toàn bộ dữ liệu lịch sử của Pod đó khỏi các block đã ghi trên đĩa",
+        "Prometheus ghi một dấu hiệu đặc biệt `StaleNaN` vào chuỗi thời gian ngay sau lần scrape vắng mặt để truy vấn tức thời lập tức ngừng trả về chuỗi đó thay vì chờ hết 5 phút lookback delta",
+        "Prometheus tiếp tục lặp lại giá trị mẫu cuối cùng mãi mãi cho đến khi khởi động lại server",
+        "Prometheus chuyển giá trị của chuỗi thời gian đó về `0` trong vòng 2 giờ rồi mới ẩn đi"
+      ],
+      "answer": 1,
+      "explanation": "Khi một target biến mất khỏi Service Discovery hoặc một series không còn xuất hiện trong lần scrape thành công kế tiếp, Prometheus chèn stale marker (`StaleNaN`). Nhờ vậy, truy vấn tức thời lập tức bỏ qua series đã tắt thay vì giữ giá trị cũ suốt 5 phút (`--query.lookback-delta`)."
+    },
+    {
+      "id": 104,
+      "category": "Metrics & PromQL",
+      "difficulty": "intermediate",
+      "question": "Khi sử dụng `metric_relabel_configs` để xử lý một exporter bên thứ ba xuất ra nhãn `request_uuid` gây bùng nổ cardinality, hành động (`action`) nào giúp loại bỏ chính xác nhãn đó mà vẫn giữ lại metric?",
+      "options": [
+        "`action: hashmod` để rút gọn chuỗi UUID xuống 8 ký tự",
+        "`action: keep` với regex `.*` trên nhãn `__name__`",
+        "`action: labeldrop` với `regex: 'request_uuid'` (chú ý cần đảm bảo không tạo ra hai series trùng hệt bộ nhãn còn lại trong cùng một lần scrape)",
+        "`action: drop` nhắm vào `source_labels: [request_uuid]`"
+      ],
+      "answer": 2,
+      "explanation": "`action: labeldrop` xóa nhãn khớp regex khỏi mọi series của job đó. Tuy nhiên cần cẩn trọng: nếu xóa nhãn làm hai series khác nhau trở nên trùng hệt tập nhãn trong cùng một lần scrape, Prometheus sẽ báo lỗi duplicate sample và drop mẫu trùng."
+    },
+    {
+      "id": 105,
+      "category": "Metrics & PromQL",
+      "difficulty": "basic",
+      "question": "Metric nội bộ nào của Prometheus cho bạn biết nhanh tổng số chuỗi thời gian đang hoạt động (active series) nằm trong Head Block trên RAM?",
+      "options": [
+        "`scrape_duration_seconds`",
+        "`prometheus_tsdb_head_series`",
+        "`prometheus_http_requests_total`",
+        "`go_goroutines`"
+      ],
+      "answer": 1,
+      "explanation": "`prometheus_tsdb_head_series` theo dõi trực tiếp số lượng active time-series hiện có trong Head Block trên RAM — chỉ số hàng đầu để phát hiện sớm hiện tượng cardinality explosion."
+    },
+    {
+      "id": 106,
+      "category": "Metrics & PromQL",
+      "difficulty": "intermediate",
+      "question": "Sự khác biệt thực tế giữa `absent(up{job=\"payments\"})` và `absent_over_time(up{job=\"payments\"}[10m])` khi viết cảnh báo mất dữ liệu (missing metric) là gì?",
+      "options": [
+        "`absent()` chỉ chạy được trên Counter còn `absent_over_time()` chỉ chạy được trên Gauge",
+        "Hai hàm hoàn toàn giống nhau và chỉ khác tên gọi giữa Prometheus 2.x và 3.x",
+        "`absent()` trả về `1` nếu vector rỗng tại thời điểm đánh giá tức thời, còn `absent_over_time(...[10m])` chỉ trả về `1` nếu không có bất kỳ mẫu nào xuất hiện trong trọn vẹn 10 phút qua",
+        "`absent_over_time()` luôn trả về `0` khi có sự cố mạng để tránh báo giả"
+      ],
+      "answer": 2,
+      "explanation": "`absent()` kiểm tra sự vắng mặt tại một thời điểm (nhạy với gián đoạn ngắn); `absent_over_time(m[10m])` kiểm tra cả khoảng cửa sổ 10 phút, giúp giảm báo giả khi metric bị trễ scrape thoáng qua."
+    },
+    {
+      "id": 107,
+      "category": "Metrics & PromQL",
+      "difficulty": "intermediate",
+      "question": "Hàm PromQL nào phù hợp nhất để dự báo sớm trước 4 giờ xem phân vùng đĩa gốc (`/`) có nguy cơ chạm mức 0 byte trống hay không dựa trên xu hướng giảm tuyến tính trong 6 giờ gần nhất?",
+      "options": [
+        "`rate(node_filesystem_avail_bytes[6h])`",
+        "`histogram_quantile(0.99, node_filesystem_avail_bytes[6h])`",
+        "`increase(node_filesystem_avail_bytes[4h])`",
+        "`predict_linear(node_filesystem_avail_bytes{mountpoint=\"/\"}[6h], 4 * 3600) < 0`"
+      ],
+      "answer": 3,
+      "explanation": "`predict_linear(v range-vector, t scalar)` sử dụng hồi quy tuyến tính đơn giản trên dữ liệu Gauge trong cửa sổ `6h` để dự đoán giá trị sau `t` giây (`4 * 3600`), cực kỳ hữu ích cho cảnh báo đầy đĩa sớm."
+    },
+    {
+      "id": 108,
+      "category": "Metrics & PromQL",
+      "difficulty": "basic",
+      "question": "Theo quy ước đặt tên chuẩn của Prometheus cho **Recording Rules** (`level:metric:operations`), tên nào sau đây tuân thủ đúng chuẩn cho tổng tốc độ HTTP request trong 5 phút gom theo `job`?",
+      "options": [
+        "`job:http_requests:rate5m`",
+        "`recording_job_http_requests`",
+        "`rate_5m_http_requests_by_job`",
+        "`http_requests_total_recorded`"
+      ],
+      "answer": 0,
+      "explanation": "Quy ước chuẩn của Prometheus là `level:metric:operations`: `level` biểu thị tập nhãn giữ lại sau khi gom (`job`), `metric` là tên gốc (bỏ hậu tố `_total` sau khi `rate`), và `operations` là phép tính (`rate5m`)."
+    },
+    {
+      "id": 109,
+      "category": "Metrics & PromQL",
+      "difficulty": "advanced",
+      "question": "Tại sao khi vẽ biểu đồ chuỗi thời gian trên Grafana bằng câu lệnh `topk(5, rate(http_requests_total[5m]))`, kết quả hiển thị thường có NHIỀU hơn 5 đường (series) trong khoảng thời gian 6 giờ?",
+      "options": [
+        "Vì `topk()` được đánh giá độc lập tại mỗi bước thời gian (evaluation step) của range query nên tập top 5 series thay đổi theo từng thời điểm sẽ đều xuất hiện trên đồ thị",
+        "Vì Prometheus luôn cộng thêm 5 series dự phòng để tính đường trung bình nền",
+        "Vì `topk()` không hoạt động cùng hàm `rate()` mà chỉ hỗ trợ `sum()`",
+        "Vì Grafana tự động nhân đôi số đường khi độ phân giải nhỏ hơn 1 phút"
+      ],
+      "answer": 0,
+      "explanation": "`topk(k, expr)` là toán tử tức thời: tại mỗi bước thời gian trên trục hoành, nó chọn 5 series cao nhất ngay lúc đó. Nếu top 5 thay đổi liên tục suốt 6 giờ, đồ thị sẽ vẽ hợp của tất cả các series từng lọt top 5 (có thể thành 20–30 đường rời rạc)."
+    },
+    {
+      "id": 110,
+      "category": "Metrics & PromQL",
+      "difficulty": "intermediate",
+      "question": "Để so sánh lưu lượng HTTP hiện tại với đúng thời điểm này tuần trước ngay trong cùng một truy vấn PromQL, ta sử dụng từ khóa (modifier) nào?",
+      "options": [
+        "`delay 168h`",
+        "`offset 7d` (ví dụ `sum(rate(http_requests_total[5m])) / sum(rate(http_requests_total[5m] offset 7d))`)",
+        "`shift 7d`",
+        "`prev 1w`"
+      ],
+      "answer": 1,
+      "explanation": "Modifier `offset <duration>` dịch chuyển thời điểm đánh giá của một selector lùi về quá khứ (ví dụ `offset 7d`), cho phép so sánh trực tiếp lưu lượng tuần này với tuần trước."
+    },
+    {
+      "id": 111,
+      "category": "Metrics & PromQL",
+      "difficulty": "advanced",
+      "question": "Bạn gặp lỗi PromQL `found duplicate series for the match group ... on the right hand-side of the operation` khi chạy phép nhân `metric_a * on(pod) group_left(node) metric_b`. Nguyên nhân gốc rễ là gì?",
+      "options": [
+        "Cả hai metric đang sử dụng cùng một đơn vị đo là giây nên không được phép nhân",
+        "Phía bên phải (`metric_b`) có nhiều hơn một series chia sẻ cùng giá trị nhãn `pod`, vi phạm quan hệ nhiều-một (many-to-one) của `group_left`",
+        "Cờ `group_left` chỉ cho phép dùng với phép cộng `+`, không hỗ trợ phép nhân `*`",
+        "Prometheus TSDB đang trong quá trình compaction nên tạm thời nhân đôi dữ liệu"
+      ],
+      "answer": 1,
+      "explanation": "`group_left` yêu cầu quan hệ many-to-one (nhiều series bên trái khớp đúng MỘT series bên phải theo tập nhãn trong `on(...)`). Nếu `metric_b` có 2 series cùng `pod` (ví dụ khác nhãn `namespace` hoặc `uid`), phép khớp sẽ lỗi; cần bổ sung nhãn phân biệt vào `on(namespace, pod)` hoặc gom bên phải trước."
+    },
+    {
+      "id": 112,
+      "category": "Metrics & PromQL",
+      "difficulty": "basic",
+      "question": "Hàm PromQL nào đếm số lần một Gauge thay đổi giá trị trong một khoảng thời gian (ví dụ đếm số lần Pod đổi trạng thái phase trong 1 giờ)?",
+      "options": [
+        "`increase()`",
+        "`changes()`",
+        "`resets()`",
+        "`rate()`"
+      ],
+      "answer": 1,
+      "explanation": "`changes(v range-vector)` trả về số lần giá trị của một Gauge thay đổi trong khoảng thời gian chỉ định. Trong khi đó `resets()` chỉ dùng cho Counter để đếm số lần giá trị giảm (reset)."
+    },
+    {
+      "id": 113,
+      "category": "Metrics & PromQL",
+      "difficulty": "intermediate",
+      "question": "Cấu hình `sample_limit: 10000` bên trong một `scrape_config` của Prometheus có tác dụng bảo vệ như thế nào?",
+      "options": [
+        "Giới hạn số mẫu tối đa được trả về cho mỗi truy vấn từ Grafana xuống còn 10,000 điểm",
+        "Tự động lấy mẫu ngẫu nhiên 10,000 series đầu tiên và bỏ qua phần còn lại trong im lặng",
+        "Nếu một target trả về quá 10,000 mẫu (samples) sau khi relabel trong một lần scrape, Prometheus sẽ hủy toàn bộ lần scrape đó và đánh dấu thất bại nhằm ngăn một ứng dụng lỗi gây OOM cho cả Prometheus Server",
+        "Xóa các mẫu cũ hơn 10,000 giây ngay trong bộ nhớ RAM"
+      ],
+      "answer": 2,
+      "explanation": "`sample_limit` là tuyến phòng thủ quan trọng chống cardinality explosion: khi một target bất ngờ phình số lượng metrics vượt ngưỡng (sau `metric_relabel_configs`), toàn bộ scrape của target đó bị từ chối để bảo vệ tính ổn định của Prometheus TSDB."
+    },
+    {
+      "id": 114,
+      "category": "Metrics & PromQL",
+      "difficulty": "intermediate",
+      "question": "Hàm `count_values(\"version\", build_info)` trong PromQL thực hiện thao tác gì?",
+      "options": [
+        "Nhóm các series có cùng giá trị số học (sample value) lại và trả về số lượng series cho mỗi giá trị, đồng thời gắn giá trị đó vào nhãn mới tên `version`",
+        "Lọc ra những ứng dụng có phiên bản lớn hơn giá trị trung bình",
+        "Chuyển đổi chuỗi văn bản trong nhãn `version` sang số thực để vẽ biểu đồ",
+        "Đếm tổng số nhãn có tên là `version` trên toàn bộ cluster"
+      ],
+      "answer": 0,
+      "explanation": "`count_values` hữu ích để thống kê phân bố phiên bản phần mềm hoặc trạng thái mã số (ví dụ biết bao nhiêu node đang chạy cùng một mã phiên bản kernel/schema)."
+    },
+    {
+      "id": 115,
+      "category": "Metrics & PromQL",
+      "difficulty": "advanced",
+      "question": "Tại sao việc chạy các truy vấn Subquery dày đặc trên khung thời gian dài (ví dụ `[30d:15s]`) có thể làm treo hoặc OOM Prometheus Server?",
+      "options": [
+        "Vì Subquery buộc Prometheus ghi ngược kết quả vào Write-Ahead Log trên ổ cứng",
+        "Vì Subquery không hỗ trợ truy vấn trên các immutable block cũ hơn 2 giờ",
+        "Vì Subquery tự động vô hiệu hóa bộ giới hạn concurrency của Query Engine",
+        "Vì số bước đánh giá cực lớn (`30 ngày / 15 giây = 172,800 bước`) nhân với số lượng series khiến lượng mẫu tải vào RAM (`--query.max-samples`) tăng đột biến và tiêu thụ CPU nặng"
+      ],
+      "answer": 3,
+      "explanation": "Mỗi bước đánh giá của subquery trên phạm vi 30 ngày với bước 15 giây tương đương 172,800 lần tính toán biểu thức bên trong. Luôn dùng Recording Rules hoặc bước phân giải lớn hơn (ví dụ `[30d:1h]`) kết hợp cấu hình `--query.max-samples` và `--query.timeout`."
+    },
+    {
+      "id": 116,
+      "category": "Metrics & PromQL",
+      "difficulty": "intermediate",
+      "question": "Trong Prometheus, metric tự động `scrape_series_added` cung cấp thông tin gì cho kỹ sư vận hành?",
+      "options": [
+        "Tổng số target mới vừa được thêm vào file `prometheus.yml`",
+        "Số lượng cảnh báo mới vừa chuyển sang trạng thái Firing",
+        "Số lượng chuỗi thời gian (time-series) mới tinh vừa được tạo thêm bởi lần scrape gần nhất của target đó — dấu hiệu trực tiếp của churn hoặc cardinality tăng đột biến",
+        "Thời gian tính bằng giây để hoàn thành lần scrape gần nhất"
+      ],
+      "answer": 2,
+      "explanation": "`scrape_series_added` (tự sinh cho mỗi target được scrape) giúp phát hiện ngay lập tức target nào đang liên tục tạo ra series mới (series churn cao) gây áp lực lên TSDB."
+    },
+    {
+      "id": 117,
+      "category": "Metrics & PromQL",
+      "difficulty": "intermediate",
+      "question": "Trong PromQL, hàm `resets(http_requests_total[1h])` hữu ích để phát hiện hiện tượng vận hành nào?",
+      "options": [
+        "Đặt lại toàn bộ giá trị Counter của ứng dụng về 0 sau mỗi giờ",
+        "Đo số lần kết nối mạng TCP bị ngắt gói tin RST trên card mạng Linux",
+        "Phát hiện các tiến trình hoặc Pod đang bị khởi động lại liên tục (crash loop) trong vòng 1 giờ qua thông qua số lần giá trị Counter tụt giảm",
+        "Kiểm tra xem WAL của Prometheus đã bị truncate bao nhiêu lần"
+      ],
+      "answer": 2,
+      "explanation": "Vì Counter chỉ tăng đơn điệu và chỉ giảm khi tiến trình khởi động lại, `resets(counter[1h])` đếm chính xác số lần giá trị bị tụt giảm trong cửa sổ thời gian, giúp phát hiện ứng dụng restart bất thường."
+    },
+    {
+      "id": 118,
+      "category": "Metrics & PromQL",
+      "difficulty": "intermediate",
+      "question": "Khi viết câu lệnh PromQL chia hai đại lượng như tỷ lệ lỗi `sum(rate(http_errors_total[5m])) / sum(rate(http_requests_total[5m]))`, điều gì xảy ra nếu mẫu số bằng `0` (không có traffic)?",
+      "options": [
+        "Biểu thức trả về `NaN` (nếu `0/0`) hoặc `+Inf`, thường khiến biểu đồ bị đứt nét hoặc cần dùng `> 0` / `or vector(0)` tùy ngữ cảnh để xử lý an toàn",
+        "Prometheus tự động ép kết quả về `1` (100% lỗi) để buộc cảnh báo kích hoạt",
+        "Truy vấn bị từ chối ngay ở bước kiểm tra cú pháp",
+        "Prometheus Server tự động khởi động lại để giải phóng lỗi chia cho 0"
+      ],
+      "answer": 0,
+      "explanation": "Theo chuẩn số học dấu phẩy động IEEE 754 trong PromQL, `0 / 0` sinh ra `NaN` (không kích hoạt các so sánh ngưỡng như `> 0.05`, cũng làm trống điểm vẽ). Cần chú ý xử lý các service ít traffic bằng điều kiện ngưỡng traffic tối thiểu hoặc `clamp`."
+    },
+    {
+      "id": 119,
+      "category": "Prometheus Architecture",
+      "difficulty": "advanced",
+      "question": "Trong kiến trúc **Thanos**, tại sao thành phần **Thanos Compactor** bắt buộc chỉ được chạy DUY NHẤT một bản thể (singleton — `replicas: 1`) cho mỗi Object Storage bucket?",
+      "options": [
+        "Vì Thanos Compactor không sử dụng cơ chế khóa phân tán trên Object Storage; chạy đồng thời nhiều bản thể sẽ gây race condition ghi đè và làm hỏng (corrupt) các TSDB block",
+        "Vì Thanos Compactor tiêu thụ ít CPU nên Kubernetes không cho phép mở rộng lên 2 replicas",
+        "Vì Thanos Compactor chỉ hỗ trợ giao thức HTTP/1.1 nên không thể chạy sau Load Balancer",
+        "Vì Thanos Compactor lưu toàn bộ dữ liệu trên ổ đĩa cục bộ của node và không kết nối tới S3/GCS"
+      ],
+      "answer": 0,
+      "explanation": "Thanos Compactor thực hiện gộp block (compaction) và downsampling trực tiếp trên Object Storage mà không có distributed locking. Nếu 2 instance cùng xử lý một dải thời gian, chúng có thể xóa hoặc ghi đè block của nhau dẫn đến hỏng dữ liệu."
+    },
+    {
+      "id": 120,
+      "category": "Prometheus Architecture",
+      "difficulty": "intermediate",
+      "question": "Tính năng **Downsampling** của Thanos Compactor (tạo thêm bản phân giải `5m` và `1h` bên cạnh dữ liệu `raw`) mang lại lợi ích gì cho truy vấn dài hạn?",
+      "options": [
+        "Tăng tốc độ truy vấn các biểu đồ dài ngày (30 ngày – 1 năm) vì Store Gateway chỉ cần đọc ít mẫu tổng hợp (min, max, sum, count) thay vì quét hàng tỷ mẫu raw",
+        "Tự động chuyển đổi mọi metric Counter sang Histogram để dễ tính phân vị",
+        "Mã hóa dữ liệu cũ hơn 30 ngày bằng khóa KMS riêng",
+        "Giảm dung lượng lưu trữ tổng thể xuống 90% vì nó lập tức xóa sạch dữ liệu raw ngay sau 2 giờ"
+      ],
+      "answer": 0,
+      "explanation": "Downsampling tạo ra các block độ phân giải `5m` (cho dữ liệu > 40 giờ) và `1h` (cho dữ liệu > 10 ngày) chứa bản tóm tắt thống kê. Lưu ý nó thực chất tăng nhẹ dung lượng lưu trữ (vì giữ thêm bản downsample nếu chưa hết retention raw) nhưng tăng tốc truy vấn dài hạn cực mạnh."
+    },
+    {
+      "id": 121,
+      "category": "Prometheus Architecture",
+      "difficulty": "intermediate",
+      "question": "Trong kiến trúc microservices của **Grafana Mimir**, luồng ghi (write path) của một yêu cầu `remote_write` đi qua các thành phần chính theo thứ tự nào?",
+      "options": [
+        "Alertmanager → Distributor → Store-Gateway → Ingester",
+        "Query-Frontend → Ruler → Object Storage → Ingester",
+        "Distributor → Ingester (nhân bản qua Hash Ring) → nén thành TSDB blocks và đẩy lên Object Storage (S3/GCS)",
+        "Querier → Store-Gateway → Compactor → Distributor"
+      ],
+      "answer": 2,
+      "explanation": "Trên write path của Mimir, **Distributor** xác thực tenant/rate-limit và băm (hash) series gửi tới các **Ingester** theo replication factor (thường là 3). Ingester giữ dữ liệu nóng trong RAM/WAL rồi định kỳ flush thành TSDB blocks lên Object Storage."
+    },
+    {
+      "id": 122,
+      "category": "Prometheus Architecture",
+      "difficulty": "advanced",
+      "question": "Trong **Grafana Mimir**, hai thành phần **Query-Frontend** và **Query-Scheduler** phối hợp nhau để tối ưu hiệu năng truy vấn như thế nào?",
+      "options": [
+        "Query-Frontend trực tiếp đọc file từ S3 còn Query-Scheduler ghi WAL thay cho Ingester",
+        "Hai thành phần này chỉ dùng để gửi email báo cáo hàng tuần",
+        "Query-Frontend chia nhỏ một range query lớn theo khoảng thời gian (query splitting) và theo shard, cache kết quả, rồi đẩy các mảnh truy vấn vào hàng đợi công bằng của Query-Scheduler để các Querier xử lý song song",
+        "Query-Frontend chỉ phục vụ giao diện đăng nhập còn Query-Scheduler chạy các CronJob sao lưu"
+      ],
+      "answer": 2,
+      "explanation": "Query-Frontend tách một truy vấn 30 ngày thành nhiều mảnh nhỏ (ví dụ từng ngày), tái sử dụng cache cho những ngày cũ và gửi phần còn thiếu qua Query-Scheduler để phân phối công bằng (multi-tenant fair queuing) cho pool các Querier thực thi song song."
+    },
+    {
+      "id": 123,
+      "category": "Prometheus Architecture",
+      "difficulty": "basic",
+      "question": "Chế độ **Prometheus Agent Mode** (`--enable-feature=agent` hoặc `mode: agent`) khác gì với Prometheus Server tiêu chuẩn?",
+      "options": [
+        "Chạy được PromQL nhanh hơn gấp 10 lần nhờ dùng GPU",
+        "Tối ưu tối đa cho việc thu thập và đẩy dữ liệu qua `remote_write`: không xây dựng TSDB cục bộ để truy vấn PromQL, không đánh giá Alerting/Recording Rules, giúp giảm mạnh RAM và dung lượng đĩa tại các cụm biên (edge clusters)",
+        "Chỉ thu thập log từ file `/var/log` thay vì scrape HTTP metrics",
+        "Tự động cài đặt Grafana và Alertmanager trong cùng một container duy nhất"
+      ],
+      "answer": 1,
+      "explanation": "Prometheus Agent Mode bỏ hoàn toàn khả năng query cục bộ và local TSDB blocks, chỉ giữ WAL nhẹ để đệm và gửi dữ liệu tới kho trung tâm (Mimir, Thanos Receive, Managed Prometheus) qua `remote_write`."
+    },
+    {
+      "id": 124,
+      "category": "Prometheus Architecture",
+      "difficulty": "intermediate",
+      "question": "Khi phân tích sự cố Prometheus tiêu thụ RAM bất thường trên production, lệnh CLI chính thức nào giúp thống kê ngay top các tên metric và nhãn có cardinality cao nhất từ thư mục dữ liệu TSDB?",
+      "options": [
+        "`promtool tsdb analyze /path/to/data`",
+        "`prometheus --dump-labels`",
+        "`amtool tsdb top`",
+        "`kubectl top prometheus --cardinality`"
+      ],
+      "answer": 0,
+      "explanation": "`promtool tsdb analyze <db_path>` đọc block TSDB (hoặc Head block với bản mới) và in ra báo cáo chi tiết về số lượng series, top label names có nhiều giá trị nhất, top metrics có nhiều series nhất — công cụ chuẩn để săn thủ phạm high cardinality."
+    },
+    {
+      "id": 125,
+      "category": "Prometheus Architecture",
+      "difficulty": "intermediate",
+      "question": "Trong cấu hình scrape của Prometheus, thiết lập `honor_labels: true` có tác động gì và tiềm ẩn rủi ro gì nếu bật bừa bãi cho các ứng dụng không tin cậy?",
+      "options": [
+        "Tự động ẩn tất cả các nhãn có chứa từ khóa `secret` hoặc `token`",
+        "Cho phép Prometheus bỏ qua lỗi chứng chỉ TLS tự ký khi scrape HTTPS",
+        "Bắt buộc mọi target phải trả về nhãn dưới dạng chữ hoa mới được lưu vào TSDB",
+        "Khi có xung đột tên nhãn giữa nhãn do target xuất ra và nhãn do Prometheus gắn (như `job`, `instance`), Prometheus ưu tiên giữ giá trị từ target; nếu ứng dụng giả mạo nhãn có thể làm sai lệch định tuyến cảnh báo hoặc ghi đè dữ liệu của service khác"
+      ],
+      "answer": 3,
+      "explanation": "Mặc định `honor_labels: false` (Prometheus giữ nhãn của mình và đổi nhãn trùng từ target thành `exported_<label>`). Chỉ nên bật `honor_labels: true` ở nơi đáng tin cậy như Federation hoặc Pushgateway."
+    },
+    {
+      "id": 126,
+      "category": "Prometheus Architecture",
+      "difficulty": "advanced",
+      "question": "Trong cấu hình `remote_write.queue_config` của Prometheus, điều gì xảy ra nếu `max_shards` được đặt quá thấp khi lưu lượng mẫu tăng đột biến?",
+      "options": [
+        "Tốc độ gửi mẫu ra remote endpoint không kịp tốc độ ghi vào WAL, làm tăng độ trễ đồng bộ (`prometheus_remote_storage_highest_timestamp_in_seconds - queue_highest_sent_timestamp_seconds`) và có nguy cơ mất dữ liệu khi WAL bị cắt (truncate)",
+        "Prometheus tự động chuyển sang giao thức UDP để tăng tốc độ truyền",
+        "Remote endpoint (Mimir/Thanos) tự động tắt chế độ nén Snappy",
+        "Prometheus sẽ tạm dừng hoàn toàn việc scrape mọi target cho đến khi queue rỗng"
+      ],
+      "answer": 0,
+      "explanation": "Prometheus tự điều chỉnh số shard song song giữa `min_shards` và `max_shards` dựa trên tốc độ sinh mẫu và độ trễ remote endpoint. Nếu `max_shards` quá nhỏ, queue bị nghẽn (lag tăng cao) và khi WAL bị checkpoint/truncate sau vài giờ, các mẫu chưa kịp gửi sẽ bị mất."
+    },
+    {
+      "id": 127,
+      "category": "Prometheus Architecture",
+      "difficulty": "basic",
+      "question": "Quy tắc bắt buộc nào về mối quan hệ giữa `scrape_timeout` và `scrape_interval` trong cấu hình Prometheus?",
+      "options": [
+        "`scrape_timeout` chỉ áp dụng khi sử dụng Pushgateway",
+        "Hai thông số này không liên quan nhau và có thể đặt giá trị bất kỳ",
+        "`scrape_timeout` không được lớn hơn `scrape_interval` (thường đặt nhỏ hơn hẳn, ví dụ timeout 10s cho interval 15s–30s)",
+        "`scrape_timeout` phải lớn gấp đôi `scrape_interval` để đảm bảo không bao giờ timeout"
+      ],
+      "answer": 2,
+      "explanation": "Prometheus sẽ từ chối khởi động hoặc báo lỗi cấu hình nếu `scrape_timeout > scrape_interval`, vì một lần scrape mới sẽ chồng chéo lên lần scrape trước chưa kết thúc."
+    },
+    {
+      "id": 128,
+      "category": "Prometheus Architecture",
+      "difficulty": "advanced",
+      "question": "Trong kiến trúc **Thanos**, tại sao nhiều tổ chức triển khai thêm **Thanos Ruler** thay vì chỉ giữ toàn bộ Alerting/Recording Rules trên từng Prometheus cục bộ?",
+      "options": [
+        "Để đánh giá các rule cần tổng hợp dữ liệu xuyên suốt nhiều cụm (cross-cluster rules, ví dụ tổng SLO toàn cầu của dịch vụ chạy ở cả 3 region) thông qua Thanos Querier",
+        "Vì Prometheus cục bộ không hỗ trợ cú pháp PromQL cho Recording Rules",
+        "Vì Thanos Ruler lưu dữ liệu trên MySQL thay vì Object Storage",
+        "Vì Thanos Ruler có khả năng tự động sửa mã nguồn ứng dụng khi có alert"
+      ],
+      "answer": 0,
+      "explanation": "Prometheus cục bộ chỉ thấy dữ liệu của riêng cụm nó. Thanos Ruler truy vấn Thanos Querier nên có thể tính Recording/Alerting Rules toàn cục xuyên nhiều cluster (dù các rule cục bộ vẫn nên giữ ở Prometheus để tránh phụ thuộc mạng khi sự cố xảy ra)."
+    },
+    {
+      "id": 129,
+      "category": "Prometheus Architecture",
+      "difficulty": "advanced",
+      "question": "Cơ chế **Memory-Mapped (mmap) Head Chunks** (`chunks_head/`) trong Prometheus TSDB giúp giải quyết điểm nghẽn tài nguyên nào?",
+      "options": [
+        "Thay thế hoàn toàn nhu cầu sử dụng ổ đĩa SSD bằng bộ nhớ RAM",
+        "Cho phép hai tiến trình Prometheus cùng ghi vào chung một thư mục dữ liệu NFS",
+        "Giảm đáng kể lượng RAM tiêu thụ của Head Block bằng cách chuyển các chunk đã đóng đầy (full chunks) trong cửa sổ 2 giờ từ RAM xuống file trên đĩa và ánh xạ qua mmap, đồng thời tăng tốc khôi phục sau khởi động lại",
+        "Tự động đồng bộ dữ liệu TSDB trực tiếp sang Elasticsearch"
+      ],
+      "answer": 2,
+      "explanation": "Trước khi có `mmap` head chunks, toàn bộ chunk trong 2–3 giờ ở Head Block đều nằm thường trực trong RAM. Với `chunks_head/`, các chunk đã đủ 120 mẫu được xả xuống đĩa và mmap giúp tiết kiệm lớn bộ nhớ heap của Prometheus."
+    },
+    {
+      "id": 130,
+      "category": "Prometheus Architecture",
+      "difficulty": "intermediate",
+      "question": "Header HTTP nào được cả **Grafana Mimir**, **Grafana Loki** và **Grafana Tempo** sử dụng làm tiêu chuẩn để phân tách dữ liệu đa người thuê (multi-tenancy)?",
+      "options": [
+        "`X-Prometheus-Replica`",
+        "`X-Trace-Tenant`",
+        "`X-Scope-OrgID`",
+        "`X-Forwarded-For`"
+      ],
+      "answer": 2,
+      "explanation": "Toàn bộ hệ sinh thái LGTM của Grafana (Loki, Mimir, Tempo) dùng chuẩn header `X-Scope-OrgID` để định danh tenant, đảm bảo cô lập tuyệt đối cả trên luồng ghi (ingestion), lưu trữ Object Storage và luồng đọc (querying)."
+    },
+    {
+      "id": 131,
+      "category": "Prometheus Architecture",
+      "difficulty": "advanced",
+      "question": "Trong cụm **Grafana Mimir** chạy đa vùng sẵn sàng (Multi-AZ), tính năng **Zone-Aware Replication** trên các Ingester và Store-Gateway đảm bảo điều gì?",
+      "options": [
+        "Chỉ cho phép người dùng ở cùng khu vực địa lý mới được xem Grafana Dashboard",
+        "Tự động chuyển đổi định dạng dữ liệu sang Parquet khi truyền giữa các AZ",
+        "Tự động nén dữ liệu gấp 3 lần khi lưu ở Availability Zone thứ ba",
+        "Các bản sao của cùng một chuỗi thời gian (ví dụ replication factor = 3) luôn được phân bổ vào các Availability Zone khác nhau để chịu được việc mất nguyên một AZ mà không mất dữ liệu hay gián đoạn đọc/ghi"
+      ],
+      "answer": 3,
+      "explanation": "Zone-aware replication đặt các replica của cùng một phân vùng hash ring ở các AZ khác nhau (ví dụ `zone-a`, `zone-b`, `zone-c`), nhờ đó nếu toàn bộ 1 AZ sập hoặc đang rolling upgrade theo zone, quorum (2/3) vẫn đáp ứng đọc/ghi liền mạch."
+    },
+    {
+      "id": 132,
+      "category": "Prometheus Architecture",
+      "difficulty": "basic",
+      "question": "Trong hệ sinh thái Kubernetes `kube-prometheus-stack` (Prometheus Operator), Custom Resource nào cho phép đội phát triển khai báo mục tiêu scrape cho các Kubernetes Service một cách khai báo (declarative) mà không cần sửa tay `prometheus.yml`?",
+      "options": [
+        "`StorageClass`",
+        "`ServiceMonitor` (và `PodMonitor` cho các Pod không qua Service)",
+        "`IngressRoute`",
+        "`HorizontalPodAutoscaler`"
+      ],
+      "answer": 1,
+      "explanation": "Prometheus Operator sử dụng các CRD như `ServiceMonitor`, `PodMonitor` và `PrometheusRule` để tự động sinh cấu hình `prometheus.yml` và nạp lại (reload) nóng mỗi khi có dịch vụ mới triển khai."
+    },
+    {
+      "id": 133,
+      "category": "Prometheus Architecture",
+      "difficulty": "intermediate",
+      "question": "Khi chạy **Prometheus** kết hợp **Thanos Sidecar**, tại sao phải đặt cờ `--storage.tsdb.min-block-duration=2h` bằng đúng `--storage.tsdb.max-block-duration=2h`?",
+      "options": [
+        "Vì Object Storage S3 không cho phép tải lên file có dung lượng lớn hơn 2 giờ dữ liệu",
+        "Để vô hiệu hóa quá trình compaction cục bộ trên Prometheus, tránh xung đột khi Thanos Sidecar tải từng block 2 giờ lên Object Storage cho Thanos Compactor xử lý tập trung",
+        "Để ép Prometheus flush Write-Ahead Log mỗi 2 giây một lần",
+        "Để giới hạn Prometheus chỉ lưu tối đa 2 giờ dữ liệu rồi tự tắt"
+      ],
+      "answer": 1,
+      "explanation": "Nếu để Prometheus tự gộp (compact) các block 2 giờ thành block lớn hơn ở local, nó sẽ xung đột với các block mà Thanos Sidecar đã upload lên S3 và Thanos Compactor đang xử lý. Đặt `min == max == 2h` tắt local compaction một cách an toàn."
+    },
+    {
+      "id": 134,
+      "category": "Prometheus Architecture",
+      "difficulty": "basic",
+      "question": "Khi chạy một Prometheus Server duy nhất lưu trữ dữ liệu cục bộ trên Kubernetes, loại workload nào được khuyến nghị để đảm bảo định danh ổn định và gắn kết bền vững với PersistentVolume (PVC)?",
+      "options": [
+        "`Job`",
+        "`DaemonSet`",
+        "`CronJob`",
+        "`StatefulSet`"
+      ],
+      "answer": 3,
+      "explanation": "Prometheus lưu TSDB và WAL trên ổ đĩa cục bộ (không chia sẻ cùng 1 thư mục dữ liệu giữa nhiều pod). `StatefulSet` đảm bảo mỗi replica có PVC riêng biệt, bền vững và tên định danh ổn định khi restart."
+    },
+    {
+      "id": 135,
+      "category": "Alerting & Alertmanager",
+      "difficulty": "advanced",
+      "question": "Trong thiết kế **Multi-Window Multi-Burn-Rate (MWMBR)** SLO alerting của Google SRE, tại sao mỗi quy tắc cảnh báo luôn kết hợp HAI cửa sổ thời gian bằng toán tử `and` — một cửa sổ dài (ví dụ `1h`) và một cửa sổ ngắn (ví dụ `5m`, bằng 1/12 cửa sổ dài)?",
+      "options": [
+        "Vì PromQL không cho phép dùng một biểu thức `rate()` duy nhất trong Alerting Rule",
+        "Để Prometheus không cần lưu dữ liệu dài hơn 1 giờ trong TSDB",
+        "Cửa sổ dài đảm bảo lỗi đủ nghiêm trọng tiêu thụ đáng kể Error Budget, còn cửa sổ ngắn đảm bảo sự cố VẪN ĐANG diễn ra ở hiện tại để cảnh báo tự tắt nhanh (fast reset) ngay khi hệ thống hồi phục",
+        "Để nhân đôi mức độ ưu tiên của tin nhắn gửi sang PagerDuty"
+      ],
+      "answer": 2,
+      "explanation": "Nếu chỉ dùng cửa sổ `1h`, sau khi sự cố 10 phút đã được khắc phục xong, alert vẫn tiếp tục kêu thêm 50 phút nữa gây nhiễu. Kết hợp thêm điều kiện cửa sổ ngắn `5m` giúp alert tắt chỉ sau vài phút khi tỷ lệ lỗi đã trở về bình thường."
+    },
+    {
+      "id": 136,
+      "category": "Alerting & Alertmanager",
+      "difficulty": "advanced",
+      "question": "Theo khuyến nghị trong *Google SRE Workbook* cho SLO 30 ngày, cặp ngưỡng Burn Rate nào thường được phân loại thành **Ticket** (xử lý trong giờ làm việc) thay vì **Page** (đánh thức kỹ sư trực ngay lập tức)?",
+      "options": [
+        "Burn Rate = 6 tiêu thụ 5% Error Budget trong 6 giờ",
+        "Burn Rate = 36 tiêu thụ 5% Error Budget trong 1 giờ",
+        "Burn Rate = 14.4 tiêu thụ 2% Error Budget trong 1 giờ",
+        "Burn Rate = 1 tiêu thụ 10% Error Budget trong 3 ngày (kết hợp cửa sổ ngắn 6 giờ) — rò rỉ chậm nhưng chưa đe dọa cạn quỹ lỗi ngay lập tức"
+      ],
+      "answer": 3,
+      "explanation": "Các mức đốt nhanh (14.4x trong 1h, 6x trong 6h) cần đánh thức kỹ sư trực (Page) vì nếu không xử lý sẽ cạn Error Budget trong vài ngày. Mức đốt chậm (1x trong 3 ngày hoặc 3x trong 1 ngày) đủ thời gian tạo Ticket xử lý trong giờ hành chính."
+    },
+    {
+      "id": 137,
+      "category": "Alerting & Alertmanager",
+      "difficulty": "intermediate",
+      "question": "Khi áp dụng SLO Burn-Rate Alerting cho một microservice có lưu lượng rất thấp (ví dụ 2 request/phút vào ban đêm), vấn đề thực tế nào dễ xảy ra và cách khắc phục phổ biến nhất là gì?",
+      "options": [
+        "Phải hạ mục tiêu SLO xuống 50% để phù hợp với lưu lượng thấp",
+        "Alertmanager sẽ tự động chuyển cảnh báo sang trạng thái Silence vào ban đêm",
+        "Prometheus tự động bỏ qua mọi metric có ít hơn 100 RPS nên sẽ không bao giờ báo lỗi",
+        "Chỉ 1–2 request lỗi ngẫu nhiên đã đẩy tỷ lệ lỗi lên >50% gây báo động giả (false positive); cần thêm điều kiện ngưỡng lưu lượng tối thiểu hoặc kết hợp Synthetic Probing / tăng độ dài cửa sổ đánh giá"
+      ],
+      "answer": 3,
+      "explanation": "Với lưu lượng cực thấp, mẫu số quá nhỏ khiến 1 lỗi mạng thoáng qua tạo ra burn rate khổng lồ. Thực hành chuẩn là bổ sung điều kiện số lượng lỗi tuyệt đối tối thiểu (ví dụ `and sum(increase(errors[1h])) > 5`) hoặc dùng synthetic traffic đều đặn."
+    },
+    {
+      "id": 138,
+      "category": "Alerting & Alertmanager",
+      "difficulty": "intermediate",
+      "question": "Trong cấu hình route của Alertmanager, tham số `repeat_interval: 4h` khác gì với `group_interval: 5m`?",
+      "options": [
+        "`repeat_interval` là thời gian chờ trước khi gửi thông báo đầu tiên cho nhóm mới",
+        "Hai tham số này giống nhau, chỉ khác là `repeat_interval` áp dụng cho Slack còn `group_interval` cho PagerDuty",
+        "`repeat_interval` quy định thời gian giữ alert ở trạng thái Pending trên Prometheus",
+        "`group_interval` là khoảng chờ để gửi cập nhật khi có alert MỚI xuất hiện thêm trong cùng một nhóm, còn `repeat_interval` là khoảng thời gian gửi nhắc lại nếu nhóm cảnh báo cũ vẫn đang Firing mà không có thay đổi nào"
+      ],
+      "answer": 3,
+      "explanation": "`group_wait` chờ gom alert đầu tiên của nhóm mới; `group_interval` chờ gom thêm các thay đổi mới trong nhóm đã tồn tại; `repeat_interval` kiểm soát tần suất gửi lại thông báo nhắc nhở cho các cảnh báo vẫn chưa được giải quyết."
+    },
+    {
+      "id": 139,
+      "category": "Alerting & Alertmanager",
+      "difficulty": "advanced",
+      "question": "Trong cấu hình toàn cục (`global`) của Alertmanager, tham số `resolve_timeout: 5m` thực sự phát huy tác dụng trong tình huống nào?",
+      "options": [
+        "Nó buộc mọi cảnh báo phải tồn tại ít nhất 5 phút rồi mới được gửi đi",
+        "Nó xóa sạch lịch sử silence cũ hơn 5 phút khỏi bộ nhớ",
+        "Nó tự động khởi động lại Pod bị lỗi sau 5 phút nếu không ai bấm Acknowledge",
+        "Nó chỉ áp dụng khi một cảnh báo được gửi tới mà KHÔNG đính kèm trường `endsAt` (hoặc Prometheus ngừng gửi cập nhật do bị mất kết nối); sau 5 phút không nhận thêm gia hạn, Alertmanager mới tự coi cảnh báo đã kết thúc (Resolved)"
+      ],
+      "answer": 3,
+      "explanation": "Lưu ý rất nhiều kỹ sư hiểu nhầm: Prometheus thực tế luôn tự đính kèm trường `endsAt` khi gửi alert sang Alertmanager. `resolve_timeout` chỉ là giá trị dự phòng khi nguồn gửi không chỉ định `endsAt` và ngừng gia hạn cảnh báo."
+    },
+    {
+      "id": 140,
+      "category": "Alerting & Alertmanager",
+      "difficulty": "basic",
+      "question": "Khi quản lý bảo trì hệ thống qua dòng lệnh, lệnh `amtool` nào cho phép tạo nhanh một **Silence** kéo dài 2 giờ cho tất cả các cảnh báo thuộc `cluster=\"staging\"`?",
+      "options": [
+        "`amtool config silence --cluster=staging 2h`",
+        "`amtool silence add cluster=staging --duration=2h --comment=\"Maintenance window\"`",
+        "`amtool route drop cluster=staging 2h`",
+        "`amtool mute add cluster=staging --time=2h`"
+      ],
+      "answer": 1,
+      "explanation": "`amtool silence add <matchers> --duration=<dur> --comment=\"...\"` là cú pháp CLI chuẩn để tạo silence (rất hay tích hợp vào pipeline bảo trì tự động qua Ansible/CI)."
+    },
+    {
+      "id": 141,
+      "category": "Alerting & Alertmanager",
+      "difficulty": "intermediate",
+      "question": "Trong Alertmanager hiện đại, cú pháp `matchers` nào đúng chuẩn để định tuyến các cảnh báo có `severity` là `critical` hoặc `page` NHƯNG KHÔNG thuộc môi trường `dev`?",
+      "options": [
+        "`matchers: ['severity: [critical, page]', '!env: dev']`",
+        "`matchers: ['severity IN (critical, page)', 'env <> dev']`",
+        "`matchers: ['severity == \"critical\" OR \"page\"', 'env NOT \"dev\"']`",
+        "`matchers: ['severity =~ \"critical|page\"', 'env != \"dev\"']`"
+      ],
+      "answer": 3,
+      "explanation": "Alertmanager sử dụng cú pháp matcher giống hệt PromQL (`=`, `!=`, `=~`, `!~`), thay thế cho cặp `match` / `match_re` cũ đã bị deprecated."
+    },
+    {
+      "id": 142,
+      "category": "Alerting & Alertmanager",
+      "difficulty": "advanced",
+      "question": "Trong một cụm **Alertmanager HA** 3 node dùng gossip protocol, nếu xảy ra sự cố chia cắt mạng (network partition / split-brain) giữa các node Alertmanager, thiết kế ưu tiên (CAP trade-off) của Alertmanager là gì?",
+      "options": [
+        "Ưu tiên tính sẵn sàng (Availability — AP): chấp nhận khả năng gửi trùng thông báo trong lúc mất đồng bộ `nflog` hơn là bỏ sót một cảnh báo sự cố nghiêm trọng",
+        "Tự động tắt 2 node thiểu số và xóa toàn bộ cấu hình route",
+        "Ngừng gửi toàn bộ cảnh báo để đảm bảo tuyệt đối không bao giờ gửi trùng tin nhắn",
+        "Chuyển toàn bộ alert về lưu tạm trên Prometheus cho đến khi mạng phục hồi"
+      ],
+      "answer": 0,
+      "explanation": "Alertmanager chủ động chọn mô hình AP (Availability over strict Consistency) dùng CRDT qua gossip cho `silences` và `nflog`. Trong sự cố chia cắt mạng, thà gửi thừa 1 thông báo còn hơn làm im lặng một cảnh báo outage thực sự."
+    },
+    {
+      "id": 143,
+      "category": "Alerting & Alertmanager",
+      "difficulty": "intermediate",
+      "question": "Tại sao khi cấu hình `receiver` gửi thông báo đến Slack hoặc PagerDuty trong Alertmanager, ta thường đặt `send_resolved: true` cho kênh chat đội ngũ nhưng lại cần cân nhắc kỹ với một số loại cảnh báo chỉ mang tính sự kiện (event-based)?",
+      "options": [
+        "Vì PagerDuty tính phí riêng cho mỗi thông báo Resolved gửi đến",
+        "Vì với các cảnh báo sự kiện ngắn hạn hoặc chập chờn (flapping), thông báo Resolved liên tục dễ gây nhiễu kênh trực và tạo cảm giác an toàn giả khi nguyên nhân gốc chưa được xử lý triệt để",
+        "Vì `send_resolved: true` sẽ làm tăng gấp đôi dung lượng ổ đĩa của Prometheus TSDB",
+        "Vì Slack không hỗ trợ hiển thị màu xanh lá cho thông báo Resolved"
+      ],
+      "answer": 1,
+      "explanation": "Thông báo `Resolved` rất hữu ích cho các cảnh báo trạng thái ổn định (như SLO burn rate tắt, service hồi phục) giúp PagerDuty tự đóng incident, nhưng với alert flapping sẽ nhân đôi tiếng ồn và làm kỹ sư bỏ qua vấn đề tiềm ẩn."
+    },
+    {
+      "id": 144,
+      "category": "Alerting & Alertmanager",
+      "difficulty": "basic",
+      "question": "Trong cấu hình Alerting Rule của Prometheus, làm thế nào để nhúng giá trị thực tế đang vi phạm ngưỡng (ví dụ `94.2%`) vào nội dung mô tả cảnh báo gửi cho kỹ sư trực?",
+      "options": [
+        "Bật cờ `--web.expose-alert-values` khi khởi chạy Alertmanager",
+        "Dùng câu lệnh SQL trong trường `expr`",
+        "Viết trực tiếp tên biến `$METRIC_VALUE` vào phần `labels`",
+        "Sử dụng cú pháp Go Template `{{ $value }}` (hoặc `{{ $value | humanizePercentage }}`) bên trong phần `annotations`"
+      ],
+      "answer": 3,
+      "explanation": "Prometheus hỗ trợ Go Template trong `annotations` (như `{{ $labels.instance }}`, `{{ $value | printf \"%.2f\" }}`) để hiển thị ngữ cảnh trực quan. Tuyệt đối KHÔNG đưa `{{ $value }}` vào `labels` vì mỗi lần giá trị đổi sẽ tạo ra một alert mới hoàn toàn!"
+    },
+    {
+      "id": 145,
+      "category": "Alerting & Alertmanager",
+      "difficulty": "intermediate",
+      "question": "Hậu quả nghiêm trọng nào xảy ra nếu kỹ sư vô tình đưa `{{ $value }}` vào phần `labels` (thay vì `annotations`) của một Prometheus Alerting Rule?",
+      "options": [
+        "Prometheus sẽ tự động làm tròn `{{ $value }}` về số nguyên gần nhất",
+        "Mỗi chu kỳ đánh giá có giá trị số hơi khác đi sẽ thay đổi bộ nhãn định danh (fingerprint) của alert, làm vỡ cơ chế `for:`, vỡ Grouping/Silence và bắn spam cảnh báo liên tục",
+        "Cảnh báo sẽ không bao giờ chuyển sang trạng thái Firing",
+        "Alertmanager sẽ tự động di chuyển nhãn đó sang `annotations`"
+      ],
+      "answer": 1,
+      "explanation": "Định danh duy nhất (fingerprint) của một alert được băm từ tập `labels`. Nếu `labels` chứa giá trị biến thiên liên tục như `{{ $value }}`, mỗi lần đánh giá sinh ra một alert mới tinh nên trạng thái `Pending` cứ reset mãi hoặc bắn spam thông báo không ngừng."
+    },
+    {
+      "id": 146,
+      "category": "Alerting & Alertmanager",
+      "difficulty": "basic",
+      "question": "Công cụ CLI nào cho phép chạy **unit test tự động** cho Prometheus Alerting Rules trong CI pipeline bằng cách cung cấp chuỗi dữ liệu đầu vào giả lập và kiểm tra xem alert có kích hoạt đúng thời điểm hay không?",
+      "options": [
+        "`grafana-cli alert test`",
+        "`amtool unit-test`",
+        "`promtool test rules <test_file.yml>`",
+        "`kubectl test rules`"
+      ],
+      "answer": 2,
+      "explanation": "`promtool test rules` cho phép định nghĩa `input_series` giả lập, mô phỏng bước thời gian `eval_time` và kiểm chứng chính xác `exp_alerts` (tên, nhãn, annotations) ngay trong CI/CD trước khi merge lên production."
+    },
+    {
+      "id": 147,
+      "category": "Alerting & Alertmanager",
+      "difficulty": "intermediate",
+      "question": "Khi thực hiện nâng cấp cụm Kubernetes (rolling node drain), làm thế nào để tránh cơn bão cảnh báo `PodNotReady` và `NodeNotReady` đánh thức đội ngũ trực mà vẫn phát hiện được nếu dịch vụ thực sự bị sập?",
+      "options": [
+        "Xóa toàn bộ Alerting Rules rồi áp dụng lại sau khi nâng cấp xong",
+        "Đặt `group_wait: 24h` cho toàn bộ cluster",
+        "Tắt hẳn Alertmanager suốt thời gian nâng cấp cluster",
+        "Sử dụng cơ chế Alertmanager Inhibition (ức chế cảnh báo Pod khi Node đang ở trạng thái bảo trì/unschedulable) kết hợp giữ nguyên các cảnh báo SLO cấp dịch vụ (availability/latency) đang hoạt động"
+      ],
+      "answer": 3,
+      "explanation": "Không bao giờ tắt toàn bộ hệ thống cảnh báo khi bảo trì. Hãy silence/inhibit có mục tiêu các cảnh báo hạ tầng dự kiến (như node cordoned/draining) trong khi vẫn giữ nguyên cảnh báo SLO phía người dùng để phát hiện ngay nếu PodDisruptionBudget bị cấu hình sai gây downtime."
+    },
+    {
+      "id": 148,
+      "category": "Alerting & Alertmanager",
+      "difficulty": "basic",
+      "question": "Khi nhận được cảnh báo từ Prometheus, Alertmanager sử dụng hai trường nào để quyết định gộp nhiều cảnh báo rời rạc thành một thông báo duy nhất?",
+      "options": [
+        "Danh sách nhãn khai báo trong thuộc tính `group_by` của nhánh `route` tương ứng (ví dụ `group_by: ['cluster', 'alertname', 'service']`)",
+        "Trường `annotations.summary` và `annotations.description`",
+        "Địa chỉ IP của Prometheus Server và thời điểm khởi động",
+        "Độ dài của câu lệnh PromQL và phiên bản Alertmanager"
+      ],
+      "answer": 0,
+      "explanation": "`group_by` trong `route` định nghĩa các nhãn dùng làm khóa nhóm; mọi alert có cùng bộ giá trị cho các nhãn này sẽ được gom thành một thông báo duy nhất."
+    },
+    {
+      "id": 149,
+      "category": "Logging (ELK & Loki)",
+      "difficulty": "advanced",
+      "question": "Trong kiến trúc lưu trữ của **Grafana Loki**, tại sao việc gán nhãn có độ phân tán cao (ví dụ `trace_id`, `ip_address`) làm stream label lại làm tăng vọt chi phí lưu trữ và chậm truy vấn dù Loki KHÔNG đánh chỉ mục nội dung log?",
+      "options": [
+        "Loki chỉ hỗ trợ tối đa 100 ký tự tổng cộng cho toàn bộ file log nếu có nhãn IP",
+        "Mỗi tổ hợp nhãn tạo ra một log stream riêng với các file chunk riêng biệt trong Ingester và trên Object Storage; quá nhiều stream sinh ra hàng triệu chunk siêu nhỏ nén cực kém, tăng vọt số lượng API request lên S3/GCS và phình to bảng chỉ mục stream",
+        "Loki tự động chuyển đổi các nhãn có độ phân tán cao sang định dạng Elasticsearch JSON",
+        "Các nhãn có độ phân tán cao tắt tính năng lưu trữ trên Object Storage và ép Loki lưu trên RAM vĩnh viễn"
+      ],
+      "answer": 1,
+      "explanation": "Mỗi stream trong Loki được flush thành các chunk riêng (mục tiêu `chunk_target_size` ~1.5MB). Hàng triệu stream chỉ chứa vài dòng log mỗi stream sẽ tạo ra hàng triệu chunk tý hon — tỷ lệ nén (gzip/snappy) rất thấp, tốn chi phí PUT/GET Object Storage và làm Ingester hết RAM."
+    },
+    {
+      "id": 150,
+      "category": "Logging (ELK & Loki)",
+      "difficulty": "intermediate",
+      "question": "Trong **Grafana Loki**, khi phân tích tốc độ truy vấn LogQL, tại sao bộ phân tích `| pattern \"<ip> - <user> [<_>] \\\"<method> <path> <_>\\\" <status> <bytes>\"` thường nhanh hơn đáng kể so với `| regexp` trên các dòng log có định dạng cố định (như Nginx access log)?",
+      "options": [
+        "Vì `pattern` chỉ phân tích 10% số dòng log đầu tiên của mỗi chunk",
+        "Vì `pattern` bỏ qua không kiểm tra dữ liệu trên Object Storage",
+        "Vì `pattern` chạy trực tiếp trên trình duyệt web của người dùng thay vì trên Loki Querier",
+        "Vì `pattern` sử dụng thuật toán so khớp chuỗi cố định đơn giản không cần bộ máy biểu thức chính quy (regex engine backtracking), giảm mạnh CPU khi quét hàng triệu dòng log"
+      ],
+      "answer": 3,
+      "explanation": "Parser `| pattern` được thiết kế riêng trong LogQL để tách trường theo cấu trúc cố định nhanh gấp nhiều lần `| regexp`, đồng thời cú pháp ngắn gọn và tránh nguy cơ regex phức tạp gây nghẽn CPU."
+    },
+    {
+      "id": 151,
+      "category": "Logging (ELK & Loki)",
+      "difficulty": "intermediate",
+      "question": "Nên lưu một trường dữ liệu như `trace_id` hoặc `pod_uid` vào vị trí nào trong **Grafana Loki 3.x** để vừa lọc nhanh vừa không gây bùng nổ số lượng stream (high cardinality)?",
+      "options": [
+        "Lưu thành tên file log trên ổ cứng của worker node",
+        "Gán trực tiếp làm Stream Label trong cấu hình Promtail/Alloy",
+        "Tạo một tenant `X-Scope-OrgID` riêng cho mỗi `trace_id`",
+        "Lưu vào **Structured Metadata** (kèm theo dòng log trong chunk, không tạo stream mới) và kết hợp **Bloom Filters** của Loki 3.x để bỏ qua nhanh các chunk không chứa giá trị cần tìm"
+      ],
+      "answer": 3,
+      "explanation": "Structured Metadata cho phép đính kèm các cặp key-value có độ phân tán cao vào log mà không làm phình bảng index hay tách nhỏ chunk; Bloom Filters giúp Query Engine bỏ qua phần lớn chunk không khớp khi lọc theo `trace_id`."
+    },
+    {
+      "id": 152,
+      "category": "Logging (ELK & Loki)",
+      "difficulty": "advanced",
+      "question": "Trong kiến trúc **Loki TSDB Index** (mặc định từ Loki 2.8+/3.x thay cho BoltDB-shipper), vai trò của thành phần **Loki Compactor** là gì?",
+      "options": [
+        "Chuyển đổi log JSON sang định dạng Prometheus metrics",
+        "Vẽ biểu đồ log trên giao diện Grafana",
+        "Gộp các file chỉ mục nhỏ do nhiều Ingester tải lên Object Storage thành bảng chỉ mục tối ưu theo ngày, đồng thời thực thi chính sách xóa dữ liệu hết hạn (retention) và xóa theo yêu cầu tuân thủ (log deletion)",
+        "Nhận log trực tiếp từ ứng dụng qua cổng HTTP 3100"
+      ],
+      "answer": 2,
+      "explanation": "Loki Compactor gom các index file phân mảnh từ các Ingester thành file TSDB index gọn nhẹ trên S3/GCS, giúp Index Gateway/Querier tra cứu nhanh và thực thi xóa dữ liệu hết hạn (retention) an toàn."
+    },
+    {
+      "id": 153,
+      "category": "Logging (ELK & Loki)",
+      "difficulty": "intermediate",
+      "question": "Trong **Elasticsearch**, hiện tượng **Oversharding** (tạo quá nhiều shard nhỏ, ví dụ hàng nghìn shard chỉ nặng 50MB) gây ra hậu quả vận hành nghiêm trọng nhất nào?",
+      "options": [
+        "Khiến Kibana không thể hiển thị log có định dạng JSON",
+        "Giảm số lượng bản sao replica về 0",
+        "Mỗi shard đều tiêu tốn bộ nhớ JVM Heap cố định cho Lucene segments/metadata và làm phình kích thước Cluster State, dễ dẫn đến áp lực Garbage Collection kéo dài, truy vấn chậm hoặc sập Master/Data node",
+        "Làm dữ liệu log bị mã hóa sai không thể đọc lại"
+      ],
+      "answer": 2,
+      "explanation": "Mỗi Lucene shard đều có overhead về JVM Heap, file descriptors và metadata trong Cluster State. Best practice cho logging trên Elasticsearch là kích thước mỗi shard khoảng 10–50 GB và giữ số shard trên mỗi GB heap dưới ~20 shard."
+    },
+    {
+      "id": 154,
+      "category": "Logging (ELK & Loki)",
+      "difficulty": "intermediate",
+      "question": "Để tăng thông lượng ghi (indexing throughput) cho một cụm **Elasticsearch** chuyên nhận lượng log khổng lồ (write-heavy) mà không cần thấy log tức thì trong từng mili-giây, tham số index nào thường được tinh chỉnh?",
+      "options": [
+        "Tăng `index.refresh_interval` từ mặc định `1s` lên `30s` (hoặc `60s`) để giảm tần suất tạo Lucene segment mới và giảm áp lực merge I/O",
+        "Đặt `index.codec` sang `uncompressed`",
+        "Tắt hoàn toàn cơ chế Translog để bỏ qua việc ghi xuống đĩa",
+        "Giảm `number_of_replicas` xuống `-1`"
+      ],
+      "answer": 0,
+      "explanation": "Mặc định Elasticsearch refresh mỗi `1s` tạo ra rất nhiều Lucene segment nhỏ, gây nặng CPU/I/O cho quá trình segment merge. Tăng `refresh_interval` lên `30s` tăng tốc độ ingest log lên đáng kể trong khi độ trễ tìm kiếm 30s hoàn toàn chấp nhận được với đa số hệ thống log."
+    },
+    {
+      "id": 155,
+      "category": "Logging (ELK & Loki)",
+      "difficulty": "basic",
+      "question": "Tính năng **Data Streams** kết hợp **ILM Rollover** trong Elasticsearch/OpenSearch mang lại lợi ích gì so với việc tự đặt tên index theo từng ngày (ví dụ `logs-2026.05.01`)?",
+      "options": [
+        "Loại bỏ hoàn toàn nhu cầu cài đặt Fluent Bit hoặc Filebeat",
+        "Tự động tạo backing index mới khi đạt ngưỡng kích thước tối ưu (ví dụ `50gb`) hoặc tuổi tối đa (ví dụ `7d`), đảm bảo kích thước shard luôn đồng đều bất kể lưu lượng tăng giảm thất thường",
+        "Cho phép lưu trữ log dưới dạng hình ảnh PNG",
+        "Miễn phí bản quyền toàn bộ tính năng Enterprise của Elastic"
+      ],
+      "answer": 1,
+      "explanation": "Đặt index theo ngày cố định dẫn đến ngày ít traffic tạo shard quá nhỏ (oversharding), ngày Flash Sale tạo shard khổng lồ quá tải. Data Streams + ILM Rollover tự cắt index theo dung lượng thực tế (ví dụ 50GB/shard)."
+    },
+    {
+      "id": 156,
+      "category": "Logging (ELK & Loki)",
+      "difficulty": "intermediate",
+      "question": "Câu truy vấn LogQL nào giúp tính lượng dữ liệu log (bytes/giây) mà mỗi `namespace` đang đẩy vào Grafana Loki trong 5 phút qua nhằm kiểm soát chi phí (FinOps)?",
+      "options": [
+        "`count_over_time({namespace=~\".+\"}[5m])`",
+        "`avg_over_time({namespace=~\".+\"} | bytes [5m])`",
+        "`sum by (namespace) (bytes_rate({namespace=~\".+\"}[5m]))`",
+        "`sum(log_size_bytes)`"
+      ],
+      "answer": 2,
+      "explanation": "`bytes_rate()` đo tốc độ sinh log tính bằng bytes/giây (tương tự `bytes_over_time()` đo tổng dung lượng). Nhóm theo `namespace` hoặc `app` giúp phát hiện ngay dịch vụ nào đang bật log DEBUG gây đội chi phí."
+    },
+    {
+      "id": 157,
+      "category": "Logging (ELK & Loki)",
+      "difficulty": "advanced",
+      "question": "Khi xây dựng bộ lọc **PII Redaction** (che số thẻ tín dụng, mật khẩu, email) bằng biểu thức chính quy (regex) trên Fluent Bit, Vector hoặc OTel Collector ở lưu lượng 50,000 log/giây, rủi ro hiệu năng nào cần đặc biệt phòng tránh?",
+      "options": [
+        "Regex khiến Collector tự động mở lại các file log đã xóa từ tháng trước",
+        "Regex luôn làm thay đổi múi giờ (timestamp) của toàn bộ log sang UTC-5",
+        "Viết regex có cấu trúc lặp lồng nhau gây hiện tượng **Catastrophic Backtracking (ReDoS)** trên các dòng log dài hoặc dị biệt, làm treo CPU của Collector và gây tràn bộ đệm mất log; nên dùng thuật toán regex tuyến tính (RE2) và giới hạn độ dài chuỗi / chỉ lọc trên các field mục tiêu",
+        "Regex làm tăng kích thước dòng log lên gấp 10 lần sau khi che bằng ký tự `***`"
+      ],
+      "answer": 2,
+      "explanation": "ReDoS (catastrophic backtracking) trên các bộ lọc log lưu lượng cao có thể làm nghẽn cứng pipeline telemetry. Cần ưu tiên engine tuyến tính (như RE2 trong Go/OTel và Rust `regex` trong Vector), kiểm tra trên chuỗi đầu vào xấu nhất và kết hợp che trực tiếp từ lớp structured logger của ứng dụng."
+    },
+    {
+      "id": 158,
+      "category": "Logging (ELK & Loki)",
+      "difficulty": "advanced",
+      "question": "Trong hệ thống **Elasticsearch/OpenSearch** phục vụ nhiều phòng ban cùng truy cập một cụm logging, cơ chế bảo mật nào cho phép giới hạn người dùng nhóm A chỉ được nhìn thấy log của dịch vụ nhóm A và bị ẩn các trường chứa dữ liệu nhạy cảm như `customer_ssn`?",
+      "options": [
+        "Thiết lập `refresh_interval: -1` trên index",
+        "Sử dụng `relabel_configs` của Prometheus",
+        "Document-Level Security (DLS) để lọc tài liệu theo điều kiện nhãn/dịch vụ và Field-Level Security (FLS) để ẩn hoặc che các trường cụ thể theo Role RBAC",
+        "Chỉ cần ẩn tên trường bằng CSS trên trình duyệt Kibana"
+      ],
+      "answer": 2,
+      "explanation": "DLS giới hạn tập bản ghi (document) mà một role được phép truy vấn (ví dụ `namespace: payments`), còn FLS loại trừ các trường nhạy cảm ngay từ kết quả trả về của Elasticsearch."
+    },
+    {
+      "id": 159,
+      "category": "Logging (ELK & Loki)",
+      "difficulty": "intermediate",
+      "question": "Thành phần **Loki Ruler** mang lại khả năng gì trong kiến trúc vận hành kết hợp Loki và Alertmanager?",
+      "options": [
+        "Tự động định dạng lại log văn bản thuần sang JSON cho ứng dụng",
+        "Thay thế hoàn toàn Prometheus để scrape `node_exporter`",
+        "Nén file log từ định dạng gzip sang zstd trước khi đẩy lên S3",
+        "Định kỳ chạy các biểu thức LogQL metric queries (như tốc độ xuất hiện lỗi `OutOfMemoryError` hoặc `deadlock`) để tạo Recording Rules (đẩy sang Prometheus/Mimir) và gửi Alerting Rules trực tiếp tới Alertmanager"
+      ],
+      "answer": 3,
+      "explanation": "Loki Ruler hoạt động tương tự rule engine của Prometheus nhưng dùng LogQL, rất hữu ích khi cần cảnh báo trên các mẫu lỗi đặc thù chỉ xuất hiện trong log (hoặc xuất hiện ở ứng dụng đóng không có Prometheus metrics)."
+    },
+    {
+      "id": 160,
+      "category": "Logging (ELK & Loki)",
+      "difficulty": "basic",
+      "question": "Tại sao khi thu thập log container trên Kubernetes bằng DaemonSet (Fluent Bit / Grafana Alloy), việc gộp các dòng **multi-line stack trace** (như Java Exception hay Python Traceback) ở lớp collector lại rất quan trọng?",
+      "options": [
+        "Để nén dung lượng log giảm xuống còn 1 byte",
+        "Để chuyển đổi ngôn ngữ lập trình Java sang Go",
+        "Vì Kubernetes không cho phép container in nhiều hơn 1 dòng ra `stdout`",
+        "Nếu không gộp multi-line, mỗi dòng của một stack trace sẽ bị tách thành một sự kiện log rời rạc, làm vỡ cấu trúc tìm kiếm và khiến bộ lọc theo `level=ERROR` bỏ sót toàn bộ nội dung traceback phía sau"
+      ],
+      "answer": 3,
+      "explanation": "Các dòng traceback không bắt đầu bằng timestamp/log level sẽ bị tách thành bản ghi độc lập nếu thiếu parser multi-line (hoặc tốt nhất là cấu hình ứng dụng xuất structured JSON log gói trọn `stacktrace` vào một trường duy nhất trên 1 dòng)."
+    },
+    {
+      "id": 161,
+      "category": "Logging (ELK & Loki)",
+      "difficulty": "advanced",
+      "question": "Trong cấu hình **Loki Ingester**, hai tham số `chunk_idle_period` và `max_chunk_age` kiểm soát hành vi gì ảnh hưởng trực tiếp tới RAM và chất lượng nén trên Object Storage?",
+      "options": [
+        "Hai tham số này chỉ dùng để cấu hình bộ nhớ đệm DNS của cụm Kubernetes",
+        "`chunk_idle_period` xả (flush) một chunk xuống Object Storage nếu stream đó không nhận thêm log mới trong khoảng thời gian chỉ định, còn `max_chunk_age` ép xả chunk sau thời gian sống tối đa để giảm rủi ro mất dữ liệu trong RAM nếu Ingester gặp sự cố",
+        "`chunk_idle_period` xóa vĩnh viễn log trên S3 sau khi hết hạn, còn `max_chunk_age` giới hạn thời gian người dùng mở Grafana",
+        "Hai tham số này quy định thời gian timeout cho kết nối TCP của Fluent Bit"
+      ],
+      "answer": 1,
+      "explanation": "Tinh chỉnh `chunk_idle_period` và `max_chunk_age` giúp cân bằng giữa kích thước chunk đủ lớn để nén tốt trên Object Storage (tiết kiệm chi phí & IOPS) với lượng RAM giữ nóng trong Ingester và thời gian hồi phục từ WAL."
+    },
+    {
+      "id": 162,
+      "category": "Logging (ELK & Loki)",
+      "difficulty": "basic",
+      "question": "Nhược điểm chính của việc xuất log ứng dụng ra file trên ổ đĩa cục bộ (ví dụ `/var/log/app/error.log`) bên trong Docker/Kubernetes container thay vì ghi ra `stdout`/`stderr` là gì?",
+      "options": [
+        "Kubernetes tự động chặn quyền ghi file của mọi container",
+        "Không thể ghi định dạng JSON vào file trên ổ đĩa",
+        "Dễ gây đầy dung lượng ổ đĩa container (ephemeral storage eviction) nếu thiếu logrotate, đồng thời phá vỡ cơ chế thu thập chuẩn của container runtime (`kubectl logs` và DaemonSet collector)",
+        "Ứng dụng sẽ chạy chậm hơn 10 lần trên Linux"
+      ],
+      "answer": 2,
+      "explanation": "Theo nguyên tắc Twelve-Factor App, ứng dụng containerized nên coi log là luồng sự kiện ghi thẳng ra `stdout`/`stderr` để container runtime quản lý xoay vòng file (rotation) và DaemonSet thu thập đồng nhất."
+    },
+    {
+      "id": 163,
+      "category": "Logging (ELK & Loki)",
+      "difficulty": "intermediate",
+      "question": "Trong kiến trúc **Grafana Loki** quy mô lớn, thành phần **Index Gateway** được đưa vào để tối ưu khâu nào của luồng truy vấn?",
+      "options": [
+        "Nhận log từ ứng dụng thay cho Distributor",
+        "Tải trước và phục vụ tập trung các bảng chỉ mục (TSDB/BoltDB index) từ Object Storage cho các Querier và Ruler, tránh việc hàng chục Querier đều phải tự tải lặp lại cùng các file index khổng lồ",
+        "Tự động tạo mật khẩu đăng nhập cho người dùng Grafana",
+        "Chạy thuật toán machine learning để dự đoán lỗi ứng dụng"
+      ],
+      "answer": 1,
+      "explanation": "Khi scale lên nhiều Querier và Ruler, mỗi bản thể tự tải index từ S3 sẽ tốn băng thông, đĩa và RAM lặp lại. Index Gateway gom trách nhiệm tải/cache index tập trung và phân mảnh theo ring để phục vụ nhanh các truy vấn chỉ mục."
+    },
+    {
+      "id": 164,
+      "category": "Tracing & OpenTelemetry",
+      "difficulty": "advanced",
+      "question": "Khi triển khai **Tail-based Sampling** trên cụm OpenTelemetry Collector Gateway có 6 replicas, cấu hình nào ở tầng Collector phía trước (Agent / Load Balancer tier) đảm bảo MỌI span của cùng một `trace_id` đều đi về đúng một Gateway replica duy nhất?",
+      "options": [
+        "Dùng `loadbalancing` exporter với `routing_key: \"traceID\"` để băm nhất quán (consistent hashing) mọi span cùng `traceID` tới đúng một replica trong tầng Gateway",
+        "Dùng `batch` processor với `send_batch_size: 1`",
+        "Dùng Kubernetes `Service` loại `ClusterIP` mặc định (round-robin theo kết nối TCP)",
+        "Tắt giao thức gRPC và chuyển toàn bộ sang HTTP/1.0"
+      ],
+      "answer": 0,
+      "explanation": "Kubernetes Service mặc định hoặc L4 Load Balancer phân tán các span của cùng một trace sang nhiều Gateway khác nhau, khiến `tail_sampling` chỉ thấy mảnh vỡ của trace và ra quyết định lấy mẫu sai. `loadbalancing` exporter với `routing_key: traceID` giải quyết triệt để vấn đề này."
+    },
+    {
+      "id": 165,
+      "category": "Tracing & OpenTelemetry",
+      "difficulty": "advanced",
+      "question": "Trong cấu hình `tail_sampling` processor của OpenTelemetry Collector, ba thông số `decision_wait`, `num_traces` và `expected_new_traces_per_sec` ảnh hưởng trực tiếp tới rủi ro vận hành nào?",
+      "options": [
+        "Quyết định số lượng cổng mạng OTLP được mở trên Collector",
+        "Tự động bật mã hóa TLS giữa các microservices",
+        "Quyết định thời gian lưu trữ trace trên Object Storage của Grafana Tempo",
+        "Ảnh hưởng trực tiếp tới dung lượng RAM tiêu thụ và tính toàn vẹn của trace: nếu `decision_wait` quá ngắn, trace chậm bị cắt quyết định trước khi span cuối tới; nếu `num_traces` quá nhỏ so với lưu lượng đỉnh, các trace đang chờ bị đẩy ra sớm (evicted) làm mất quyết định lọc lỗi"
+      ],
+      "answer": 3,
+      "explanation": "Tail sampling phải giữ toàn bộ span của các trace đang mở trong RAM suốt khoảng `decision_wait` (ví dụ `10s–30s`). Cần tính `num_traces >= traces_per_sec * decision_wait` (kèm biên an toàn) và cấp đủ RAM cùng `memory_limiter`."
+    },
+    {
+      "id": 166,
+      "category": "Tracing & OpenTelemetry",
+      "difficulty": "intermediate",
+      "question": "Trong OpenTelemetry Collector, tại sao `batch` processor hầu như luôn được khuyến nghị đưa vào mọi pipeline production (đặt sau `memory_limiter` và các bộ lọc)?",
+      "options": [
+        "Để cung cấp giao diện web xem biểu đồ ngay trên Collector",
+        "Để chuyển đổi dữ liệu Tracing sang file CSV",
+        "Gom nhiều span/metric/log vào cùng một gói tin OTLP trước khi gửi đi, giúp giảm mạnh số lượng kết nối/request mạng, tăng tỷ lệ nén (`zstd`/`gzip`) và nâng cao thông lượng của backend lưu trữ",
+        "Để tự động xóa 50% dữ liệu khi lưu lượng tăng cao"
+      ],
+      "answer": 2,
+      "explanation": "Gửi từng span lẻ gây overhead mạng và CPU khổng lồ ở cả Collector lẫn backend. `batch` processor gom dữ liệu theo kích thước (`send_batch_size`) hoặc thời gian (`timeout`), tối ưu hóa cả mạng lẫn khả năng nén."
+    },
+    {
+      "id": 167,
+      "category": "Tracing & OpenTelemetry",
+      "difficulty": "intermediate",
+      "question": "Trong OpenTelemetry Tracing cho hệ thống bất đồng bộ (ví dụ một consumer Kafka đọc 1 lô gồm 100 message từ nhiều giao dịch khác nhau rồi xử lý chung), cơ chế nào biểu diễn đúng quan hệ nhân quả thay vì ép một quan hệ Parent-Child đơn lẻ?",
+      "options": [
+        "Tạo 100 `trace_id` hoàn toàn mới và bỏ qua mọi ngữ cảnh trước đó",
+        "Đóng gói toàn bộ payload của 100 message vào tên của Span",
+        "Sử dụng **Span Links** để liên kết span xử lý lô (batch consumer span) tới `SpanContext` của toàn bộ 100 producer span gốc",
+        "Ghi đè `parent_span_id` bằng `span_id` của message cuối cùng và bỏ qua 99 message đầu"
+      ],
+      "answer": 2,
+      "explanation": "Mỗi span chỉ có tối đa một `parent_span_id`, không thể biểu diễn quan hệ nhiều-một (fan-in) của batch consumer. **Span Links** cho phép một span liên kết tới nhiều span thuộc các trace khác nhau mà vẫn giữ trọn mạch truy vết."
+    },
+    {
+      "id": 168,
+      "category": "Tracing & OpenTelemetry",
+      "difficulty": "intermediate",
+      "question": "Vai trò của `k8sattributes` processor trong OpenTelemetry Collector chạy trên Kubernetes là gì?",
+      "options": [
+        "Tự động tra cứu Kubernetes API để làm giàu (enrich) dữ liệu telemetry bằng metadata chuẩn như `k8s.pod.name`, `k8s.namespace.name`, `k8s.deployment.name`, `k8s.node.name` dựa trên IP nguồn kết nối",
+        "Chặn các kết nối mạng ra ngoài Internet của Pod",
+        "Khởi động lại Pod nếu phát hiện trace trả về mã lỗi HTTP 500",
+        "Tự động mở rộng số replicas của Deployment khi độ trễ tăng cao"
+      ],
+      "answer": 0,
+      "explanation": "`k8sattributes` processor tự động gắn siêu dữ liệu Kubernetes vào metrics, logs và traces tại lớp Collector, giúp kỹ sư không phải cấu hình tay biến môi trường metadata trong từng ứng dụng."
+    },
+    {
+      "id": 169,
+      "category": "Tracing & OpenTelemetry",
+      "difficulty": "intermediate",
+      "question": "Để đảm bảo các dữ liệu nhạy cảm như số thẻ tín dụng hoặc Authorization token không bị lọt vào **Span Attributes** khi gửi ra Grafana Tempo hay backend bên ngoài, bộ xử lý nào của OpenTelemetry Collector được dùng trực tiếp trong pipeline?",
+      "options": [
+        "`spanmetrics` connector",
+        "`probabilistic_sampler` processor",
+        "`tail_sampling` processor",
+        "`redaction` processor (whitelist các khóa được phép hoặc che/băm các giá trị khớp regex nhạy cảm) và/hoặc `transform` processor (dùng ngôn ngữ OTTL để xóa/sửa thuộc tính)"
+      ],
+      "answer": 3,
+      "explanation": "`redaction` processor cho phép chặn/che giá trị nhạy cảm theo regex hoặc chỉ giữ các attribute nằm trong danh sách cho phép (`allowed_keys`), còn `transform` processor dùng OTTL (OpenTelemetry Transformation Language) để xóa hoặc che linh hoạt từng thuộc tính."
+    },
+    {
+      "id": 170,
+      "category": "Tracing & OpenTelemetry",
+      "difficulty": "basic",
+      "question": "Mục đích của **OpenTelemetry Semantic Conventions** (ví dụ chuẩn hóa tên thuộc tính `http.request.method`, `db.system`, `service.name`) là gì?",
+      "options": [
+        "Bắt buộc mọi công ty phải viết microservice bằng ngôn ngữ Go",
+        "Thay thế giao thức HTTPS bằng OTLP cho giao tiếp người dùng cuối",
+        "Giảm dung lượng RAM của container xuống một nửa",
+        "Đảm bảo các ứng dụng viết bằng nhiều ngôn ngữ khác nhau (Java, Go, Python, Node.js) đều dùng chung một bộ tên thuộc tính thống nhất, giúp dashboard, alert và truy vấn TraceQL hoạt động đồng bộ xuyên hệ thống"
+      ],
+      "answer": 3,
+      "explanation": "Nếu service Java đặt nhãn là `httpMethod`, service Node.js đặt `method` còn Go đặt `req.verb`, việc lọc và tổng hợp toàn hệ thống sẽ hỗn loạn. Semantic Conventions tạo ngôn ngữ chung thống nhất cho toàn bộ telemetry."
+    },
+    {
+      "id": 171,
+      "category": "Tracing & OpenTelemetry",
+      "difficulty": "basic",
+      "question": "Ưu điểm chính của **Zero-code / Auto-instrumentation** (như Java Agent, OTel Operator tự động tiêm SDK hoặc eBPF-based instrumentation) so với Manual Instrumentation là gì?",
+      "options": [
+        "Triển khai cực nhanh trên quy mô lớn mà không cần sửa mã nguồn ứng dụng, tự động nắm bắt các thư viện chuẩn (HTTP server/client, gRPC, SQL driver, Kafka) để sớm có bức tranh phân tán toàn hệ thống",
+        "Tự động ghi lại toàn bộ biến nghiệp vụ nội bộ sâu bên trong hàm riêng tư mà không cần định nghĩa gì",
+        "Hoàn toàn không tốn bất kỳ chi phí CPU hay RAM nào",
+        "Loại bỏ nhu cầu sử dụng OpenTelemetry Collector"
+      ],
+      "answer": 0,
+      "explanation": "Auto-instrumentation giúp nhanh chóng phủ sóng Distributed Tracing cho hàng chục service cũ/mới ở các điểm giao tiếp biên (HTTP, DB, MQ). Sau đó đội ngũ có thể bổ sung thêm Manual Instrumentation cho các đoạn logic nghiệp vụ đặc thù."
+    },
+    {
+      "id": 172,
+      "category": "Tracing & OpenTelemetry",
+      "difficulty": "advanced",
+      "question": "Khi đường truyền tới backend Tracing (ví dụ Tempo hoặc SaaS) bị gián đoạn tạm thời, làm thế nào để OpenTelemetry Collector KHÔNG làm mất dữ liệu telemetry đang nằm trong hàng đợi khi Collector Pod bị restart?",
+      "options": [
+        "Ghi ngược toàn bộ span vào `stdout` của ứng dụng",
+        "Tăng giá trị `send_batch_size` lên 10 triệu span",
+        "Đặt `memory_limiter` về `0 MiB`",
+        "Bật `sending_queue.storage` trên exporter kết hợp với extension `file_storage` gắn vào PersistentVolume để lưu hàng đợi retry bền vững trên đĩa"
+      ],
+      "answer": 3,
+      "explanation": "Mặc định `sending_queue` của OTel Collector exporter nằm trong RAM (mất khi pod restart). Kết hợp extension `file_storage` trên PVC tạo thành persistent queue chịu lỗi restart mà vẫn kiểm soát được áp lực bộ nhớ."
+    },
+    {
+      "id": 173,
+      "category": "Tracing & OpenTelemetry",
+      "difficulty": "intermediate",
+      "question": "Trong **Grafana Tempo**, thành phần **Metrics Generator** đóng vai trò gì trong việc gắn kết Traces và Metrics?",
+      "options": [
+        "Đọc luồng trace đi vào Tempo để tự động sinh ra RED metrics (`span-metrics`) và biểu đồ phụ thuộc giữa các dịch vụ (`service-graphs`), rồi đẩy sang Prometheus/Mimir qua `remote_write`",
+        "Biên dịch mã nguồn ứng dụng sang định dạng WebAssembly",
+        "Thay thế `node_exporter` để đo nhiệt độ CPU của máy chủ",
+        "Tạo ra các bản sao dự phòng của file Parquet trên nhiều vùng địa lý"
+      ],
+      "answer": 0,
+      "explanation": "Tempo Metrics Generator phân tích trực tiếp luồng spans để tạo các chỉ số độ trễ/tỷ lệ lỗi theo dịch vụ và bản đồ liên kết (Node Graph / Service Map), gửi về Prometheus/Mimir mà không cần cấu hình thêm ở từng ứng dụng."
+    },
+    {
+      "id": 174,
+      "category": "Tracing & OpenTelemetry",
+      "difficulty": "advanced",
+      "question": "Câu truy vấn **TraceQL** nào trên Grafana Tempo tìm kiếm tất cả các trace có một span thuộc dịch vụ `checkout` gọi tới một span con có `status=error` và thời lượng thực thi trên 500ms?",
+      "options": [
+        "`rate(tempo_spans_total{service=\"checkout\", status=\"error\"}[5m]) > 0.5`",
+        "`{service=\"checkout\"} |= \"error\" | duration > 500ms`",
+        "`SELECT * FROM traces WHERE service='checkout' AND duration > 500`",
+        "`{ resource.service.name = \"checkout\" } >> { status = error && duration > 500ms }`"
+      ],
+      "answer": 3,
+      "explanation": "TraceQL hỗ trợ các toán tử cấu trúc cây span độc đáo như `>` (con trực tiếp) và `>>` (hậu duệ bất kỳ bên dưới), cho phép tìm chính xác mẫu lỗi phân tán giữa các microservice mà bộ lọc phẳng thông thường không làm được."
+    },
+    {
+      "id": 175,
+      "category": "Tracing & OpenTelemetry",
+      "difficulty": "intermediate",
+      "question": "Trong kiến trúc **OpenTelemetry Collector**, khi nào bạn cần dùng **Composite Policy** trong `tail_sampling` thay vì một quy tắc xác suất thuần túy (probabilistic)?",
+      "options": [
+        "Khi bạn muốn xóa sạch 100% trace lỗi để tiết kiệm băng thông",
+        "Khi bạn muốn kết hợp nhiều tiêu chí linh hoạt đồng thời: giữ 100% trace có lỗi (`status_code = ERROR`), giữ 100% trace chậm (`latency > 1000ms`), và chỉ lấy mẫu 2% các trace thành công bình thường nhằm cân bằng giữa chi phí và khả năng điều tra sự cố",
+        "Khi bạn chỉ có duy nhất một microservice không gọi đi đâu",
+        "Khi muốn chuyển đổi định dạng OTLP sang SNMP"
+      ],
+      "answer": 1,
+      "explanation": "Tail sampling kết hợp nhiều policy giúp giữ lại toàn bộ dữ liệu giá trị cao (lỗi, đuôi trễ P99, khách hàng VIP) trong khi cắt giảm tới 95–99% lượng trace thành công lặp đi lặp lại để tối ưu chi phí lưu trữ."
+    },
+    {
+      "id": 176,
+      "category": "Tracing & OpenTelemetry",
+      "difficulty": "basic",
+      "question": "Sự khác biệt giữa **Resource Attributes** và **Span Attributes** trong mô hình dữ liệu OpenTelemetry là gì?",
+      "options": [
+        "Không có sự khác biệt nào; hai tên gọi hoàn toàn thay thế cho nhau",
+        "Resource Attributes mô tả thực thể phát sinh telemetry không đổi suốt vòng đời tiến trình (`service.name`, `service.version`, `host.name`, `k8s.pod.name`), còn Span Attributes mô tả ngữ cảnh riêng của từng thao tác cụ thể (`http.route`, `db.statement`, `order.id`)",
+        "Resource Attributes được mã hóa còn Span Attributes là văn bản thuần",
+        "Resource Attributes chỉ dùng cho Metrics, còn Span Attributes chỉ dùng cho Logs"
+      ],
+      "answer": 1,
+      "explanation": "Phân tách Resource Attributes ở cấp tiến trình/nguồn giúp tránh lặp lại thông tin hạ tầng trên từng span riêng lẻ, đồng thời cho phép tương quan liền mạch Metrics, Logs và Traces xuất phát từ cùng một Resource."
+    },
+    {
+      "id": 177,
+      "category": "Tracing & OpenTelemetry",
+      "difficulty": "advanced",
+      "question": "Một hệ thống dùng OpenTelemetry Java Agent bật thu thập `db.statement` cho PostgreSQL nhận thấy chi phí lưu trữ Tempo tăng đột biến và có nguy cơ lộ PII (email/SĐT nằm trong mệnh đề `WHERE`). Biện pháp chuẩn mực nào vừa an toàn vừa tối ưu hiệu năng?",
+      "options": [
+        "Tắt hoàn toàn Distributed Tracing cho mọi dịch vụ có dùng database",
+        "Bật tính năng **DB Statement Sanitization** của OTel SDK/Agent để tự động thay các giá trị hằng (literals) thành dấu `?` (ví dụ `SELECT * FROM users WHERE email = ?`) trước khi tạo span, và bổ sung lớp kiểm soát tại Collector",
+        "Xóa sạch toàn bộ các bảng cơ sở dữ liệu chứa thông tin người dùng",
+        "Chuyển từ gRPC sang HTTP không nén để giảm kích thước span"
+      ],
+      "answer": 1,
+      "explanation": "Bật SQL sanitization tại instrumentation giữ nguyên cấu trúc câu truy vấn để phân tích hiệu năng (phát hiện N+1 query, thiếu index) nhưng loại bỏ hoàn toàn dữ liệu khách hàng (PII) ngay từ nguồn phát sinh."
+    },
+    {
+      "id": 178,
+      "category": "Grafana",
+      "difficulty": "intermediate",
+      "question": "Trong kiến trúc **Grafana** kết nối tới cụm Mimir/Loki đa người thuê (multi-tenant), làm thế nào để ngăn một kỹ sư ở Team A dùng tính năng **Explore** viết truy vấn đọc trộm metrics/logs của Team B?",
+      "options": [
+        "Tách biệt Organization hoặc bật Grafana Enterprise/RBAC Data Source Permissions kết hợp cấu hình Data Source riêng cho từng team có gắn cứng header `X-Scope-OrgID` ở chế độ truy cập `Server (default)`",
+        "Đặt chế độ truy cập Data Source thành `Browser` để trình duyệt tự lọc dữ liệu",
+        "Chỉ cần ẩn nút Explore bằng cách đổi màu giao diện sang chế độ tối",
+        "Cấm hoàn toàn người dùng sử dụng Prometheus Data Source trên Grafana"
+      ],
+      "answer": 0,
+      "explanation": "Khi Data Source chạy qua proxy phía máy chủ (`Server` mode), Grafana tự chèn header `X-Scope-OrgID` cố định của tenant đó mà trình duyệt không thể giả mạo; kết hợp RBAC phân quyền Data Source/Organization giúp cô lập dữ liệu hoàn toàn giữa các team."
+    },
+    {
+      "id": 179,
+      "category": "Grafana",
+      "difficulty": "basic",
+      "question": "Tại sao trong Grafana hiện đại, **Service Accounts** (kèm token có thời hạn) được khuyến nghị thay thế hoàn toàn cho **API Keys** truyền thống trong các pipeline CI/CD và công cụ provisioning?",
+      "options": [
+        "Vì Service Accounts hỗ trợ phân quyền chi tiết theo RBAC (least privilege), quản lý vòng đời nhiều token (rotation) có thời hạn hết hạn rõ ràng và tách biệt khỏi tài khoản cá nhân của nhân viên",
+        "Vì Service Accounts không cần truyền qua kết nối HTTPS",
+        "Vì Service Accounts tự động nâng cấp phiên bản Grafana mỗi tháng",
+        "Vì API Keys không thể tạo Dashboard dưới định dạng JSON"
+      ],
+      "answer": 0,
+      "explanation": "API Keys cũ chỉ gắn với 3 vai trò thô (`Viewer`, `Editor`, `Admin`) của cả Organization nên dễ cấp thừa quyền. Service Accounts cho phép cấp quyền tối thiểu (ví dụ chỉ được đọc/ghi trong 1 Folder cụ thể) và xoay vòng token an toàn."
+    },
+    {
+      "id": 180,
+      "category": "Grafana",
+      "difficulty": "intermediate",
+      "question": "Khi người dùng mở một Dashboard Grafana nặng (25 panel) và kéo khung thời gian lên **30 ngày**, Prometheus/Mimir bị tăng vọt CPU. Thiết lập nào trong **Query Options** của Panel giúp bảo vệ backend khỏi phải trả về quá nhiều điểm dữ liệu không cần thiết?",
+      "options": [
+        "Đặt `Min interval` xuống `1s` và `Max data points` lên `100000`",
+        "Thiết lập hợp lý `Min interval` (bằng hoặc lớn hơn `scrape_interval`) và giới hạn `Max data points` phù hợp với độ rộng pixel màn hình (hoặc trỏ truy vấn dài hạn sang Recording Rules)",
+        "Đổi loại biểu đồ từ Time series sang Pie chart",
+        "Tắt hoàn toàn chế độ Legend trên mọi panel"
+      ],
+      "answer": 1,
+      "explanation": "Grafana tính `step = time_range / Max data points` (không nhỏ hơn `Min interval`). Nếu để `Max data points` quá lớn hoặc `step` quá nhỏ trên cửa sổ 30 ngày, backend phải tính hàng chục nghìn bước cho mỗi panel, gây quá tải query engine."
+    },
+    {
+      "id": 181,
+      "category": "Grafana",
+      "difficulty": "basic",
+      "question": "Tính năng **Library Panels** trong Grafana giải quyết bài toán vận hành nào khi một tổ chức có hàng chục dashboard của nhiều microservice khác nhau?",
+      "options": [
+        "Cho phép tải xuống các thư viện Python ngay trên giao diện Grafana",
+        "Cho phép tái sử dụng một panel chuẩn hóa (ví dụ panel 'SLO Error Budget Burn' hoặc 'JVM GC Pause') trên nhiều dashboard khác nhau; khi cập nhật định nghĩa của Library Panel một chỗ, tất cả dashboard đang dùng nó tự động được đồng bộ",
+        "Lưu trữ bản sao lưu cơ sở dữ liệu PostgreSQL của Grafana",
+        "Tự động nén dữ liệu TSDB trong Prometheus trước khi hiển thị"
+      ],
+      "answer": 1,
+      "explanation": "Library Panels ngăn chặn tình trạng copy-paste JSON panel đi khắp nơi rồi lệch chuẩn (drift) mỗi khi cần sửa công thức PromQL hoặc cải tiến cách hiển thị."
+    },
+    {
+      "id": 182,
+      "category": "Grafana",
+      "difficulty": "intermediate",
+      "question": "Trong Grafana, **Data Links** (sử dụng các biến nội suy như `${__field.labels.pod}` hoặc `${__value.raw}`) thường được kỹ sư SRE ứng dụng vào kịch bản nào?",
+      "options": [
+        "Tạo đường dẫn ngữ cảnh (drill-down) khi bấm vào một cột/đường dữ liệu trên bảng hoặc biểu đồ tổng quan để nhảy thẳng sang dashboard chi tiết của đúng Pod/Service đó hoặc trang Explore lọc sẵn log Loki trong cùng khung thời gian (`${__from}` – `${__to}`)",
+        "Cấp quyền Admin tạm thời cho người xem dashboard",
+        "Tự động gửi tin nhắn SMS khi giá trị vượt ngưỡng",
+        "Sao chép dữ liệu từ MySQL sang Prometheus"
+      ],
+      "answer": 0,
+      "explanation": "Data Links biến các dashboard tĩnh thành luồng điều tra sự cố có dẫn hướng (guided troubleshooting): từ tổng quan cluster → click đúng pod đỏ → mở thẳng dashboard pod hoặc log của pod đó đúng khoảng thời gian xảy ra sự cố."
+    },
+    {
+      "id": 183,
+      "category": "Grafana",
+      "difficulty": "advanced",
+      "question": "Khi triển khai **Grafana** ở quy mô doanh nghiệp có hàng trăm kỹ sư cùng xem chung các dashboard trạng thái hệ thống (NOC / War Room), lớp kiến trúc nào giúp giảm tải trực tiếp cho Prometheus/Mimir/Loki mà không phải sửa câu lệnh của từng dashboard?",
+      "options": [
+        "Chuyển cơ sở dữ liệu nội bộ của Grafana từ PostgreSQL về lại SQLite",
+        "Tăng kích thước font chữ trên màn hình TV",
+        "Kích hoạt **Query Caching** (lưu cache kết quả truy vấn theo Data Source vào Redis/Memcached hoặc bộ nhớ đệm của Query Frontend) và hạn chế tần suất auto-refresh quá dày (như `5s`) trên các dashboard tổng quan",
+        "Tắt chứng chỉ TLS trên Load Balancer trước Grafana"
+      ],
+      "answer": 2,
+      "explanation": "Nếu 100 màn hình cùng auto-refresh mỗi 10s, cùng một truy vấn PromQL/LogQL sẽ đánh lặp lại 100 lần vào backend. Query Caching (tại Grafana Enterprise hoặc Mimir/Loki Query Frontend dùng Redis/Memcached) phục vụ kết quả tức thì từ cache."
+    },
+    {
+      "id": 184,
+      "category": "Grafana",
+      "difficulty": "intermediate",
+      "question": "Tại sao chế độ truy cập Data Source `Browser` (direct) trên Grafana hiếm khi được dùng trong môi trường production có yêu cầu bảo mật chặt chẽ?",
+      "options": [
+        "Vì chế độ `Browser` làm tăng gấp 5 lần dung lượng RAM của Prometheus",
+        "Vì nó buộc trình duyệt của người dùng phải kết nối trực tiếp tới backend (Prometheus/Loki/ES), làm lộ thông tin xác thực/CORS, phá vỡ mô hình mạng private và vô hiệu hóa cơ chế proxy bảo mật cũng như Alerting phía máy chủ Grafana",
+        "Vì trình duyệt hiện đại không hỗ trợ định dạng JSON",
+        "Vì chế độ `Browser` không vẽ được biểu đồ đường (Time Series)"
+      ],
+      "answer": 1,
+      "explanation": "Ở chế độ `Server (default)`, toàn bộ truy vấn đi qua backend Grafana trong mạng nội bộ: giữ kín credentials/mTLS, không cần mở Prometheus/Loki ra ngoài mạng người dùng và cho phép Grafana Unified Alerting truy vấn dữ liệu."
+    },
+    {
+      "id": 185,
+      "category": "Grafana",
+      "difficulty": "basic",
+      "question": "Sự cố bảo mật phổ biến nhất khi cấu hình sai tùy chọn `auth.anonymous` hoặc tính năng chia sẻ Public Dashboards trên một máy chủ Grafana đặt ngoài Internet là gì?",
+      "options": [
+        "Làm hỏng bảng cơ sở dữ liệu nội bộ SQLite",
+        "Lộ thông tin kiến trúc hạ tầng nội bộ, tên dịch vụ, địa chỉ IP, truy vấn và số liệu kinh doanh nhạy cảm cho bất kỳ ai không cần đăng nhập",
+        "Khiến Prometheus ngừng scrape các target trong cụm Kubernetes",
+        "Làm Grafana tự động xóa toàn bộ các Data Source đã cấu hình"
+      ],
+      "answer": 1,
+      "explanation": "Nhiều sự cố rò rỉ dữ liệu thực tế xuất phát từ việc để Grafana lộ ra Internet kèm bật `auth.anonymous` hoặc public snapshot. Luôn đặt Grafana sau VPN/SSO (OIDC/SAML) và kiểm soát nghiêm ngặt quyền chia sẻ công khai."
+    },
+    {
+      "id": 186,
+      "category": "Grafana",
+      "difficulty": "advanced",
+      "question": "Khi chạy **Grafana Unified Alerting** ở chế độ High Availability (3 Grafana replicas phía sau Load Balancer), thành phần kỹ thuật nào đảm bảo 3 bản thể Grafana KHÔNG bắn trùng lặp 3 tin nhắn cho cùng một alert rule?",
+      "options": [
+        "Cơ sở dữ liệu PostgreSQL tự động khóa toàn bộ bảng dashboard suốt 5 phút",
+        "Load Balancer tự động chỉ chuyển lưu lượng vào replica đầu tiên và tắt hẳn 2 replica còn lại",
+        "Các bản thể Grafana tạo thành một cụm Alertmanager nhúng kết nối với nhau qua giao thức **gossip** (cấu hình `[unified_alerting]` `ha_peers`) để đồng bộ trạng thái thông báo (`nflog`) và silences",
+        "Một CronJob chạy mỗi phút để xóa 2 tin nhắn thừa trên Slack"
+      ],
+      "answer": 2,
+      "explanation": "Grafana Unified Alerting nhúng sẵn Alertmanager bên trong; khi chạy HA nhiều replicas, cần cấu hình `ha_peers` (gossip mesh) để các bản thể đồng bộ notification log và khử trùng lặp thông báo tương tự cụm Alertmanager độc lập."
+    },
+    {
+      "id": 187,
+      "category": "Grafana",
+      "difficulty": "intermediate",
+      "question": "Khi áp dụng **Dashboards as Code** ở quy mô lớn (hàng trăm dashboard có cấu trúc tương đồng), tại sao nhiều đội ngũ Platform Engineering chọn **Jsonnet (`grafonnet`)**, **Grafana Foundation SDK** hoặc **Terraform** thay vì sửa tay hàng nghìn dòng file JSON thô?",
+      "options": [
+        "Vì JSON dashboard thô rất dài, khó code-review và dễ phát sinh lỗi lặp lại; các công cụ sinh mã cho phép mô-đun hóa (templates/components), tái sử dụng chuẩn RED/USE và tự động hóa đồng bộ trên toàn tổ chức",
+        "Vì JSON thô không thể lưu trữ trên GitHub hay GitLab",
+        "Vì Grafana không hỗ trợ nhập (import) file JSON nữa",
+        "Vì Jsonnet chạy nhanh hơn PromQL gấp 100 lần trên trình duyệt"
+      ],
+      "answer": 0,
+      "explanation": "Một file JSON Grafana phức tạp thường dài 2,000–5,000 dòng, gần như không thể review PR hiệu quả. Dùng `grafonnet` hoặc Foundation SDK (Go/TypeScript) giúp định nghĩa dashboard bằng code ngắn gọn, tái sử dụng component và kiểm thử tự động."
+    },
+    {
+      "id": 188,
+      "category": "Grafana",
+      "difficulty": "basic",
+      "question": "Khi bật tính năng **Grafana Image Renderer** (chụp ảnh PNG các panel biểu đồ để đính kèm vào tin nhắn cảnh báo Slack/Teams), tại sao nên triển khai nó thành một dịch vụ độc lập (remote rendering service) thay vì cài plugin chạy chung trong tiến trình Grafana chính?",
+      "options": [
+        "Vì Image Renderer khởi chạy trình duyệt Chromium không đầu (headless) tiêu thụ rất nhiều RAM và CPU; tách riêng giúp tránh việc chụp ảnh cảnh báo làm treo hoặc OOM máy chủ Grafana chính",
+        "Vì dịch vụ độc lập không cần kết nối mạng tới Grafana",
+        "Vì plugin cục bộ chỉ hoạt động trên hệ điều hành Windows",
+        "Vì Grafana chính không hỗ trợ xuất định dạng ảnh PNG"
+      ],
+      "answer": 0,
+      "explanation": "Headless Chromium rất ngốn bộ nhớ đặc biệt khi có bão cảnh báo chụp hàng chục ảnh đồng thời. Tách `grafana-image-renderer` thành Deployment riêng có giới hạn resource độc lập bảo vệ tính sẵn sàng của Grafana chính."
+    },
+    {
+      "id": 189,
+      "category": "SRE & Golden Signals",
+      "difficulty": "basic",
+      "question": "Trong mô hình điều phối sự cố **Incident Command System (ICS)** của SRE, trách nhiệm cốt lõi của **Incident Commander (IC)** trong một sự cố SEV1 nghiêm trọng là gì?",
+      "options": [
+        "Điều phối tổng thể sự cố, phân công đầu việc rõ ràng, giữ nhịp cập nhật quyết định (rollback/failover) và đảm bảo các kỹ sư không dẫm chân lên nhau — KHÔNG trực tiếp sa lầy vào gõ lệnh debug trên terminal",
+        "Trả lời từng ticket khiếu nại lẻ của từng khách hàng cuối",
+        "Tự tay viết bản vá code, review PR và deploy thẳng lên production một mình",
+        "Tìm ra cá nhân đã gây ra lỗi để kỷ luật ngay trong phòng họp sự cố"
+      ],
+      "answer": 0,
+      "explanation": "Nếu Incident Commander vừa điều phối vừa tự mình chui vào debug terminal, sẽ mất góc nhìn toàn cảnh (tunnel vision). IC giao phần kỹ thuật cho Operations/Tech Lead và phần truyền thông cho Communications Lead để xử lý sự cố nhịp nhàng."
+    },
+    {
+      "id": 190,
+      "category": "SRE & Golden Signals",
+      "difficulty": "intermediate",
+      "question": "Trụ cột thứ tư đang bổ sung mạnh mẽ cho Metrics–Logs–Traces trong Observability hiện đại là **Continuous Profiling** (với các công cụ như Grafana Pyroscope, Parca, eBPF profiler). Nó giải quyết điểm mù nào mà Distributed Tracing chưa trả lời trọn vẹn?",
+      "options": [
+        "Kiểm tra xem chứng chỉ SSL của tên miền có sắp hết hạn không",
+        "Thay thế hoàn toàn Prometheus Alertmanager để gửi tin nhắn PagerDuty",
+        "Chỉ ra chính xác tới từng **dòng mã nguồn / hàm (Flame Graph)** nào đang ngốn nhiều CPU, cấp phát bộ nhớ Heap (memory leak) hoặc khóa mutex (lock contention) trên production với chi phí overhead rất thấp (<1–2%)",
+        "Lưu trữ toàn bộ lịch sử đăng nhập SSH của quản trị viên"
+      ],
+      "answer": 2,
+      "explanation": "Tracing cho biết một span mất 800ms ở Service A, nhưng không biết bên trong hàm nào của Service A đang chạy vòng lặp nặng hay bị GC pause. Continuous Profiling (và Span Profiles liên kết trực tiếp với Trace) chỉ thẳng tới đúng dòng code gây nghẽn trên Flame Graph."
+    },
+    {
+      "id": 191,
+      "category": "SRE & Golden Signals",
+      "difficulty": "intermediate",
+      "question": "Sự khác biệt giữa **Request-based SLI** và **Window-based SLI** (ví dụ: tỷ lệ các phút 'tốt' trong 30 ngày) là gì, và khi nào cần lưu ý chọn đúng loại?",
+      "options": [
+        "Request-based SLI chỉ dùng cho database còn Window-based SLI chỉ dùng cho mạng",
+        "Request-based SLI tính tỷ lệ `số request tốt / tổng số request` (phản ánh trực tiếp tác động theo lưu lượng giờ cao điểm), còn Window-based SLI chia thời gian thành các khung nhỏ (ví dụ từng 1 phút) và đếm tỷ lệ khung đạt chuẩn — phù hợp cho hệ thống batch/streaming hoặc khi muốn tránh một đợt traffic bot đột biến làm méo SLI",
+        "Hai khái niệm hoàn toàn giống nhau về công thức toán học",
+        "Window-based SLI luôn dễ đạt 99.99% hơn Request-based SLI trong mọi trường hợp"
+      ],
+      "answer": 1,
+      "explanation": "Với API web có lưu lượng ngày cao/đêm thấp, Request-based SLI phản ánh chính xác trải nghiệm thực của người dùng (10 phút lỗi giờ cao điểm tốn Error Budget hơn nhiều so với 10 phút lúc 3 giờ sáng). Window-based SLI lại hữu ích cho pipeline xử lý dữ liệu liên tục."
+    },
+    {
+      "id": 192,
+      "category": "SRE & Golden Signals",
+      "difficulty": "intermediate",
+      "question": "Khi thiết kế **SLI** cho một hệ thống xử lý bất đồng bộ qua hàng đợi (như Kafka/RabbitMQ Worker xử lý đơn hàng), đâu là bộ SLI phản ánh đúng trải nghiệm nghiệp vụ hơn so với HTTP 200 của API nhận lệnh?",
+      "options": [
+        "Dung lượng RAM trống của máy chủ Prometheus",
+        "Số lượng Pod worker đang ở trạng thái Running",
+        "**Data Freshness / End-to-End Processing Latency** (tỷ lệ thông điệp được xử lý hoàn tất trong vòng X giây kể từ lúc tạo) và **Correctness / Success Rate** (tỷ lệ thông điệp xử lý thành công không rơi vào Dead Letter Queue)",
+        "Mức sử dụng CPU trung bình của các broker Kafka"
+      ],
+      "answer": 2,
+      "explanation": "API có thể trả 202 Accepted rất nhanh nhưng nếu consumer bị tụt hậu (consumer lag tăng cao) hoặc đẩy thông điệp sang DLQ thì đơn hàng vẫn bị treo. Freshness (độ tươi/trễ đầu-cuối) và Correctness mới là SLI thực chất cho hệ thống bất đồng bộ."
+    },
+    {
+      "id": 193,
+      "category": "SRE & Golden Signals",
+      "difficulty": "advanced",
+      "question": "Trong thực hành **Observability FinOps (Telemetry Governance)**, chiến lược toàn diện nào giúp doanh nghiệp cắt giảm 40–60% hóa đơn hạ tầng giám sát mà KHÔNG làm mù khả năng điều tra sự cố production?",
+      "options": [
+        "Giảm thời gian lưu trữ dữ liệu trên mọi hệ thống xuống còn 1 giờ",
+        "Chuyển toàn bộ `scrape_interval` lên 15 phút cho tất cả các dịch vụ",
+        "Tắt toàn bộ hệ thống thu thập Logs và Traces trên môi trường production",
+        "Đo lường chi phí/active-series/GB-log theo từng team (chargeback/showback), loại bỏ các metric chưa từng được truy vấn trên dashboard/alert nào, chuyển sang Tail-based Sampling cho traces, hạ log mặc định xuống `INFO`/`WARN` và dùng Collector drop dữ liệu healthcheck thừa trước khi ingest"
+      ],
+      "answer": 3,
+      "explanation": "Phần lớn chi phí Observability đến từ dữ liệu rác (metrics không ai dùng, log healthcheck `/healthz` hàng tỷ dòng, lưu 100% trace 200 OK). Phân bổ minh bạch theo team kết hợp lọc/sampling thông minh ở lớp Collector cắt giảm mạnh chi phí mà vẫn giữ nguyên tín hiệu sự cố."
+    },
+    {
+      "id": 194,
+      "category": "SRE & Golden Signals",
+      "difficulty": "basic",
+      "question": "Trong thực hành SRE, khái niệm **Toil** (công việc lặp lại thủ công) có đặc điểm nào sau đây, và Observability giúp giảm Toil bằng cách nào?",
+      "options": [
+        "Toil là công việc vận hành thủ công, lặp đi lặp lại, không tạo giá trị bền vững và tăng tuyến tính theo quy mô hệ thống; Observability chuẩn hóa (SLO alerting ít nhiễu, runbook tự động hóa, tự phục hồi) giúp giải phóng kỹ sư tập trung vào công việc kỹ thuật (engineering)",
+        "Toil là mọi công việc viết code tính năng mới cho sản phẩm",
+        "Toil là chỉ số đo độ trễ của ổ đĩa cứng trên worker node",
+        "Toil là tổng số lượng cảnh báo đã được đóng trong tháng"
+      ],
+      "answer": 0,
+      "explanation": "Google SRE đặt mục tiêu giữ Toil dưới 50% thời gian của kỹ sư SRE. Loại bỏ cảnh báo giả, chuẩn hóa dashboard điều tra và tự động hóa các bước xử lý lặp lại từ runbook là cách trực tiếp cắt giảm Toil."
+    },
+    {
+      "id": 195,
+      "category": "SRE & Golden Signals",
+      "difficulty": "intermediate",
+      "question": "Tại sao việc tổ chức các buổi **GameDay** hoặc **Chaos Engineering** (chủ động tiêm lỗi có kiểm soát như làm chậm DB, ngắt kết nối 1 AZ, tăng lỗi 5xx) lại đặc biệt quan trọng đối với hệ thống Monitoring & Alerting?",
+      "options": [
+        "Để kiểm tra xem ổ đĩa cứng có chịu được nhiệt độ cao hay không",
+        "Để xác minh thực tế rằng các biểu đồ, SLO burn-rate alerts, đường định tuyến PagerDuty và Runbook thực sự hoạt động chính xác dưới áp lực sự cố — phát hiện các điểm mù giám sát trước khi sự cố thật xảy ra",
+        "Để xóa bớt dữ liệu cũ trong Prometheus TSDB",
+        "Để tăng số lượng cảnh báo giúp báo cáo KPI của đội trực trông đẹp hơn"
+      ],
+      "answer": 1,
+      "explanation": "Rất nhiều alert và runbook được viết xong rồi bị lỗi thời do thay đổi kiến trúc mà không ai biết cho đến khi outage thật xảy ra. GameDay giúp kiểm chứng toàn bộ chuỗi phát hiện – cảnh báo – ứng phó (MTTD/MTTR) một cách chủ động."
+    },
+    {
+      "id": 196,
+      "category": "SRE & Golden Signals",
+      "difficulty": "basic",
+      "question": "Trong quản lý sự cố SRE, tại sao đo **Client-side SLI** (đo từ phía trình duyệt/ứng dụng di động qua RUM hoặc Synthetic probe) lại bổ sung góc nhìn cực kỳ quan trọng so với chỉ đo **Server-side SLI** tại Load Balancer nội bộ?",
+      "options": [
+        "Vì Client-side SLI tốn ít dung lượng lưu trữ hơn Server-side SLI",
+        "Vì Load Balancer không thể đếm được mã trạng thái HTTP 500",
+        "Vì Client-side SLI không cần kết nối mạng Internet",
+        "Vì Server-side SLI hoàn toàn mù trước các sự cố xảy ra phía trước máy chủ như lỗi DNS, hết hạn chứng chỉ TLS ở CDN, đứt kết nối ISP khu vực hoặc lỗi JavaScript làm trắng trang trên trình duyệt khách hàng"
+      ],
+      "answer": 3,
+      "explanation": "Hệ thống backend có thể báo 100% thành công trong khi khách hàng hoàn toàn không truy cập được do lỗi cấu hình DNS/CDN/WAF hoặc lỗi bundle frontend. Kết hợp RUM/Synthetic với Server-side telemetry giúp nhìn trọn trải nghiệm thực của người dùng."
+    },
+    {
+      "id": 197,
+      "category": "SRE & Golden Signals",
+      "difficulty": "advanced",
+      "question": "Trong quy trình phản ứng sự cố SEV1, tại sao nguyên tắc vàng của SRE là **'Mitigate First, Debug Later'** (Khôi phục dịch vụ trước, tìm nguyên nhân gốc sau) kèm theo việc thu thập nhanh bằng chứng (snapshot telemetry)?",
+      "options": [
+        "Mục tiêu số 1 trong outage là nhanh chóng đưa dịch vụ về trạng thái ổn định cho khách hàng (rollback, failover, tắt feature flag) để giảm MTTR và bảo vệ Error Budget; chỉ cần giữ lại các bằng chứng dễ bay hơi (heap dump, thread dump, link trace/log) để phân tích sâu sau khi đã hết ảnh hưởng",
+        "Vì việc điều tra nguyên nhân gốc chỉ được phép thực hiện vào cuối quý",
+        "Vì không cần thiết phải tìm nguyên nhân gốc rễ sau khi đã khởi động lại ứng dụng",
+        "Vì Prometheus tự động xóa toàn bộ dữ liệu lịch sử sau 5 phút xảy ra sự cố"
+      ],
+      "answer": 0,
+      "explanation": "Cố đào sâu debug trực tiếp trên production đang chết có thể kéo dài outage thêm hàng giờ. Hãy thu thập nhanh ảnh chụp trạng thái cần thiết (dump/trace link), lập tức giảm thiểu tác động (rollback/traffic shift), rồi mổ xẻ nguyên nhân gốc trong Postmortem."
+    },
+    {
+      "id": 198,
+      "category": "SRE & Golden Signals",
+      "difficulty": "basic",
+      "question": "Làm thế nào để phát hiện **Silent Failure** (lỗi im lặng — ví dụ một CronJob sao lưu dữ liệu hàng đêm âm thầm không chạy do lỗi lịch hoặc Pod bị kẹt ở trạng thái `Pending` mà không sinh ra bất kỳ dòng log lỗi nào)?",
+      "options": [
+        "Tắt tất cả các cảnh báo liên quan đến CronJob để tránh báo giả",
+        "Chỉ theo dõi mức sử dụng CPU của worker node",
+        "Kết hợp kiểm tra dấu thời gian lần chạy thành công gần nhất (ví dụ `time() - job_last_success_timestamp_seconds > 86400`) hoặc cơ chế Heartbeat/Dead Man's Switch và giám sát trạng thái `kube_job_status_failed` / `absent_over_time`",
+        "Chờ khách hàng gọi điện báo mất dữ liệu mới kiểm tra"
+      ],
+      "answer": 2,
+      "explanation": "Cảnh báo dựa trên log lỗi sẽ hoàn toàn im lặng khi tác vụ không hề khởi chạy. Ghi nhận timestamp thành công gần nhất (`last_success_timestamp`) và cảnh báo khi quá hạn mới bắt được triệt để lỗi im lặng."
+    },
+    {
+      "id": 199,
+      "category": "SRE & Golden Signals",
+      "difficulty": "advanced",
+      "question": "Một dịch vụ API có P99 latency tăng từ 120ms lên 3.5 giây trong giờ cao điểm, nhưng tỉ lệ lỗi 5xx vẫn ở mức 0% và CPU của API Pod chỉ ở mức 25%. Dựa trên tư duy **USE + RED + Distributed Tracing**, bước điều tra nào mang lại hiệu quả khoanh vùng cao nhất?",
+      "options": [
+        "Hạ mục tiêu SLO độ trễ xuống 5 giây để cảnh báo tự tắt",
+        "Tăng gấp đôi giới hạn `limits.cpu` cho API Pod mà không cần xem thêm dữ liệu nào",
+        "Khởi động lại máy chủ Grafana để biểu đồ cập nhật lại",
+        "Kiểm tra **Saturation** (độ bão hòa connection pool DB, thread pool, hàng đợi mạng, CPU throttling) và mở **Distributed Trace** của các request thuộc nhóm P99 (qua Exemplars) để xác định chính xác span nào (downstream service, khóa DB lock hay DNS lookup) đang chiếm phần lớn thời gian chờ"
+      ],
+      "answer": 3,
+      "explanation": "CPU thấp nhưng P99 tăng vọt là dấu hiệu kinh điển của việc tiến trình đang phải CHỜ (blocking I/O, cạn DB connection pool, row lock ở database, hoặc downstream chậm). Kết hợp kiểm tra Saturation và mở Trace P99 sẽ chỉ ra ngay nút thắt."
+    },
+    {
+      "id": 200,
+      "category": "SRE & Golden Signals",
+      "difficulty": "intermediate",
+      "question": "Để một tài liệu **Blameless Postmortem** thực sự tạo ra cải tiến bền vững thay vì chỉ viết cho có thủ tục rồi bỏ xó, thành phần nào sau đây là bắt buộc phải theo dõi chặt chẽ sau buổi họp hậu kiểm?",
+      "options": [
+        "Danh sách các **Action Items** cụ thể (phân loại phòng ngừa, phát hiện sớm, giảm nhẹ), mỗi mục có chủ sở hữu (owner), độ ưu tiên (P0/P1), ticket theo dõi trong backlog và hạn hoàn thành rõ ràng",
+        "Danh sách đánh giá lỗi cá nhân để trừ thưởng cuối năm",
+        "Sao chép toàn bộ hàng triệu dòng log thô vào nội dung tài liệu",
+        "Cam kết bằng lời nói rằng kỹ sư sẽ 'cẩn thận hơn ở lần triển khai sau'"
+      ],
+      "answer": 0,
+      "explanation": "'Cẩn thận hơn' không phải là giải pháp kỹ thuật (hope is not a strategy). Một Postmortem chất lượng phải chuyển hóa bài học thành các cải tiến hệ thống cụ thể (thêm kiểm thử CI, thêm cảnh báo SLO, thêm circuit breaker/limit) được theo dõi hoàn thành đến cùng."
     }
   ]
 }

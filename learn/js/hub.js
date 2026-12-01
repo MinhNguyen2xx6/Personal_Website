@@ -272,7 +272,7 @@
         </ul>
       </div>
       <div class="inspector-actions">
-        <div style="font-size:0.75rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Lí thuyết &amp; 100 câu trắc nghiệm</div>
+        <div style="font-size:0.75rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Lí thuyết &amp; 200 câu trắc nghiệm</div>
         ${buttonsHtml}
         ${primaryTopic ? `<a class="pill-btn" href="${topicUrl(primaryTopic.id, '#quiz')}" style="justify-content:center;padding:8px 12px;">✍️ Làm trắc nghiệm ngay</a>` : ''}
       </div>

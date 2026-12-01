@@ -12,7 +12,7 @@ window.DEVOPS_TOPICS = [
     accent: 'gray',
     tags: ['Linux OS', 'Bash', 'TCP/IP', 'DNS', 'TLS/HTTP'],
     description: 'Nền tảng hệ điều hành Linux, systemd, Shell scripting, mô hình mạng TCP/IP, DNS, HTTP/HTTPS và debug hệ thống.',
-    questionCount: 100
+    questionCount: 200
   },
   {
     id: 'backend-db',
@@ -25,7 +25,7 @@ window.DEVOPS_TOPICS = [
     accent: 'purple',
     tags: ['Nginx', 'API Gateway', 'PostgreSQL', 'Redis', 'Scaling'],
     description: 'Reverse Proxy, Load Balancing, Microservices, tối ưu truy vấn PostgreSQL, Redis Caching và zero-downtime migration.',
-    questionCount: 100
+    questionCount: 200
   },
   {
     id: 'docker',
@@ -38,7 +38,7 @@ window.DEVOPS_TOPICS = [
     accent: 'blue',
     tags: ['Containers', 'Dockerfile', 'Compose', 'Overlay2', 'Security'],
     description: 'Đóng gói và chạy ứng dụng với Docker Engine, Multi-stage build, Networking, Volumes, Docker Compose và bảo mật container.',
-    questionCount: 100
+    questionCount: 200
   },
   {
     id: 'github-actions',
@@ -51,7 +51,7 @@ window.DEVOPS_TOPICS = [
     accent: 'blue',
     tags: ['Workflows', 'Matrix', 'Runners', 'OIDC', 'Caching'],
     description: 'Tự động hóa build, test, security scan và deploy trên GitHub bằng Workflows, Reusable Actions, Environments và OIDC.',
-    questionCount: 100
+    questionCount: 200
   },
   {
     id: 'gitlab-ci',
@@ -64,7 +64,7 @@ window.DEVOPS_TOPICS = [
     accent: 'amber',
     tags: ['.gitlab-ci.yml', 'Runners', 'DAG needs', 'Kaniko', 'DevSecOps'],
     description: 'Xây dựng pipeline CI/CD mạnh mẽ trên GitLab với DAG, Rules, Cache/Artifacts, Review Apps và GitLab Container Registry.',
-    questionCount: 100
+    questionCount: 200
   },
   {
     id: 'jenkins',
@@ -77,7 +77,7 @@ window.DEVOPS_TOPICS = [
     accent: 'red',
     tags: ['Jenkinsfile', 'Groovy', 'Shared Lib', 'Agents', 'JCasC'],
     description: 'Thiết kế hệ thống CI/CD linh hoạt với kiến trúc Controller-Agent, Declarative Pipeline, Shared Libraries và K8s Agents.',
-    questionCount: 100
+    questionCount: 200
   },
   {
     id: 'cloud',
@@ -90,7 +90,7 @@ window.DEVOPS_TOPICS = [
     accent: 'blue',
     tags: ['VPC', 'IAM', 'EC2/EKS', 'S3/CDN', 'FinOps'],
     description: 'Thiết kế hạ tầng đám mây chịu tải cao: VPC Networking, IAM, Compute, Storage, Load Balancing và Disaster Recovery.',
-    questionCount: 100
+    questionCount: 200
   },
   {
     id: 'terraform',
@@ -103,7 +103,7 @@ window.DEVOPS_TOPICS = [
     accent: 'purple',
     tags: ['HCL', 'Remote State', 'Modules', 'Drift', 'GitOps'],
     description: 'Quản lý hạ tầng bằng code (IaC) với HCL, Providers, Remote State Locking, Modules, Workspaces và Terraform CI/CD.',
-    questionCount: 100
+    questionCount: 200
   },
   {
     id: 'kubernetes',
@@ -116,7 +116,7 @@ window.DEVOPS_TOPICS = [
     accent: 'blue',
     tags: ['Pods', 'Deployments', 'Ingress', 'RBAC', 'Helm/HPA'],
     description: 'Điều phối container ở quy mô production: Control Plane, Workloads, Service/Ingress, Storage, Autoscaling và Troubleshooting.',
-    questionCount: 100
+    questionCount: 200
   },
   {
     id: 'kafka',
@@ -129,7 +129,7 @@ window.DEVOPS_TOPICS = [
     accent: 'amber',
     tags: ['Topics', 'Partitions', 'KRaft', 'Consumer Group', 'EOS'],
     description: 'Hệ thống Event Streaming phân tán: Partitions, Replication/ISR, Producer/Consumer tuning, Kafka Connect và Schema Registry.',
-    questionCount: 100
+    questionCount: 200
   },
   {
     id: 'monitoring',
@@ -142,7 +142,7 @@ window.DEVOPS_TOPICS = [
     accent: 'green',
     tags: ['Prometheus', 'Grafana', 'Loki/ELK', 'OTel', 'SLI/SLO'],
     description: 'Giám sát 3 trụ cột Metrics, Logs, Traces với Prometheus, PromQL, Grafana, Alertmanager, ELK/Loki và OpenTelemetry.',
-    questionCount: 100
+    questionCount: 200
   }
 ];
 
