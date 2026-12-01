@@ -1,0 +1,1806 @@
+{
+  "id": "gitlab-ci",
+  "title": "GitLab CI/CD",
+  "shortTitle": "GitLab CI",
+  "icon": "🦊",
+  "category": "CI/CD",
+  "description": "Xây dựng pipeline CI/CD mạnh mẽ trên GitLab với .gitlab-ci.yml, GitLab Runners, DAG (needs), Cache/Artifacts, Docker-in-Docker, Environments và Security Scanning.",
+  "theory": [
+    {
+      "id": "core-concepts",
+      "title": "Kiến trúc cốt lõi & Cấu trúc .gitlab-ci.yml",
+      "summary": "Hiểu rõ vòng đời Pipeline, Stages, Jobs, chuỗi thực thi script và cách cấu hình mặc định bằng default/global keywords trong .gitlab-ci.yml.",
+      "content": [
+        "GitLab CI/CD được tích hợp trực tiếp vào GitLab repository thông qua một tệp cấu hình duy nhất là `.gitlab-ci.yml` đặt tại thư mục gốc của dự án. Mỗi khi có sự kiện kích hoạt (như `git push`, tạo Merge Request, chạy theo lịch Schedule hoặc gọi API), GitLab sẽ phân tích tệp YAML này để khởi tạo một **Pipeline**. Một Pipeline được tổ chức thành nhiều **Stages** (giai đoạn) chạy tuần tự theo thứ tự khai báo (ví dụ: `lint` -> `build` -> `test` -> `deploy`), còn các **Jobs** nằm trong cùng một stage sẽ được thực thi song song trên các GitLab Runners khả dụng.",
+        "Mỗi Job định nghĩa các lệnh shell cần chạy thông qua `script:` (bắt buộc trừ khi dùng `trigger:`), có thể kết hợp với `before_script:` để chuẩn bị môi trường và `after_script:` để dọn dẹp tài nguyên sau khi chạy xong. Nếu không khai báo `stages:`, GitLab tự động áp dụng 5 stage mặc định theo thứ tự `.pre`, `build`, `test`, `deploy`, `.post`. Khi một job thất bại trong một stage, mặc định các stage tiếp theo sẽ không chạy trừ khi job đó cấu hình `allow_failure: true` hoặc job phía sau dùng `when: on_failure`/`always`.",
+        "Để tránh lặp lại cấu hình ở từng job trong môi trường production, GitLab cung cấp khối `default:` (đặt mặc định cho `image`, `before_script`, `after_script`, `retry`, `timeout`, `tags`, `interruptible`) và các **Hidden Jobs** bắt đầu bằng dấu chấm (ví dụ `.base_go_job`) làm khuôn mẫu tái sử dụng. Ngoài ra, bạn có thể kiểm soát cơ chế clone Git bằng `GIT_STRATEGY` (`fetch`, `clone`, `none`) và `GIT_DEPTH` (shallow clone) để tăng tốc khởi tạo job trên các repository lớn."
+      ],
+      "keyPoints": [
+        "**Pipeline -> Stage -> Job**: Các `stages` chạy tuần tự, còn các `jobs` trong cùng một stage chạy song song nếu đủ Runner capacity.",
+        "**Vòng đời Script**: `before_script` và `script` chạy nối tiếp trong **cùng một shell**; nếu `before_script` lỗi thì `script` bị bỏ qua và job fail ngay lập tức.",
+        "**Khối `default:`**: Áp dụng cấu hình chung (`image`, `retry`, `timeout`, `tags`) cho toàn bộ job; một job có thể từ chối kế thừa bằng `inherit: default: false`.",
+        "**Hidden Jobs (`.job_name`)**: Mọi job bắt đầu bằng dấu `.` sẽ không bao giờ được thực thi trực tiếp, dùng làm template cho `extends` hoặc `!reference`.",
+        "**Cơ chế `retry:`**: Hỗ trợ thử lại tối đa `2` lần (`max: 2`), nên lọc theo `when: [runner_system_failure, stuck_or_timeout_failure]` để tránh retry lãng phí khi lỗi logic code."
+      ],
+      "code": {
+        "lang": "yaml",
+        "title": ".gitlab-ci.yml chuẩn production với default, retry và lifecycle scripts",
+        "snippet": "stages:\n  - lint\n  - build\n  - test\n  - deploy\n\nvariables:\n  GIT_DEPTH: 10\n  GO_VERSION: \"1.22\"\n\ndefault:\n  image: golang:${GO_VERSION}-alpine\n  timeout: 15m\n  interruptible: true\n  retry:\n    max: 2\n    when:\n      - runner_system_failure\n      - stuck_or_timeout_failure\n      - api_failure\n\n.go_setup:\n  before_script:\n    - apk add --no-cache git make\n    - go version\n\nlint:golangci:\n  stage: lint\n  image: golangci/golangci-lint:v1.60-alpine\n  script:\n    - golangci-lint run --timeout=5m\n\nbuild:binary:\n  stage: build\n  extends: .go_setup\n  script:\n    - CGO_ENABLED=0 GOOS=linux go build -ldflags=\"-s -w\" -o bin/api ./cmd/api\n  after_script:\n    - echo \"Build job kết thúc tại $(date -u)\"\n  artifacts:\n    paths:\n      - bin/api\n    expire_in: 1 day"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Cẩn thận với ngữ cảnh của after_script",
+        "text": "`after_script` luôn chạy trong một **shell hoàn toàn mới**, tách biệt với `before_script` và `script` nên không thể đọc biến shell cục bộ đã export trước đó. Đặc biệt, nếu lệnh trong `after_script` trả về exit code khác 0, nó **không làm fail job** — do đó tuyệt đối không đặt bước kiểm tra chất lượng hay verify deploy vào `after_script`."
+      }
+    },
+    {
+      "id": "runners-executors",
+      "title": "GitLab Runners & Executors",
+      "summary": "Kiến trúc hoạt động của GitLab Runner, phân loại Shared/Group/Project Runners, lựa chọn Executor phù hợp và cấu hình config.toml.",
+      "content": [
+        "**GitLab Runner** là tiến trình agent nhẹ (viết bằng Go) chịu trách nhiệm thực thi thực tế các job trong pipeline và gửi log, artifacts, trạng thái về GitLab Server. Điểm mạnh về bảo mật của kiến trúc này là mô hình **outbound polling**: Runner chủ động gọi HTTPS API lên GitLab Server để lấy job thay vì GitLab kết nối ngược vào hạ tầng nội bộ, nhờ đó bạn không cần mở inbound firewall port cho build server.",
+        "GitLab phân chia Runner thành 3 phạm vi quản lý: **Instance Runners** (Shared Runners dùng chung toàn hệ thống, thuận tiện nhưng cần lưu ý multi-tenant isolation), **Group Runners** (chia sẻ cho tất cả project trong một Group/Subgroup), và **Project Runners** (Specific Runners dành riêng cho một hoặc vài dự án đặc thù như cần GPU hoặc truy cập mạng VPN nội bộ). Việc điều hướng job tới đúng Runner được thực hiện thông qua `tags:` — một job khai báo nhiều tag sẽ chỉ chạy trên Runner sở hữu **đầy đủ tất cả** các tag đó (logic AND).",
+        "Tùy theo quy mô và mức độ cô lập mong muốn, mỗi Runner trong tệp `/etc/gitlab-runner/config.toml` sẽ chọn một **Executor** như `shell`, `docker`, `kubernetes` hoặc `docker-autoscaler` (thay thế cho `docker+machine` đã ngừng phát triển). Trong `config.toml`, tham số toàn cục `concurrent` giới hạn tổng số job chạy đồng thời trên toàn tiến trình Runner, còn `limit` đặt bên trong từng khối `[[runners]]` để khống chế mức song song riêng cho từng worker pool."
+      ],
+      "keyPoints": [
+        "**Mô hình Pull/Polling**: Runner gửi request HTTPS định kỳ (`check_interval`) tới GitLab Server để nhận job, rất thân thiện với private VPC và firewall doanh nghiệp.",
+        "**Logic khớp `tags:`**: Job có `tags: [linux, arm64]` chỉ được nhận bởi Runner gắn cả hai tag `linux` và `arm64`; job không gắn tag chỉ chạy trên Runner bật `Run untagged jobs`.",
+        "**`concurrent` vs `limit`**: `concurrent` ở đầu file `config.toml` là trần tổng cho cả daemon `gitlab-runner`; `limit` giới hạn số job đồng thời của riêng một `[[runners]]` block.",
+        "**Kubernetes Executor**: Tạo một Pod độc lập cho mỗi job (gồm container `build`, `helper` và các `services`), tự động scale cùng Cluster Autoscaler/Karpenter.",
+        "**Docker Autoscaler**: Cơ chế autoscaling hiện đại dùng Fleeting plugin trên AWS/GCP/Azure, thay thế hoàn toàn `docker+machine` đã deprecated."
+      ],
+      "table": {
+        "headers": [
+          "Executor",
+          "Mức độ cô lập",
+          "Khả năng Autoscaling",
+          "Phù hợp cho Production"
+        ],
+        "rows": [
+          [
+            "Shell",
+            "Thấp (dùng chung OS host)",
+            "Thủ công",
+            "Legacy build đặc thù, macOS/bare-metal nội bộ tin cậy cao"
+          ],
+          [
+            "Docker",
+            "Trung bình-Cao (Container riêng)",
+            "Cố định trên 1 VM",
+            "Team vừa và nhỏ, môi trường build sạch theo từng image"
+          ],
+          [
+            "Docker Autoscaler",
+            "Cao (VM riêng + Container)",
+            "Tự động theo Cloud VM",
+            "Workload lớn cần Docker-in-Docker, GPU hoặc build nặng cô lập VM"
+          ],
+          [
+            "Kubernetes",
+            "Cao (Pod riêng trên Cluster)",
+            "Tự động theo K8s Nodes",
+            "Doanh nghiệp Cloud-Native chạy sẵn EKS/GKE/AKS, dùng Kaniko/Buildah"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "toml",
+        "title": "/etc/gitlab-runner/config.toml mẫu cho Docker & Kubernetes Runner",
+        "snippet": "concurrent = 12\ncheck_interval = 3\n\n[[runners]]\n  name = \"prod-docker-runner\"\n  url = \"https://gitlab.example.com/\"\n  token = \"glrt-xxxxxxxxxxxxxxxxxxxx\"\n  executor = \"docker\"\n  limit = 6\n  [runners.docker]\n    image = \"alpine:3.20\"\n    privileged = false\n    pull_policy = [\"if-not-present\"]\n    disable_cache = false\n    volumes = [\"/cache\"]\n    shm_size = 268435456\n  [runners.cache]\n    Type = \"s3\"\n    Shared = true\n    [runners.cache.s3]\n      ServerAddress = \"s3.ap-southeast-1.amazonaws.com\"\n      BucketName = \"company-gitlab-runner-cache\"\n      BucketLocation = \"ap-southeast-1\"\n\n[[runners]]\n  name = \"eks-k8s-runner\"\n  url = \"https://gitlab.example.com/\"\n  token = \"glrt-yyyyyyyyyyyyyyyyyyyy\"\n  executor = \"kubernetes\"\n  limit = 10\n  [runners.kubernetes]\n    namespace = \"gitlab-runners\"\n    cpu_request = \"500m\"\n    memory_request = \"512Mi\"\n    cpu_limit = \"2\"\n    memory_limit = \"2Gi\"\n    helper_image_flavor = \"alpine\""
+      },
+      "callout": {
+        "type": "info",
+        "title": "Quy trình đăng ký Runner mới với Authentication Token (glrt-)",
+        "text": "Từ GitLab 16+, `--registration-token` cũ đã bị deprecated và loại bỏ ở GitLab 18. Quy trình chuẩn hiện tại là tạo Runner trên GitLab UI/API trước (khai báo tags, protected, description) để nhận **Runner Authentication Token** có tiền tố `glrt-`, sau đó chạy `gitlab-runner register --url ... --token glrt-...`."
+      }
+    },
+    {
+      "id": "pipeline-control-dag",
+      "title": "Điều khiển Pipeline, Rules & DAG (needs)",
+      "summary": "Làm chủ workflow:rules, rules:if/changes/exists, tối ưu tốc độ pipeline bằng Directed Acyclic Graph (needs), interruptible và resource_group.",
+      "content": [
+        "Trong hệ thống CI/CD thực tế, không phải job nào cũng nên chạy ở mọi commit. GitLab cung cấp từ khóa `rules:` (thay thế cho `only:`/`except:` cũ) để quyết định một job có được đưa vào pipeline hay không, cũng như chế độ chạy (`when: on_success`, `manual`, `delayed`, `always`, `never`). Các điều kiện trong `rules:` được đánh giá tuần tự từ trên xuống dưới và **quy tắc đầu tiên khớp sẽ được áp dụng ngay lập tức**; nếu không có quy tắc nào khớp, job sẽ bị loại khỏi pipeline. Ở cấp độ toàn cục, `workflow:rules` kiểm soát việc có tạo cả pipeline hay không — đặc biệt quan trọng để triệt tiêu tình trạng chạy trùng 2 pipeline (Branch pipeline + Merge Request pipeline) khi có MR đang mở.",
+        "Mặc định, mọi job ở stage sau phải chờ **toàn bộ** job ở stage trước hoàn tất mới được khởi chạy, gây ra nút thắt cổ chai khi có một job chậm (như E2E test) chặn các nhánh độc lập khác. Bằng cách sử dụng `needs:`, bạn biến pipeline thành một **Directed Acyclic Graph (DAG)**: một job có thể chạy ngay lập tức khi các job tiên quyết được liệt kê trong `needs:` hoàn thành, bỏ qua rào cản giữa các stages. Khác với `dependencies:` (chỉ lọc artifacts cần tải mà vẫn phải chờ đủ stage), `needs:` vừa điều khiển thứ tự thực thi vừa tự động tải artifacts từ các job được tham chiếu (có thể tắt bằng `artifacts: false`).",
+        "Đối với bài toán ổn định và chống xung đột ở production, hai cơ chế không thể thiếu là `interruptible: true` kết hợp tính năng Auto-cancel redundant pipelines (tự hủy pipeline cũ khi developer push commit mới liên tiếp lên cùng nhánh) và `resource_group` (khóa tuần tự kiểu mutex giúp ngăn hai pipeline cùng deploy đè lên một môi trường staging/production tại cùng thời điểm)."
+      ],
+      "keyPoints": [
+        "**Nguyên tắc First-Match của `rules:`**: Quy tắc đầu tiên thỏa mãn điều kiện (`if`, `changes`, `exists`) sẽ quyết định hành vi của job; thứ tự đặt rule rất quan trọng.",
+        "**`workflow:rules` chống trùng Pipeline**: Kiểm tra `$CI_PIPELINE_SOURCE == 'merge_request_event'` và `$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS` để không chạy song song Branch + MR pipeline.",
+        "**`needs:` vs `dependencies:`**: `needs:` tạo DAG phá vỡ rào cản stage và mặc định tải artifacts; `dependencies:` chỉ lọc artifacts và không đổi thứ tự stage (không dùng chung cả hai trong 1 job).",
+        "**`needs: optional: true`**: Tránh lỗi khởi tạo pipeline khi job phụ thuộc không được tạo ra do điều kiện `rules:` không khớp.",
+        "**Manual Blocking vs Non-Blocking**: Job có `when: manual` mặc định mang `allow_failure: true` (không chặn pipeline); phải đặt `allow_failure: false` nếu muốn dùng làm cổng phê duyệt chặn stage sau.",
+        "**`resource_group`**: Đảm bảo tại một thời điểm chỉ có duy nhất một job triển khai vào môi trường đích, hỗ trợ `process_mode: oldest_first` hoặc `newest_first`."
+      ],
+      "table": {
+        "headers": [
+          "Tiêu chí",
+          "Mặc định theo Stage",
+          "dependencies:",
+          "needs: (DAG)"
+        ],
+        "rows": [
+          [
+            "Thứ tự thực thi",
+            "Chờ toàn bộ stage trước hoàn tất",
+            "Chờ toàn bộ stage trước hoàn tất",
+            "Chạy ngay khi job trong danh sách needs xong"
+          ],
+          [
+            "Tải Artifacts",
+            "Tải từ tất cả job các stage trước",
+            "Chỉ tải từ job được liệt kê (`[]` = không tải)",
+            "Mặc định tải từ job trong `needs` (tắt bằng `artifacts: false`)"
+          ],
+          [
+            "Phụ thuộc job cùng stage",
+            "Không hỗ trợ",
+            "Không hỗ trợ",
+            "Hỗ trợ (DAG cùng stage hoặc khác stage)"
+          ],
+          [
+            "Dùng chung với nhau",
+            "N/A",
+            "Không thể dùng chung với `needs:`",
+            "Không thể dùng chung với `dependencies:`"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "yaml",
+        "title": "Pipeline DAG với workflow:rules, rules:changes, interruptible và resource_group",
+        "snippet": "workflow:\n  rules:\n    - if: '$CI_PIPELINE_SOURCE == \"merge_request_event\"'\n    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'\n      when: never\n    - if: '$CI_COMMIT_BRANCH || $CI_COMMIT_TAG'\n\nstages:\n  - build\n  - test\n  - deploy\n\nbuild:backend:\n  stage: build\n  interruptible: true\n  rules:\n    - changes:\n        - backend/**/*\n        - .gitlab-ci.yml\n  script:\n    - make -C backend build\n  artifacts:\n    paths: [backend/dist/]\n\nbuild:frontend:\n  stage: build\n  interruptible: true\n  rules:\n    - changes:\n        - frontend/**/*\n  script:\n    - npm --prefix frontend ci && npm --prefix frontend run build\n  artifacts:\n    paths: [frontend/build/]\n\ntest:backend:\n  stage: test\n  interruptible: true\n  needs:\n    - job: build:backend\n      artifacts: true\n  rules:\n    - changes: [backend/**/*, .gitlab-ci.yml]\n  script:\n    - make -C backend test\n\ndeploy:production:\n  stage: deploy\n  interruptible: false\n  resource_group: production-cluster\n  needs:\n    - job: test:backend\n      optional: true\n    - job: build:frontend\n      optional: true\n  rules:\n    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'\n      when: manual\n      allow_failure: false\n  script:\n    - ./scripts/deploy.sh production"
+      },
+      "callout": {
+        "type": "tip",
+        "title": "Lưu ý tinh tế về `interruptible` khi deploy",
+        "text": "Hãy đặt `interruptible: true` cho các job build/lint/test nhưng **luôn để `interruptible: false`** (giá trị mặc định) cho các job `deploy` hoặc database migration. Một khi pipeline bước vào job không thể ngắt, GitLab sẽ không bao giờ auto-cancel giữa chừng làm hỏng trạng thái triển khai."
+      }
+    },
+    {
+      "id": "variables-secrets",
+      "title": "Biến môi trường, Secrets & Bảo mật OIDC",
+      "summary": "Sử dụng Predefined Variables, thứ tự ưu tiên biến, Protected/Masked/File variables, truyền biến động qua dotenv và xác thực không mật khẩu tĩnh với OIDC id_tokens.",
+      "content": [
+        "GitLab CI/CD cung cấp hàng trăm **Predefined Variables** mô tả đầy đủ ngữ cảnh thực thi như `$CI_COMMIT_SHA`, `$CI_COMMIT_SHORT_SHA`, `$CI_COMMIT_REF_SLUG` (chuẩn hóa an toàn cho URL/K8s namespace), `$CI_REGISTRY_IMAGE`, `$CI_ENVIRONMENT_NAME`, `$CI_PIPELINE_SOURCE` và `$CI_JOB_TOKEN`. Khi cùng một tên biến được định nghĩa ở nhiều nơi, GitLab áp dụng thứ tự ưu tiên chặt chẽ: biến từ Trigger/Schedule/Manual run có quyền cao nhất -> Project CI/CD Variables -> Group Variables -> Instance Variables -> Job `variables:` -> Global `variables:` -> Deployment Variables -> Predefined Variables.",
+        "Để quản lý thông tin nhạy cảm, GitLab cung cấp các cờ bảo vệ quan trọng cho CI/CD Variables: **Protected** (chỉ bơm biến vào pipeline chạy trên protected branch hoặc protected tag, ngăn lập trình viên tạo nhánh feature đọc trộm production key), **Masked** (che giá trị thành `[MASKED]` trong job log), và **File type** (GitLab ghi nội dung biến ra một tệp tạm thời trên Runner rồi gán đường dẫn tệp đó vào biến môi trường — cực kỳ hữu ích cho `KUBECONFIG`, SSH private key hay GCP JSON key). Để truyền biến động sinh ra trong lúc chạy (ví dụ phiên bản build hoặc URL tạm) từ job trước sang job sau, bạn xuất tệp `KEY=VALUE` qua `artifacts:reports:dotenv`.",
+        "Trong kiến trúc DevSecOps hiện đại, lưu trữ static cloud credentials (như `AWS_SECRET_ACCESS_KEY`) trong CI/CD Variables tiềm ẩn rủi ro rò rỉ lâu dài. Thay vào đó, GitLab hỗ trợ **OIDC `id_tokens:`** phát hành JWT token ngắn hạn ký bằng khóa của GitLab cho từng job. AWS STS (`AssumeRoleWithWebIdentity`), GCP Workload Identity Federation và HashiCorp Vault sẽ xác thực chữ ký JWT cùng các claim (`project_path`, `ref`, `ref_protected`, `environment`) để cấp quyền tạm thời theo nguyên tắc Zero Trust."
+      ],
+      "keyPoints": [
+        "**Predefined Variables cốt lõi**: Dùng `$CI_COMMIT_REF_SLUG` cho tên môi trường/DNS, `$CI_COMMIT_SHORT_SHA` cho image tag, và `$CI_JOB_TOKEN` để xác thực tạm thời với GitLab Registry/API.",
+        "**Protected Variables**: Chỉ tồn tại trên protected branches/tags — lớp phòng thủ bắt buộc đối với mọi credential triển khai Staging/Production.",
+        "**File Type Variables**: Lưu nội dung secret vào tệp tạm và gán đường dẫn vào tên biến (ví dụ `cat \"$GCP_SA_KEY\"` hoặc `gcloud auth activate-service-account --key-file=\"$GCP_SA_KEY\"`).",
+        "**Truyền biến giữa các Job**: Dùng `artifacts:reports:dotenv` để tự động nạp các cặp `KEY=VALUE` làm biến môi trường cho các job ở stage sau hoặc job có `needs:`.",
+        "**OIDC `id_tokens` & Vault**: Loại bỏ hoàn toàn static API key dài hạn bằng cách đổi JWT ngắn hạn lấy temporary credentials từ AWS STS, GCP WIF hoặc HashiCorp Vault (`secrets:vault:`)."
+      ],
+      "table": {
+        "headers": [
+          "Cơ chế bảo mật biến",
+          "Cơ chế hoạt động",
+          "Rủi ro được giảm thiểu",
+          "Trường hợp sử dụng tốt nhất"
+        ],
+        "rows": [
+          [
+            "Protected Variable",
+            "Chỉ cấp cho protected branch/tag",
+            "Branch feature hoặc MR độc hại đọc trộm production secret",
+            "Deploy keys, Production DB URL, Release tokens"
+          ],
+          [
+            "Masked Variable",
+            "Thay thế chuỗi giá trị bằng `[MASKED]` trong job log",
+            "Vô tình in lộ secret ra console log",
+            "API token, mật khẩu đơn dòng (>= 8 ký tự)"
+          ],
+          [
+            "File Type Variable",
+            "Ghi nội dung vào file tạm, biến chứa đường dẫn file",
+            "Tránh lỗi format multiline và không lộ trong `env` output",
+            "Kubeconfig, TLS certificates, SSH keys, GCP JSON"
+          ],
+          [
+            "OIDC `id_tokens`",
+            "Cấp JWT ký số ngắn hạn theo từng job",
+            "Loại bỏ hoàn toàn static secret dài hạn và rotation thủ công",
+            "Xác thực AWS IAM Role, GCP WIF, Azure, HashiCorp Vault"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "yaml",
+        "title": "Truyền biến động bằng dotenv và xác thực AWS STS không cần static key với OIDC id_tokens",
+        "snippet": "generate:version:\n  stage: build\n  script:\n    - echo \"APP_VERSION=1.4.${CI_PIPELINE_IID}\" > build.env\n    - echo \"IMAGE_TAG=${CI_COMMIT_SHORT_SHA}\" >> build.env\n  artifacts:\n    reports:\n      dotenv: build.env\n\ndeploy:aws_oidc:\n  stage: deploy\n  image: amazon/aws-cli:2.17.0\n  needs:\n    - job: generate:version\n      artifacts: true\n  id_tokens:\n    AWS_OIDC_TOKEN:\n      aud: https://sts.amazonaws.com\n  rules:\n    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'\n  script:\n    - >\n      CREDS=$(aws sts assume-role-with-web-identity\n      --role-arn \"${AWS_DEPLOY_ROLE_ARN}\"\n      --role-session-name \"gitlab-ci-${CI_JOB_ID}\"\n      --web-identity-token \"${AWS_OIDC_TOKEN}\"\n      --duration-seconds 900\n      --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]'\n      --output text)\n    - read -r AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN <<< \"$CREDS\"\n    - export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN\n    - echo \"Deploying version ${APP_VERSION} (tag ${IMAGE_TAG})\"\n    - aws ecs update-service --cluster prod --service api --force-new-deployment"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Giới hạn của Masked Variable và cờ Expand",
+        "text": "Biến dạng Masked yêu cầu tối thiểu 8 ký tự và không hỗ trợ các giá trị xuống dòng phức tạp; nếu mật khẩu chứa ký tự `$` (ví dụ `$P@ssword`), hãy **tắt cờ Expand variable reference** (`raw: true` trong YAML) để GitLab không hiểu nhầm `$P` là một biến khác và thay bằng chuỗi rỗng."
+      }
+    },
+    {
+      "id": "cache-vs-artifacts",
+      "title": "Cache vs Artifacts & Tối ưu tốc độ Build",
+      "summary": "Phân biệt bản chất Cache và Artifacts, tối ưu tốc độ tải dependencies với key:files, cache policy, fallback_keys và tích hợp artifacts:reports.",
+      "content": [
+        "Một trong những nhầm lẫn phổ biến nhất của kỹ sư mới dùng GitLab CI là đánh đồng `cache` và `artifacts`. **Cache** được thiết kế để tăng tốc quá trình build giữa các pipeline liên tiếp bằng cách lưu lại thư mục thư viện phụ thuộc (như `node_modules/`, `.npm/`, `.m2/repository/`, `.cache/pip/`). Cache mang tính **best-effort** (lưu trên Runner hoặc S3/GCS/MinIO shared cache): job phải luôn có khả năng chạy thành công ngay cả khi cache bị miss hoặc bị dọn sạch.",
+        "Ngược lại, **Artifacts** là đầu ra có đảm bảo (guaranteed) của một job (như binary biên dịch, bundle frontend, báo cáo test) được upload lên GitLab Server để truyền xuống các job ở stage tiếp theo và cho phép người dùng tải xuống từ giao diện Web/API. Artifacts hỗ trợ tự động dọn dẹp qua `expire_in` (nên đặt ngắn như `1 day` hoặc `1 week` để tiết kiệm dung lượng storage) và hỗ trợ khối `artifacts:reports:` để GitLab hiển thị trực tiếp kết quả JUnit test, độ phủ code (Cobertura), Terraform plan, hay kết quả quét bảo mật ngay trên giao diện Merge Request.",
+        "Để tối ưu triệt để tốc độ pipeline lớn, hãy kết hợp 3 kỹ thuật vàng cho cache: (1) dùng `cache:key:files` trỏ tới lockfile (`package-lock.json`, `go.sum`, `poetry.lock`) để khóa cache tự động đổi theo mã băm SHA của file khi dependency thay đổi; (2) dùng `policy: pull-push` chỉ ở job cài đặt dependency, còn các job lint/test song song đặt `policy: pull` để không tốn thời gian nén và upload lại cache giống hệt nhau; và (3) khai báo `fallback_keys` để tận dụng cache gần nhất khi lockfile vừa được cập nhật."
+      ],
+      "keyPoints": [
+        "**Cache là Best-Effort, Artifacts là Guaranteed**: Tuyệt đối không dùng `cache` để truyền binary sản phẩm từ stage `build` sang stage `deploy` — hãy dùng `artifacts`.",
+        "**Phạm vi đường dẫn**: Cả `cache:paths` và `artifacts:paths` chỉ chấp nhận đường dẫn nằm **bên trong `$CI_PROJECT_DIR`** (ví dụ cần cấu hình `NPM_CONFIG_CACHE: $CI_PROJECT_DIR/.npm`).",
+        "**`cache:key:files`**: Tự động tính hash SHA từ 1 hoặc 2 tệp lockfile (`package-lock.json`, `go.sum`), đảm bảo cache chính xác và tự làm mới khi nâng cấp thư viện.",
+        "**Tối ưu với `cache:policy`**: Đặt `policy: pull` cho hàng chục job test/lint chạy song song giúp loại bỏ thời gian nén/upload dư thừa và tránh race condition ghi đè cache.",
+        "**Tách biệt Cache Protected**: Mặc định từ GitLab 15+, protected và unprotected branches dùng cache tách biệt (`-protected` vs `-non_protected`) để chống cache poisoning; chỉ bật `unprotect: true` khi cần thiết.",
+        "**`artifacts:reports:`**: Tích hợp native JUnit (`junit`), Code Coverage (`coverage_report` dạng Cobertura/JaCoCo), và `dotenv` trực tiếp vào Merge Request widget."
+      ],
+      "table": {
+        "headers": [
+          "Đặc điểm",
+          "Cache",
+          "Artifacts"
+        ],
+        "rows": [
+          [
+            "Mục đích chính",
+            "Lưu thư viện tải từ mạng (`node_modules`, `.m2`, `pip`) để tăng tốc",
+            "Truyền kết quả build (binary, dist, report) sang job sau & lưu trữ"
+          ],
+          [
+            "Đảm bảo tồn tại",
+            "Không (Best-effort, có thể bị xóa bất cứ lúc nào)",
+            "Có (Guaranteed giữa các stage/needs trong pipeline)"
+          ],
+          [
+            "Nơi lưu trữ",
+            "Local Runner hoặc Distributed S3 / GCS / Azure / MinIO",
+            "GitLab Server (Object Storage / Disk) với `expire_in`"
+          ],
+          [
+            "Tải về từ GitLab UI",
+            "Không thể tải trực tiếp qua UI",
+            "Tải dễ dàng qua UI, API hoặc hiển thị qua `reports:`"
+          ],
+          [
+            "Phạm vi chia sẻ",
+            "Giữa các job và **giữa các pipeline khác nhau** cùng key",
+            "Chỉ giữa các job trong **cùng một pipeline** (hoặc cross-project `needs`)"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "yaml",
+        "title": "Tối ưu tốc độ Node.js Pipeline với cache:key:files, policy: pull và JUnit/Cobertura reports",
+        "snippet": "variables:\n  NPM_CONFIG_CACHE: \"$CI_PROJECT_DIR/.npm\"\n\n.node_cache_pull:\n  cache:\n    key:\n      prefix: \"npm-v1\"\n      files:\n        - package-lock.json\n    fallback_keys:\n      - \"npm-v1-default\"\n    paths:\n      - .npm/\n    policy: pull\n\ninstall:deps:\n  stage: build\n  image: node:20-alpine\n  cache:\n    - key:\n        prefix: \"npm-v1\"\n        files:\n          - package-lock.json\n      paths:\n        - .npm/\n      policy: pull-push\n  script:\n    - npm ci --prefer-offline --no-audit\n  artifacts:\n    paths:\n      - node_modules/\n    expire_in: 2 hours\n\ntest:unit:\n  stage: test\n  image: node:20-alpine\n  needs: [\"install:deps\"]\n  extends: .node_cache_pull\n  script:\n    - npm run test:ci\n  coverage: '/All files[^|]*\\|[^|]*\\s+([\\d\\.]+)/'\n  artifacts:\n    when: always\n    expire_in: 7 days\n    reports:\n      junit: reports/junit.xml\n      coverage_report:\n        coverage_format: cobertura\n        path: coverage/cobertura-coverage.xml"
+      },
+      "callout": {
+        "type": "tip",
+        "title": "Dùng thuật toán nén nhanh cho Cache & Artifacts",
+        "text": "Khi bật Feature Flag `FF_USE_FASTZIP: \"true\"` cùng `CACHE_COMPRESSION_LEVEL: \"fastest\"` (hoặc `ARTIFACT_COMPRESSION_LEVEL: \"fast\"`) trong `variables:`, GitLab Runner sẽ nén/giải nén cache song song bằng nhiều CPU core, giúp giảm 40-70% thời gian tải `node_modules` hoặc Go modules lớn."
+      }
+    },
+    {
+      "id": "templates-includes-child-pipelines",
+      "title": "Templates, Includes & Parent-Child Pipelines",
+      "summary": "Chuẩn hóa và tái sử dụng cấu hình ở quy mô tổ chức với extends, !reference, include (local/file/component), parallel:matrix và Dynamic Child Pipelines.",
+      "content": [
+        "Khi doanh nghiệp vận hành hàng chục đến hàng trăm microservice, việc sao chép `.gitlab-ci.yml` thủ công sẽ biến thành ác mộng bảo trì. GitLab cung cấp 3 công cụ tái sử dụng cấu hình: **YAML Anchors** (`&`, `*`, `<<:`) chỉ hoạt động trong phạm vi một tệp duy nhất; **`extends:`** hỗ trợ kế thừa nhiều cấp và hợp nhất dictionary sâu xuyên qua các tệp `include` (nhưng ghi đè hoàn toàn mảng như `script:`); và **`!reference [.template, section]`** cho phép nhúng chọn lọc từng mảng lệnh `before_script`, `script` hoặc `rules` từ bất kỳ tệp nào được include mà không bị ghi đè mất các dòng khác.",
+        "Từ khóa `include:` cho phép tách nhỏ và chia sẻ cấu hình theo 5 phương thức: `local` (cùng repo), `file` (từ repo trung tâm khác kèm `project:` và `ref:` pin theo tag/SHA để tránh breaking change), `remote` (URL HTTPS công khai), `template` (mẫu sẵn của GitLab), và **CI/CD Catalog Components** (`include:component:` đi kèm `inputs:` có kiểm tra kiểu dữ liệu — xu hướng chuẩn hóa mới nhất từ GitLab 17+).",
+        "Với kiến trúc phức tạp như **Monorepo** hoặc hệ thống liên kết nhiều repo, GitLab hỗ trợ **Multi-project Pipelines** (`trigger:project`) để kích hoạt pipeline ở dự án khác, và **Parent-Child Pipelines** (`trigger:include`) để tách các nhánh con chạy độc lập ngay trong cùng dự án. Đặc biệt, **Dynamic Child Pipelines** cho phép một job chạy script phân tích thay đổi (ví dụ phát hiện service nào trong monorepo bị sửa) để sinh ra tệp `.yml` động qua `artifacts`, sau đó kích hoạt pipeline con trực tiếp từ artifact đó. Ngoài ra, `parallel:matrix` giúp chạy tự động tổ hợp ma trận nhiều phiên bản runtime, hệ điều hành hoặc microservice chỉ với vài dòng YAML."
+      ],
+      "keyPoints": [
+        "**`extends:` vs YAML Anchors vs `!reference`**: Ưu tiên `extends:` và `!reference` vì hoạt động xuyên file `include:`; dùng `!reference` khi muốn ghép nối nhiều mảng `script:` hoặc `rules:`.",
+        "**Pin phiên bản khi dùng `include:file` / `component`**: Luôn chỉ định `ref: 'v2.1.0'` hoặc version semantic thay vì `main` để một thay đổi ở repo template không làm sập toàn bộ pipeline các team khác.",
+        "**CI/CD Components (`spec:inputs:`)**: Thay thế các template dựa trên biến toàn cục bằng giao diện tham số có kiểu dữ liệu (`string`, `boolean`, `number`, `array`) và giá trị mặc định rõ ràng.",
+        "**`trigger:strategy: depend`**: Mặc định trigger job sẽ báo thành công ngay khi child/downstream pipeline được *khởi tạo*; phải thêm `strategy: depend` để parent job chờ và phản ánh đúng trạng thái pass/fail của pipeline con.",
+        "**Dynamic Child Pipelines**: Kết hợp job sinh YAML artifact với `trigger:include:artifact` — giải pháp tối ưu nhất cho Monorepo lớn cần sinh job linh hoạt theo thư mục thay đổi.",
+        "**`parallel:matrix`**: Khởi chạy hàng loạt job theo tích Descartes của các biến (ví dụ `GO_VERSION: ['1.21', '1.22']` x `ARCH: ['amd64', 'arm64']`)."
+      ],
+      "code": {
+        "lang": "yaml",
+        "title": "Kết hợp include:component, !reference, parallel:matrix và Dynamic Child Pipeline cho Monorepo",
+        "snippet": "include:\n  - component: gitlab.example.com/platform/ci-components/go-lint@1.3.0\n    inputs:\n      go_version: \"1.22\"\n  - local: \".gitlab/ci/common-scripts.yml\"\n\nstages:\n  - test\n  - generate\n  - trigger\n\ntest:cross-platform:\n  stage: test\n  image: golang:${GO_VERSION}-alpine\n  parallel:\n    matrix:\n      - GO_VERSION: [\"1.21\", \"1.22\"]\n        TARGET_ARCH: [\"amd64\", \"arm64\"]\n  script:\n    - !reference [.common_env_check, script]\n    - GOARCH=${TARGET_ARCH} go test -race ./...\n\ngenerate:monorepo-pipeline:\n  stage: generate\n  image: python:3.12-alpine\n  script:\n    - python3 scripts/detect_changed_services.py > child-pipeline.yml\n  artifacts:\n    paths:\n      - child-pipeline.yml\n    expire_in: 1 hour\n\ntrigger:services:\n  stage: trigger\n  needs: [\"generate:monorepo-pipeline\"]\n  trigger:\n    include:\n      - artifact: child-pipeline.yml\n        job: generate:monorepo-pipeline\n    strategy: depend"
+      },
+      "callout": {
+        "type": "info",
+        "title": "Truyền biến sang Child Pipeline",
+        "text": "Mặc định `forward: yaml_variables: true` chuyển các biến YAML từ parent sang child pipeline, còn `forward: pipeline_variables: true` cần được bật nếu bạn muốn chuyển cả các biến tạo lúc chạy pipeline (như Manual Run / Trigger API variables) xuống child pipeline."
+      }
+    },
+    {
+      "id": "docker-builds-registry",
+      "title": "Container Builds, Kaniko & GitLab Container Registry",
+      "summary": "So sánh Docker-in-Docker (DinD), Kaniko, Buildah và Docker Socket; tích hợp GitLab Container Registry và dùng services: cho Integration Tests.",
+      "content": [
+        "Đóng gói ứng dụng thành container image trong GitLab CI có nhiều phương pháp với mức đánh đổi khác nhau giữa tiện lợi và bảo mật. Cách truyền thống nhất là **Docker-in-Docker (DinD)**: job sử dụng image `docker:27` và khai báo `services: [docker:27-dind]`. Khi thiết lập `DOCKER_TLS_CERTDIR: \"/certs\"`, Docker client và daemon tự động giao tiếp mã hóa TLS qua cổng `2376`. Tuy nhiên, DinD bắt buộc Runner phải bật `privileged = true`, mở rộng bề mặt tấn công (attack surface) trên cluster dùng chung.",
+        "Trên môi trường Kubernetes Executor hoặc hệ thống yêu cầu tuân thủ bảo mật nghiêm ngặt, **Kaniko** và **Buildah** là lựa chọn tiêu chuẩn production. Kaniko thực thi toàn bộ các chỉ thị Dockerfile ngay trong userspace mà **không cần Docker daemon và không cần `privileged = true`**, đồng thời hỗ trợ layer caching trực tiếp lên registry (`--cache=true --cache-repo=...`). Tuyệt đối tránh gắn trực tiếp Docker socket của máy chủ (`/var/run/docker.sock`) trên shared runner vì bất kỳ job nào có quyền ghi vào socket đó đều có thể leo thang đặc quyền chiếm quyền root toàn bộ host.",
+        "GitLab tích hợp sẵn **Container Registry** ở cấp từng project, tự động cung cấp các biến đăng nhập ngắn hạn (`$CI_REGISTRY`, `$CI_REGISTRY_USER`, `$CI_REGISTRY_PASSWORD` thực chất là `$CI_JOB_TOKEN`, và `$CI_REGISTRY_IMAGE`). Song song đó, từ khóa `services:` không chỉ phục vụ DinD mà còn cực kỳ mạnh mẽ cho Integration Tests: bạn có thể khởi chạy sidecar container như `postgres:16` hoặc `redis:7` ngay trong job, truy cập qua hostname/alias tương ứng và thiết lập `FF_NETWORK_PER_BUILD: \"true\"` để cô lập mạng theo từng build."
+      ],
+      "keyPoints": [
+        "**DinD & TLS**: Luôn bật `DOCKER_TLS_CERTDIR: \"/certs\"` cho `docker:dind` (cổng `2376`); chỉ tắt (`\"\"`) khi runner không chia sẻ volume `/certs` giữa job và service.",
+        "**Kaniko Rootless trên Kubernetes**: Dùng image `gcr.io/kaniko-project/executor:debug` kèm `entrypoint: [\"\"]`, ghi credentials vào `/kaniko/.docker/config.json` để build và push an toàn không cần `privileged`.",
+        "**Đăng nhập Registry an toàn**: Luôn dùng `echo \"$CI_REGISTRY_PASSWORD\" | docker login \"$CI_REGISTRY\" -u \"$CI_REGISTRY_USER\" --password-stdin` thay vì truyền `-p` trực tiếp trên dòng lệnh.",
+        "**Chiến lược Tag & Cleanup Policy**: Gắn tag immutable theo `$CI_COMMIT_SHORT_SHA` hoặc `$CI_COMMIT_TAG` cho production và bật Container Registry Cleanup Policy để tự xóa tag tạm trên feature branches.",
+        "**Sidecar `services:` cho Integration Test**: Các biến `variables:` trong job (như `POSTGRES_DB`, `POSTGRES_PASSWORD`) được tự động truyền vào cả job container lẫn service containers."
+      ],
+      "table": {
+        "headers": [
+          "Phương pháp Build",
+          "Cần Privileged?",
+          "Tương thích K8s Executor",
+          "Mức độ bảo mật",
+          "Ghi chú thực tế"
+        ],
+        "rows": [
+          [
+            "Docker-in-Docker (DinD)",
+            "Có (`privileged = true`)",
+            "Hạn chế (rủi ro bảo mật cluster)",
+            "Trung bình",
+            "Hỗ trợ đầy đủ Docker CLI & BuildKit, nên chạy trên VM cô lập"
+          ],
+          [
+            "Kaniko",
+            "Không",
+            "Rất tốt (chuẩn K8s)",
+            "Cao (Userspace)",
+            "Dùng `--cache=true` để lưu layer cache lên Registry"
+          ],
+          [
+            "Buildah (Rootless)",
+            "Không (hoặc userns)",
+            "Tốt",
+            "Cao (OCI daemonless)",
+            "Hỗ trợ BuildKit-like mounts, linh hoạt cho multi-arch OCI"
+          ],
+          [
+            "Docker Socket Binding",
+            "Tương đương Root Host",
+            "Không khuyến nghị",
+            "Rất thấp (Nguy hiểm)",
+            "Rủi ro container escape & xung đột tên container giữa các job"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "yaml",
+        "title": "Build image không cần privileged bằng Kaniko và chạy Integration Test với PostgreSQL + Redis",
+        "snippet": "test:integration:\n  stage: test\n  image: golang:1.22-alpine\n  variables:\n    FF_NETWORK_PER_BUILD: \"true\"\n    POSTGRES_DB: app_test\n    POSTGRES_USER: ci_user\n    POSTGRES_PASSWORD: ci_secret_password\n    DATABASE_URL: \"postgres://ci_user:ci_secret_password@postgres:5432/app_test?sslmode=disable\"\n    REDIS_ADDR: \"cache:6379\"\n  services:\n    - name: postgres:16-alpine\n      alias: postgres\n    - name: redis:7-alpine\n      alias: cache\n  script:\n    - go test -v -tags=integration ./tests/integration/...\n\nbuild:kaniko:\n  stage: build\n  image:\n    name: gcr.io/kaniko-project/executor:v1.23.2-debug\n    entrypoint: [\"\"]\n  script:\n    - mkdir -p /kaniko/.docker\n    - >\n      echo \"{\"auths\":{\"${CI_REGISTRY}\":{\"auth\":\"$(printf '%s:%s'\n      \"${CI_REGISTRY_USER}\" \"${CI_REGISTRY_PASSWORD}\" | base64 | tr -d '\\n')\"}}}\"\n      > /kaniko/.docker/config.json\n    - >\n      /kaniko/executor\n      --context \"${CI_PROJECT_DIR}\"\n      --dockerfile \"${CI_PROJECT_DIR}/Dockerfile\"\n      --destination \"${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHORT_SHA}\"\n      --destination \"${CI_REGISTRY_IMAGE}:latest\"\n      --cache=true\n      --cache-repo=\"${CI_REGISTRY_IMAGE}/cache\""
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Khác biệt Networking của `services:` giữa Docker và Kubernetes Executor",
+        "text": "Trên **Docker Executor**, job kết nối tới service qua tên alias (ví dụ `postgres:5432`). Trên **Kubernetes Executor**, tất cả container (build + services) nằm trong cùng một Pod nên chia sẻ network namespace — bạn có thể truy cập qua `localhost:5432` hoặc qua alias nếu Runner hỗ trợ DNS/hosts mapping. Luôn dùng `alias:` rõ ràng và kiểm tra biến kết nối theo executor."
+      }
+    },
+    {
+      "id": "deployments-environments-devsecops",
+      "title": "Deployments, Environments, K8s Agent & DevSecOps",
+      "summary": "Quản lý vòng đời Environments, Review Apps tự dọn dẹp, Protected Environments, GitLab Agent for Kubernetes (KAS) và tích hợp DevSecOps Security Scanning.",
+      "content": [
+        "GitLab cung cấp quản lý **Environments** đầy đủ vòng đời cho các bản phát hành từ Staging, Production cho đến **Review Apps** (môi trường xem trước động được tạo riêng cho từng Merge Request). Khi khai báo `environment:name: review/$CI_COMMIT_REF_SLUG` kết hợp `on_stop:` và `auto_stop_in: 3 days`, GitLab sẽ tự động hiển thị nút mở URL xem trước ngay trong MR và tự động kích hoạt job dọn dẹp (`environment:action: stop`) khi MR được merge, nhánh bị xóa hoặc quá thời hạn — ngăn chặn lãng phí tài nguyên cloud.",
+        "Để kiểm soát rủi ro khi triển khai Production, doanh nghiệp kết hợp **Protected Environments** (giới hạn quyền deploy và yêu cầu **Deployment Approvals** từ Ops/Lead trước khi job chạy), **Deploy Freeze Periods** (chặn tự động release trong giờ cao điểm qua `$CI_DEPLOY_FREEZE`), và chiến lược **Canary / Incremental Rollouts** (đẩy 10% -> 25% -> 100% traffic qua các bước `when: manual`). Khi kết nối tới Kubernetes cluster, GitLab thay thế hoàn toàn cơ chế chứng chỉ tĩnh cũ bằng **GitLab Agent for Kubernetes (KAS + `agentk`)**: pod `agentk` trong cluster chủ động mở kết nối gRPC/WebSocket an toàn ra GitLab Server, cho phép CI job chạy `kubectl`/`helm` thông qua CI/CD Tunnel (`kubectl config use-context`) mà không cần mở public K8s API hay lưu `kubeconfig` tĩnh.",
+        "Về bảo mật theo hướng **Shift-Left (DevSecOps)**, GitLab tích hợp sẵn các template quét bảo mật toàn diện (và đóng gói tự động trong **Auto DevOps**): **SAST** phân tích mã nguồn tĩnh, **Secret Detection** phát hiện API key/token bị commit nhầm, **Dependency Scanning** rà soát CVE trong thư viện bên thứ ba, **Container Scanning** (dựa trên Trivy) quét lỗ hổng trong Docker image, **IaC Scanning** kiểm tra Terraform/Kubernetes YAML, và **DAST** kiểm thử chủ động trên ứng dụng đang chạy ở Review App/Staging."
+      ],
+      "keyPoints": [
+        "**Review Apps & `on_stop`**: Luôn cấu hình `auto_stop_in` và đặt `GIT_STRATEGY: none` ở job `stop_review` để quá trình dọn dẹp không bị lỗi checkout khi nhánh Git đã bị xóa sau merge.",
+        "**`environment:action`**: Phân biệt `start` (mặc định, ghi nhận deployment mới), `prepare` / `verify` / `access` (chỉ đọc biến môi trường, không ghi đè lịch sử deployment) và `stop` (dừng môi trường).",
+        "**GitLab Agent for Kubernetes (KAS)**: Kiến trúc pull-based an toàn; xác thực CI job bằng `kubectl config use-context <group/project>:<agent-name>` kết hợp RBAC impersonation.",
+        "**Bảo vệ Production**: Kết hợp `resource_group`, Protected Environments (Approval Rules), Rollback trực tiếp từ lịch sử Environments và Freeze Periods (`$CI_DEPLOY_FREEZE`).",
+        "**Bộ máy quét DevSecOps**: Include trực tiếp `Jobs/SAST.gitlab-ci.yml`, `Jobs/Secret-Detection.gitlab-ci.yml`, `Jobs/Dependency-Scanning.gitlab-ci.yml`, `Jobs/Container-Scanning.gitlab-ci.yml` và `DAST.gitlab-ci.yml` để hiển thị lỗ hổng ngay trong MR."
+      ],
+      "code": {
+        "lang": "yaml",
+        "title": "Review App với auto_stop_in, Deploy qua GitLab K8s Agent (KAS) và Security Scanning",
+        "snippet": "include:\n  - template: Jobs/SAST.gitlab-ci.yml\n  - template: Jobs/Secret-Detection.gitlab-ci.yml\n  - template: Jobs/Container-Scanning.gitlab-ci.yml\n\nstages:\n  - test\n  - review\n  - deploy\n\ncontainer_scanning:\n  variables:\n    CS_IMAGE: \"${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHORT_SHA}\"\n\ndeploy:review:\n  stage: review\n  image: dtzar/helm-kubectl:3.15\n  rules:\n    - if: '$CI_PIPELINE_SOURCE == \"merge_request_event\"'\n  environment:\n    name: review/$CI_COMMIT_REF_SLUG\n    url: https://$CI_ENVIRONMENT_SLUG.preview.example.com\n    on_stop: stop:review\n    auto_stop_in: 3 days\n  script:\n    - kubectl config use-context infra/k8s-agents:staging-agent\n    - helm upgrade --install \"rev-${CI_ENVIRONMENT_SLUG}\" ./charts/app\n      --namespace \"review-${CI_ENVIRONMENT_SLUG}\" --create-namespace\n      --set image.tag=\"${CI_COMMIT_SHORT_SHA}\"\n\nstop:review:\n  stage: review\n  image: dtzar/helm-kubectl:3.15\n  variables:\n    GIT_STRATEGY: none\n  rules:\n    - if: '$CI_PIPELINE_SOURCE == \"merge_request_event\"'\n      when: manual\n  environment:\n    name: review/$CI_COMMIT_REF_SLUG\n    action: stop\n  script:\n    - kubectl config use-context infra/k8s-agents:staging-agent\n    - helm uninstall \"rev-${CI_ENVIRONMENT_SLUG}\" -n \"review-${CI_ENVIRONMENT_SLUG}\" || true\n    - kubectl delete namespace \"review-${CI_ENVIRONMENT_SLUG}\" --ignore-not-found\n\ndeploy:prod:\n  stage: deploy\n  image: dtzar/helm-kubectl:3.15\n  resource_group: production-eks\n  rules:\n    - if: '$CI_COMMIT_TAG =~ /^v\\d+\\.\\d+\\.\\d+$/ && $CI_DEPLOY_FREEZE == null'\n      when: manual\n  environment:\n    name: production\n    url: https://app.example.com\n    deployment_tier: production\n  script:\n    - kubectl config use-context infra/k8s-agents:prod-agent\n    - helm upgrade --install app ./charts/app -n prod --atomic --set image.tag=\"${CI_COMMIT_TAG}\""
+      },
+      "callout": {
+        "type": "tip",
+        "title": "Bí quyết tránh lỗi cho job `on_stop` khi nhánh đã bị xóa",
+        "text": "Khi Merge Request được merge kèm tùy chọn *Delete source branch*, GitLab tự động kích hoạt job `on_stop`. Nếu job này cố clone mã nguồn từ nhánh vừa bị xóa, job sẽ thất bại ngay lập tức! Hãy luôn đặt `GIT_STRATEGY: none` cho job `stop_review` (trừ khi bạn cần script từ repo — khi đó nên đóng gói script vào Docker image hoặc dùng biến môi trường trực tiếp)."
+      }
+    }
+  ],
+  "questions": [
+    {
+      "id": 1,
+      "question": "Tệp cấu hình mặc định để định nghĩa pipeline CI/CD trong một GitLab repository là gì?",
+      "options": [
+        ".ci/gitlab.yml",
+        ".gitlab/pipeline.yml",
+        "gitlab-ci.yaml",
+        ".gitlab-ci.yml"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "Mặc định GitLab tự động tìm tệp `.gitlab-ci.yml` ở thư mục gốc của repository để phân tích và khởi tạo pipeline (dù có thể tùy chỉnh đường dẫn khác trong Settings > CI/CD).",
+      "category": "Core & YAML"
+    },
+    {
+      "id": 2,
+      "question": "Nếu bạn KHÔNG khai báo từ khóa `stages:` trong `.gitlab-ci.yml`, GitLab sẽ áp dụng thứ tự các stage mặc định nào?",
+      "options": [
+        "prepare, build, verify, deploy",
+        "init, build, test, release",
+        "build, test, deploy",
+        ".pre, build, test, deploy, .post"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Khi không khai báo `stages:`, GitLab sử dụng 5 stage mặc định theo đúng thứ tự `.pre`, `build`, `test`, `deploy`, `.post`. Trong đó `.pre` luôn chạy đầu tiên và `.post` luôn chạy cuối cùng.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 3,
+      "question": "Trong cùng một stage không sử dụng `needs:`, các jobs được GitLab CI thực thi như thế nào?",
+      "options": [
+        "Chạy song song đồng thời nếu có đủ GitLab Runners khả dụng",
+        "Chạy tuần tự từ trên xuống dưới theo thứ tự khai báo trong YAML",
+        "Chỉ chạy job đầu tiên và bỏ qua các job còn lại",
+        "Chạy tuần tự theo thứ tự chữ cái của tên job"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Các stages chạy tuần tự với nhau, còn tất cả các jobs nằm trong cùng một stage sẽ được lập lịch chạy song song ngay khi stage đó bắt đầu (tùy vào giới hạn concurrency của Runner).",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 4,
+      "question": "Điều gì xảy ra nếu một lệnh bên trong `after_script:` trả về exit code khác 0 trong khi `script:` đã chạy thành công?",
+      "options": [
+        "Job vẫn giữ trạng thái Passed vì lỗi trong `after_script` không làm thay đổi kết quả của job",
+        "Job chuyển sang trạng thái Canceled",
+        "Job chuyển sang trạng thái Failed và dừng toàn bộ pipeline",
+        "GitLab tự động chạy lại toàn bộ `script:` một lần nữa"
+      ],
+      "answer": 0,
+      "difficulty": "advanced",
+      "explanation": "`after_script` chạy trong một shell riêng biệt sau khi `before_script` và `script` kết thúc; bất kỳ lỗi nào xảy ra bên trong `after_script` sẽ không ảnh hưởng đến trạng thái thành công/thất bại của job.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 5,
+      "question": "Tại sao một biến shell được khai báo bằng `export MY_VAR=123` trong `before_script:` lại đọc được ở `script:` nhưng KHÔNG đọc được trong `after_script:`?",
+      "options": [
+        "Vì GitLab tự động xóa mọi biến bắt đầu bằng `MY_` sau khi `script:` kết thúc",
+        "Vì `before_script:` và `script:` chạy nối tiếp trong cùng một shell, còn `after_script:` chạy trong một phiên shell mới tách biệt",
+        "Vì `after_script:` không có quyền truy cập bất kỳ biến môi trường nào kể cả CI/CD variables",
+        "Vì `after_script:` luôn chạy trên một Runner khác với Runner chạy `script:`"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "GitLab nối `before_script` và `script` chạy chung trong một shell duy nhất nên biến shell cục bộ và thay đổi thư mục (`cd`) được giữ nguyên; còn `after_script` mở một shell mới hoàn toàn.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 6,
+      "question": "Làm thế nào để định nghĩa một Hidden Job (job ẩn chỉ dùng làm template, không tự chạy trong pipeline) trong `.gitlab-ci.yml`?",
+      "options": [
+        "Đặt tên job bắt đầu bằng dấu chấm `.` (ví dụ `.base_build`)",
+        "Đặt job đó vào stage `.hidden`",
+        "Đặt tên job bắt đầu bằng dấu gạch dưới `_`",
+        "Thêm thuộc tính `hidden: true` vào job"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Theo quy ước của GitLab CI, mọi job có tên bắt đầu bằng dấu chấm `.` (ví dụ `.docker_template`) sẽ được bỏ qua khi tạo pipeline và chỉ đóng vai trò làm template cho `extends` hoặc `!reference`.",
+      "category": "Templates & Pipelines"
+    },
+    {
+      "id": 7,
+      "question": "Khối `default:` ở cấp cao nhất trong `.gitlab-ci.yml` có tác dụng gì?",
+      "options": [
+        "Chỉ định job mặc định sẽ chạy khi không có sự kiện trigger nào khớp",
+        "Thiết lập các cấu hình mặc định như `image`, `before_script`, `retry`, `timeout`, `tags` cho tất cả jobs trong pipeline",
+        "Cấu hình quyền mặc định cho người dùng GitLab",
+        "Chỉ định nhánh mặc định của repository"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Khối `default:` cho phép khai báo tập trung các tham số lặp lại (như `image`, `retry`, `timeout`, `before_script`, `interruptible`) để mọi job tự động kế thừa trừ khi ghi đè hoặc tắt bằng `inherit: default: false`.",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 8,
+      "question": "Một job muốn KHÔNG kế thừa cấu hình `before_script` và `image` từ khối `default:` toàn cục thì nên khai báo từ khóa nào?",
+      "options": [
+        "`ignore: [default]`",
+        "`extends: null`",
+        "`inherit: default: false`",
+        "`override_default: true`"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Từ khóa `inherit: default: false` (hoặc liệt kê danh sách cụ thể như `inherit: default: [retry]`) cho phép một job từ chối kế thừa toàn bộ hoặc một phần cấu hình từ khối `default:`.",
+      "category": "Core & YAML"
+    },
+    {
+      "id": 9,
+      "question": "Trong cấu hình `retry:` của GitLab CI, giá trị tối đa hợp lệ của số lần thử lại (`max`) là bao nhiêu?",
+      "options": [
+        "10",
+        "2",
+        "1",
+        "5"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "GitLab CI giới hạn giá trị `retry` (hoặc `retry:max`) trong khoảng từ `0` đến `2` (tức một job chạy tối đa 3 lần: 1 lần gốc + 2 lần retry).",
+      "category": "Kiến trúc cốt lõi & Cấu trúc .gi"
+    },
+    {
+      "id": 10,
+      "question": "Khi cấu hình `GIT_STRATEGY: none` cho một job trong `.gitlab-ci.yml`, GitLab Runner sẽ thực hiện điều gì ở bước lấy mã nguồn?",
+      "options": [
+        "Thực hiện `git fetch` để tái sử dụng workspace cũ",
+        "Chỉ tải duy nhất tệp `.gitlab-ci.yml`",
+        "Thực hiện `git clone` toàn bộ lịch sử commit từ đầu",
+        "Hoàn toàn bỏ qua bước clone/fetch Git repository (không tải mã nguồn về)"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "`GIT_STRATEGY: none` bỏ qua hoàn toàn bước clone/fetch repository, rất hữu ích cho các job chỉ cần tải artifact, chạy lệnh `kubectl`/`helm` với biến môi trường, hoặc job `on_stop` dọn Review App.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 11,
+      "question": "Thiết lập biến `GIT_DEPTH: 1` trong `.gitlab-ci.yml` mang lại lợi ích và hạn chế nào sau đây?",
+      "options": [
+        "Chỉ tải các thư mục ở độ sâu 1 cấp trong cây thư mục dự án",
+        "Tăng tốc clone nhờ shallow clone chỉ lấy 1 commit mới nhất, nhưng có thể lỗi với công cụ cần lịch sử Git (như SonarQube blame hoặc semantic-release)",
+        "Giới hạn số lượng submodule tải về tối đa là 1",
+        "Chỉ cho phép chạy tối đa 1 pipeline tại một thời điểm"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "`GIT_DEPTH: 1` thực hiện shallow clone chỉ lấy commit mới nhất, giúp giảm đáng kể thời gian và băng thông fetch trên repo lớn, nhưng các công cụ cần `git log`/`git diff` nhiều commit (như SonarQube, `git describe --tags`) cần đặt `GIT_DEPTH: 0` để fetch đầy đủ.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 12,
+      "question": "Công cụ nào tích hợp sẵn trong GitLab giúp kiểm tra cú pháp YAML, xác thực `include:` và xem cấu hình đã hợp nhất đầy đủ trước khi đẩy pipeline lên chạy?",
+      "options": [
+        "Merge Request Diff Inspector",
+        "CI/CD Pipeline Editor & CI Lint",
+        "GitLab Pipeline Debugger",
+        "GitLab Runner Dry-Run Proxy"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Pipeline Editor (kèm tab **Validate** / **Full configuration** và công cụ **CI Lint**) cho phép kiểm tra lỗi cú pháp, mô phỏng tạo pipeline theo nhánh, và xem toàn bộ cấu hình sau khi đã expand mọi `include:` và `extends:`.",
+      "category": "Templates & Pipelines"
+    },
+    {
+      "id": 13,
+      "question": "Khi nào bạn nên cấu hình `retry:when: [runner_system_failure, stuck_or_timeout_failure]` thay vì chỉ ghi `retry: 2`?",
+      "options": [
+        "Để cho phép retry vượt quá giới hạn 2 lần",
+        "Để chỉ tự động chạy lại khi gặp sự cố hạ tầng Runner/mạng, tránh lãng phí thời gian retry các lỗi compile hoặc unit test fail chắc chắn",
+        "Để ngăn `after_script` chạy trong lần thử đầu tiên",
+        "Vì `retry: 2` không được hỗ trợ ở GitLab phiên bản mới"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "Ghi `retry: 2` mặc định tương đương `when: always`, khiến ngay cả lỗi cú pháp code hay unit test fail cũng bị chạy lại 2 lần vô ích gây tốn tài nguyên Runner. Lọc theo `runner_system_failure`, `stuck_or_timeout_failure`, `api_failure` giúp xử lý đúng các lỗi hạ tầng thoáng qua.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 14,
+      "question": "GitLab Runner nhận job từ GitLab Server theo cơ chế giao tiếp mạng nào?",
+      "options": [
+        "GitLab Server gửi gói tin UDP broadcast tìm Runner rảnh",
+        "GitLab Server chủ động mở kết nối SSH vào Runner để đẩy job",
+        "Runner chủ động gửi HTTP/HTTPS polling request ra GitLab Server API để lấy job",
+        "Giao tiếp qua message broker RabbitMQ bắt buộc phải cài riêng"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "GitLab Runner hoạt động theo mô hình outbound polling qua HTTPS API. Điều này giúp triển khai Runner dễ dàng bên trong private subnet/VPC mà không cần mở bất kỳ inbound port nào.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 15,
+      "question": "Một job khai báo `tags: [docker, linux, arm64]`. Runner nào sau đây có thể nhận và thực thi job này?",
+      "options": [
+        "Runner có tags `[docker, linux]`",
+        "Runner chỉ có tag `[docker]`",
+        "Runner có tags `[docker, linux, arm64, high-mem]`",
+        "Runner không gắn tag nào nhưng bật `run_untagged = true`"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "GitLab áp dụng phép toán AND cho `tags:`: Runner phải sở hữu TẤT CẢ các tag mà job yêu cầu (và có thể có thêm các tag khác như `high-mem`). Runner thiếu dù chỉ một tag sẽ không thể nhận job.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 16,
+      "question": "Sự khác biệt giữa **Instance (Shared) Runner**, **Group Runner** và **Project (Specific) Runner** là gì?",
+      "options": [
+        "Instance Runner không hỗ trợ `tags:`, chỉ Project Runner mới dùng được `tags:`",
+        "Project Runner luôn miễn phí, còn Group Runner bắt buộc trả phí Enterprise",
+        "Instance Runner chỉ chạy Docker, Group Runner chỉ chạy Kubernetes, Project Runner chỉ chạy Shell",
+        "Instance Runner dùng chung toàn GitLab instance; Group Runner dùng cho mọi project trong một Group; Project Runner gắn riêng cho một hoặc một số project cụ thể"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "Ba loại Runner khác nhau ở phạm vi (scope) chia sẻ và quản trị: Instance (toàn hệ thống), Group (trong phạm vi Group và Subgroups), và Project (chỉ định riêng cho từng project).",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 17,
+      "question": "Trong tệp `/etc/gitlab-runner/config.toml`, sự khác biệt giữa tham số `concurrent` (cấp toàn cục) và `limit` (trong mỗi khối `[[runners]]`) là gì?",
+      "options": [
+        "`concurrent` là số lượng CPU core; `limit` là dung lượng RAM tính bằng GB",
+        "`limit` giới hạn tổng số job toàn hệ thống; `concurrent` chỉ áp dụng cho Docker Executor",
+        "Hai tham số này hoàn toàn giống nhau và `limit` đã bị thay thế bởi `concurrent`",
+        "`concurrent` giới hạn tổng số job chạy đồng thời trên toàn tiến trình Runner; `limit` giới hạn số job đồng thời của riêng khối `[[runners]]` đó"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Nếu `concurrent = 10` và có hai khối `[[runners]]` với `limit = 6` và `limit = 6`, thì mỗi runner tối đa chạy 6 job nhưng tổng số job đồng thời của cả hai không bao giờ vượt quá 10.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 18,
+      "question": "Executor nào chạy lệnh trực tiếp trên hệ điều hành của máy chủ cài `gitlab-runner` mà KHÔNG cô lập bằng container?",
+      "options": [
+        "Shell Executor",
+        "Kubernetes Executor",
+        "Docker Executor",
+        "VirtualBox Executor"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Shell Executor thực thi trực tiếp các lệnh build bằng shell (bash/sh/powershell) trên host OS với user `gitlab-runner`. Nó có tốc độ khởi chạy nhanh nhất nhưng thiếu cô lập môi trường và tiềm ẩn rủi ro bảo mật cao.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 19,
+      "question": "Khi dùng **Kubernetes Executor**, GitLab Runner quản lý môi trường thực thi cho mỗi CI job như thế nào?",
+      "options": [
+        "Khởi tạo một Kubernetes Pod mới cho mỗi job, chứa các container gồm `build`, `helper` và các `services`",
+        "Chạy tất cả CI jobs chung bên trong Pod của chính `gitlab-runner`",
+        "Tạo một Deployment lâu dài với 3 replica cho mỗi branch",
+        "SSH vào Kubernetes Worker Node để chạy lệnh docker build"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Với Kubernetes Executor, mỗi job được cấp một Pod riêng biệt gồm container `build` (chạy image của job), `helper` (xử lý git clone, cache, artifacts) và các container phụ nếu job khai báo `services:`; Pod tự động bị xóa sau khi job hoàn thành.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 20,
+      "question": "Trong quy trình đăng ký GitLab Runner mới (từ GitLab 16+/17+), token có tiền tố `glrt-` đại diện cho loại token nào?",
+      "options": [
+        "GitLab Runner Authentication Token — được tạo trước trên UI/API để thay thế cho Registration Token cũ đã bị deprecated",
+        "GitLab Registry Token dùng để pull Docker image",
+        "GitLab Release Token để tạo tag tự động",
+        "GitLab Root Token dành cho quản trị viên hệ thống"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Quy trình mới tách biệt bước tạo Runner trên GitLab UI/API (nhận Authentication Token bắt đầu bằng `glrt-`) và bước gán token đó vào `gitlab-runner register`, tăng cường kiểm soát cấu hình tập trung và khả năng truy vết bảo mật.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 21,
+      "question": "Executor hiện đại nào của GitLab được phát triển để thay thế cho `docker+machine` (vốn dựa trên Docker Machine đã ngừng bảo trì) nhằm autoscale máy ảo trên AWS/GCP/Azure?",
+      "options": [
+        "Nomad Native Executor",
+        "Shell Autoscaler Executor",
+        "Docker Autoscaler Executor (dựa trên Fleeting plugins)",
+        "Docker Compose Executor"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "GitLab đã xây dựng **Taskscaler + Fleeting** cùng hai executor mới là `instance` và `docker-autoscaler` để thay thế `docker+machine`, hỗ trợ autoscale trực tiếp Auto Scaling Groups của AWS, Managed Instance Groups của GCP và VMSS của Azure.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 22,
+      "question": "Thiết lập `pull_policy = [\"if-not-present\"]` trong khối `[runners.docker]` của `config.toml` có tác dụng gì?",
+      "options": [
+        "Luôn luôn kéo image mới nhất từ registry trước mỗi job",
+        "Chỉ tải image từ registry nếu image đó chưa có sẵn trên local Docker cache của Runner",
+        "Chỉ cho phép pull image từ GitLab Container Registry",
+        "Không bao giờ tải image từ mạng, luôn báo lỗi nếu thiếu local image"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "`if-not-present` giúp tăng tốc khởi tạo job và tránh giới hạn rate limit của Docker Hub bằng cách tái sử dụng image đã có sẵn trên host, nhưng lưu ý với các tag mutable như `:latest` có thể dùng bản cũ.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 23,
+      "question": "Nếu một job bị kẹt ở trạng thái `Pending` với thông báo *\"This job is stuck because you don't have any active runners online or available with any of these tags assigned to them\"*, nguyên nhân phổ biến nhất là gì?",
+      "options": [
+        "Docker image khai báo trong job không tồn tại trên Docker Hub",
+        "Biến `CI_JOB_TOKEN` đã hết hạn",
+        "Tệp `.gitlab-ci.yml` bị sai cú pháp YAML",
+        "Không có Runner nào đang online khớp toàn bộ danh sách `tags:` của job (hoặc job không có tag nhưng không có Runner nào bật `Run untagged jobs`)"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "Trạng thái Stuck xảy ra khi bộ lập lịch không tìm thấy bất kỳ active Runner nào phù hợp với `tags:` (hoặc cấu hình protected/untagged) của job để phân công thực thi.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 24,
+      "question": "Một Runner được đánh dấu là **Protected** trong cấu hình GitLab Runner có hành vi như thế nào?",
+      "options": [
+        "Mã hóa toàn bộ log của job bằng khóa KMS",
+        "Ngăn không cho quản trị viên xóa Runner",
+        "Tự động bật chế độ `privileged = false` trên Docker",
+        "Chỉ nhận và thực thi các jobs thuộc pipeline chạy trên protected branches hoặc protected tags"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Protected Runner chỉ chạy các job trên protected branches/tags (ví dụ `main`, release tags). Đây là kỹ thuật quan trọng để cô lập các Runner có quyền truy cập vào mạng Production hoặc chứa chứng chỉ triển khai nhạy cảm.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 25,
+      "question": "Trong Kubernetes Executor (`[runners.kubernetes]`), tại sao bạn nên thiết lập cả `cpu_request`/`memory_request` lẫn `cpu_limit`/`memory_limit` thay vì để trống?",
+      "options": [
+        "Vì Kubernetes không cho phép tạo Pod nếu thiếu `cpu_limit`",
+        "Để bỏ qua bước kiểm tra RBAC của ServiceAccount",
+        "Để tự động tăng gấp đôi tốc độ tải artifacts",
+        "Để Kubernetes Scheduler lập lịch Pod chính xác theo tài nguyên thực và ngăn một build job nặng (như compile Rust/Java) gây OOM ảnh hưởng sang các workload khác trên cùng Node"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Khai báo requests giúp K8s Scheduler và Cluster Autoscaler đặt Pod đúng node có đủ tài nguyên; còn limits giúp cô lập noisy-neighbor, tránh tình trạng một CI job ăn hết RAM khiến Node rơi vào MemoryPressure.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 26,
+      "question": "Trong `config.toml`, tham số `check_interval = 0` có ý nghĩa gì?",
+      "options": [
+        "Runner sẽ liên tục gửi hàng nghìn request mỗi mili-giây không nghỉ",
+        "Runner chỉ chạy khi nhận được webhook từ GitLab",
+        "Tắt hoàn toàn việc Runner kiểm tra job mới",
+        "GitLab Runner sử dụng giá trị mặc định là `3` giây giữa các lần kiểm tra job"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Theo tài liệu chính thức của GitLab Runner, giá trị `0` (hoặc nhỏ hơn 0) không có nghĩa là tắt hay 0 giây mà sẽ fallback về khoảng polling mặc định là `3` giây.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 27,
+      "question": "Trong một job sử dụng `rules:`, nếu có nhiều quy tắc (rule) cùng thỏa mãn điều kiện, GitLab sẽ xử lý như thế nào?",
+      "options": [
+        "Áp dụng quy tắc cuối cùng khớp trong danh sách",
+        "Báo lỗi xung đột cấu hình khi tạo pipeline",
+        "Hợp nhất tất cả các quy tắc khớp lại với nhau",
+        "Áp dụng quy tắc ĐẦU TIÊN khớp trong danh sách và dừng đánh giá các quy tắc còn lại"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "`rules:` được đánh giá tuần tự từ trên xuống dưới theo nguyên tắc **first-match wins**. Vì vậy các điều kiện ngoại lệ (như `when: never`) luôn cần đặt ở phía trên các điều kiện tổng quát.",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 28,
+      "question": "Điều gì xảy ra nếu một job có khai báo `rules:` nhưng KHÔNG có quy tắc nào trong danh sách khớp với ngữ cảnh hiện tại?",
+      "options": [
+        "Job bị loại bỏ hoàn toàn và không xuất hiện trong pipeline",
+        "Job vẫn được chạy với chế độ mặc định `when: on_success`",
+        "Pipeline sẽ thất bại ngay lập tức với lỗi syntax",
+        "Job được thêm vào pipeline ở trạng thái `manual`"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Nếu không có rule nào khớp trong mảng `rules:`, hành vi mặc định của GitLab là `when: never` — job đó sẽ không được đưa vào pipeline.",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 29,
+      "question": "Tại sao khi dùng đồng thời `rules:` cho Merge Request và push lên branch, GitLab thường chạy trùng **2 pipeline** cho cùng một commit, và cách chuẩn nhất để khắc phục là gì?",
+      "options": [
+        "Vì 1 Branch pipeline và 1 Merge Request pipeline cùng được kích hoạt; khắc phục bằng `workflow:rules` để chặn Branch pipeline khi `$CI_OPEN_MERGE_REQUESTS` đã tồn tại",
+        "Vì quên đặt `allow_failure: true` ở stage đầu tiên",
+        "Do lỗi của GitLab Runner; cần khởi động lại Runner",
+        "Do khai báo thiếu `stages:`; khắc phục bằng cách gộp tất cả job vào 1 stage"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Khi một nhánh đang có Merge Request mở, một lần push sẽ khớp cả rule cho MR (`merge_request_event`) lẫn rule cho branch (`push`). Cấu hình `workflow:rules` chặn `if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'` với `when: never` là pattern chuẩn của GitLab để chỉ chạy duy nhất MR pipeline.",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 30,
+      "question": "Sự khác biệt cốt lõi giữa `needs:` và `dependencies:` trong GitLab CI là gì?",
+      "options": [
+        "Hai từ khóa có thể dùng chung trong cùng một job để tải artifacts nhanh hơn",
+        "`needs:` tạo đồ thị DAG cho phép job chạy ngay khi job phụ thuộc xong (bỏ qua thứ tự stage) đồng thời mặc định tải artifacts; còn `dependencies:` chỉ lọc artifacts cần tải và vẫn phải chờ stage trước hoàn tất",
+        "`dependencies:` là tính năng mới thay thế hoàn toàn `needs:`",
+        "`needs:` chỉ tải artifacts còn `dependencies:` thay đổi thứ tự chạy stage"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "`needs:` điều khiển cả thứ tự thực thi (DAG) lẫn tải artifacts (mặc định `artifacts: true`), trong khi `dependencies:` chỉ giới hạn các artifacts cần tải xuống mà không phá vỡ rào cản stage. Bạn không thể dùng cả hai trong cùng một job.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 31,
+      "question": "Làm thế nào để một job sử dụng `needs: [build:app]` nhằm chạy ngay sau `build:app` nhưng KHÔNG tải về bất kỳ artifact nào từ `build:app`?",
+      "options": [
+        "Thêm `cache: policy: none`",
+        "Khai báo `needs: [{ job: build:app, artifacts: false }]`",
+        "Đặt `artifacts: expire_in: 0`",
+        "Thêm `dependencies: []` vào job đó"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Vì không thể dùng chung `dependencies:` với `needs:`, GitLab hỗ trợ thuộc tính `artifacts: false` ngay bên trong từng mục của `needs:` để bỏ qua việc tải artifacts không cần thiết.",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 32,
+      "question": "Khi job B khai báo `needs: [job_A]`, nhưng trong một pipeline cụ thể `job_A` bị loại bỏ do không khớp `rules:`, điều gì sẽ xảy ra và làm sao xử lý an toàn?",
+      "options": [
+        "Job B tự động bỏ qua `job_A` và chạy ngay lập tức mà không cần cấu hình thêm",
+        "Job B bị chuyển thành `when: manual`",
+        "Pipeline sẽ báo lỗi YAML không thể khởi tạo; cần thêm `optional: true` vào mục `needs` trỏ tới `job_A`",
+        "GitLab tự động ép `job_A` chạy bất chấp `rules:`"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "Mặc định mọi job liệt kê trong `needs:` bắt buộc phải tồn tại trong pipeline; nếu thiếu sẽ báo lỗi tạo pipeline. Thêm `optional: true` cho phép job B vẫn chạy bình thường ngay cả khi `job_A` không được tạo.",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 33,
+      "question": "Để tạo một cổng phê duyệt thủ công **chặn (blocking)** các stage phía sau cho đến khi có người bấm nút Play chạy job đó, bạn phải cấu hình như thế nào?",
+      "options": [
+        "Chỉ cần khai báo `when: manual` là đủ",
+        "Khai báo `when: delayed` với `start_in: 0`",
+        "Khai báo `when: manual` kết hợp `allow_failure: false`",
+        "Khai báo `when: manual` kết hợp `interruptible: false`"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Mặc định trong GitLab CI, job có `when: manual` tự động mang `allow_failure: true` (non-blocking — các stage sau vẫn có thể chạy tiếp). Để biến nó thành cổng chặn bắt buộc phải chờ người nhấn chạy, bạn cần đặt rõ `allow_failure: false`.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 34,
+      "question": "Từ khóa `when: delayed` bắt buộc phải đi kèm với tham số nào?",
+      "options": [
+        "`timeout:`",
+        "`delay_seconds:`",
+        "`start_in:` (ví dụ `'30 minutes'`)",
+        "`wait_for:`"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "`when: delayed` tạm hoãn thực thi job trong một khoảng thời gian định trước (rất hữu ích cho timed incremental rollout), và bắt buộc đi kèm `start_in:` (tối đa 1 tuần).",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 35,
+      "question": "Từ khóa `resource_group: production` trên một deployment job giải quyết bài toán thực tế nào?",
+      "options": [
+        "Gom nhóm nhiều server AWS vào cùng một tag",
+        "Tự động cấp phát lại quyền truy cập cho thành viên nhóm Production",
+        "Đảm bảo tại một thời điểm chỉ có duy nhất một job triển khai vào môi trường `production`, ngăn race condition khi nhiều pipeline cùng chạy song song",
+        "Giới hạn CPU và RAM mà job được phép sử dụng trên Kubernetes"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "`resource_group` hoạt động như một khóa mutex xuyên pipeline: nếu Pipeline #1 đang deploy lên `production`, Pipeline #2 sẽ chờ ở trạng thái Waiting for resource thay vì ghi đè đồng thời gây hỏng hạ tầng.",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 36,
+      "question": "Tính năng *Auto-cancel redundant pipelines* kết hợp với `interruptible: true` hoạt động như thế nào khi developer push commit mới lên cùng một nhánh?",
+      "options": [
+        "Hủy pipeline mới và giữ lại pipeline cũ chạy đến hết",
+        "Luôn hủy pipeline cũ kể cả khi pipeline cũ đang chạy job `deploy` có `interruptible: false`",
+        "Chỉ hủy các job bị lỗi trong pipeline cũ",
+        "Chỉ tự động hủy pipeline cũ nếu tất cả các job đã chạy hoặc đang chạy trong pipeline cũ đều có `interruptible: true`"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Mặc định `interruptible` là `false`. Khi bật auto-cancel redundant pipelines, một pipeline cũ chỉ bị hủy tự động nếu nó chưa hề bắt đầu chạy bất kỳ job nào có `interruptible: false` (trừ khi dùng cấu hình `workflow:auto_cancel:on_new_commit` nâng cao).",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 37,
+      "question": "Điều kiện `rules:changes:` có một điểm cần đặc biệt lưu ý khi pipeline chạy trên một nhánh mới tạo (new branch push) hoặc Scheduled pipeline là gì?",
+      "options": [
+        "`rules:changes:` luôn đánh giá là `true` khi không có commit trước đó để so sánh (như push nhánh mới, tag mới, hoặc scheduled pipeline), trừ khi kết hợp thêm `compare_to:` hoặc `if:`",
+        "`rules:changes:` gây lỗi YAML nếu dùng trên Scheduled pipeline",
+        "`rules:changes:` luôn đánh giá là `false` trên nhánh mới",
+        "`rules:changes:` chỉ kiểm tra được tối đa 1 file duy nhất"
+      ],
+      "answer": 0,
+      "difficulty": "advanced",
+      "explanation": "Do `changes:` cần một Git diff để so sánh, trên Scheduled pipeline, tag pipeline hoặc nhánh mới tạo không có base diff rõ ràng, GitLab mặc định đánh giá `changes:` là `true` để tránh bỏ sót build (trừ khi bạn dùng `changes:compare_to: 'main'` hoặc giới hạn bằng `if:`).",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 38,
+      "question": "Bạn có thể sử dụng đồng thời `rules:` và `only:`/`except:` trong cùng một job được không?",
+      "options": [
+        "Không, GitLab báo lỗi cú pháp vì `rules:` và `only:`/`except:` loại trừ lẫn nhau trong cùng một job",
+        "Được, nhưng chỉ áp dụng trên GitLab Enterprise",
+        "Được, `rules:` sẽ chạy trước rồi lọc lại bằng `only:`",
+        "Được nếu `only:` chỉ chứa tên nhánh"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "GitLab nghiêm cấm dùng chung `rules:` với `only:` hoặc `except:` trong cùng một job (kể cả qua `extends:`). Hãy thống nhất chuyển hoàn toàn sang `rules:` vì `only`/`except` không còn được phát triển thêm.",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 39,
+      "question": "Với `allow_failure: exit_codes: [137, 255]`, hành vi của job sẽ như thế nào khi script kết thúc với exit code `1` so với exit code `137`?",
+      "options": [
+        "Exit code `137` sẽ tự động retry job, còn exit code `1` được bỏ qua",
+        "Cả exit code `1` và `137` đều được coi là warning và không làm fail pipeline",
+        "Cả hai đều làm fail pipeline nhưng không in log",
+        "Exit code `137` được phép bỏ qua (hiện cảnh báo vàng), còn exit code `1` sẽ làm job fail thực sự và dừng pipeline"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "`allow_failure:exit_codes` cho phép kiểm soát tinh tế hơn `allow_failure: true`: chỉ những mã thoát cụ thể trong danh sách mới chuyển thành cảnh báo mềm (soft failure), còn mọi mã lỗi khác vẫn làm fail pipeline nghiêm ngặt.",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 40,
+      "question": "Chế độ `process_mode: newest_first` trên một `resource_group` (cấu hình qua API) hữu ích nhất trong tình huống nào?",
+      "options": [
+        "Khi bạn muốn chạy tất cả deployment job song song cùng lúc",
+        "Khi bạn muốn tự động rollback về bản cũ nhất",
+        "Khi bạn muốn chạy các bản migration cơ sở dữ liệu theo đúng thứ tự tuần tự từ cũ đến mới",
+        "Khi nhiều commit được merge liên tiếp vào nhánh chính và bạn muốn ưu tiên triển khai bản build mới nhất trước thay vì chờ triển khai từng bản cũ hơn"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "`resource_group` hỗ trợ 3 chế độ `process_mode`: `unordered` (mặc định), `oldest_first` (chạy đúng thứ tự FIFO — tốt cho DB migration tuần tự), và `newest_first` (ưu tiên bản mới nhất cho continuous deployment).",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 41,
+      "question": "Biến predefined nào trả về tên nhánh hoặc tag đã được chuyển thành chữ thường, giới hạn tối đa 63 ký tự và thay các ký tự không phải chữ/số bằng dấu `-` để dùng an toàn làm URL hoặc Kubernetes namespace?",
+      "options": [
+        "`CI_PROJECT_PATH_SLUG`",
+        "`CI_COMMIT_REF_SLUG`",
+        "`CI_COMMIT_REF_NAME`",
+        "`CI_COMMIT_SHORT_SHA`"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "`CI_COMMIT_REF_SLUG` chuẩn hóa tên nhánh/tag (ví dụ `feature/Add_Login` -> `feature-add-login`) tuân thủ chuẩn DNS label RFC 1123 (tối đa 63 ký tự), rất lý tưởng cho tên Review App URL, K8s namespace hoặc Docker tag.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 42,
+      "question": "Biến predefined `CI_MERGE_REQUEST_IID` chỉ tồn tại trong loại pipeline nào?",
+      "options": [
+        "Chỉ trong Merge Request pipelines (khi `$CI_PIPELINE_SOURCE == \"merge_request_event\"`)",
+        "Tất cả mọi pipeline kể cả push trực tiếp lên `main`",
+        "Chỉ trong Scheduled pipelines",
+        "Chỉ trong Tag pipelines"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Các biến có tiền tố `CI_MERGE_REQUEST_*` chỉ được GitLab bơm vào ngữ cảnh của Merge Request pipelines (cấu hình qua `rules: if: '$CI_PIPELINE_SOURCE == \"merge_request_event\"'`), không có mặt trong Branch pipelines thông thường.",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 43,
+      "question": "Nếu một CI/CD Variable trong Project Settings được bật cờ **Protected**, điều gì xảy ra khi developer chạy pipeline trên một nhánh feature (`feature/test-payment`) không được bảo vệ?",
+      "options": [
+        "GitLab báo lỗi cú pháp YAML",
+        "Job tự động chuyển sang trạng thái chờ duyệt từ Maintainer",
+        "Biến hoàn toàn KHÔNG được truyền vào job đó (giá trị rỗng)",
+        "Biến vẫn được truyền vào job nhưng bị che trong log"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "Biến **Protected** chỉ được cung cấp cho các pipeline chạy trên Protected Branches hoặc Protected Tags. Cơ chế này ngăn người dùng tạo nhánh feature tùy ý và in trộm secret production ra log.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 44,
+      "question": "Khi nào bạn nên chọn loại biến **File** (File type variable) thay vì loại **Variable** thông thường trong GitLab CI/CD Settings?",
+      "options": [
+        "Khi muốn chia sẻ biến giữa hai GitLab server khác nhau",
+        "Khi muốn biến đó tự động được nén thành file `.zip`",
+        "Khi muốn lưu một con số đếm phiên bản ngắn",
+        "Khi cần truyền nội dung nhiều dòng như `KUBECONFIG`, TLS certificate, SSH private key hoặc GCP Service Account JSON cho các công cụ CLI đọc qua đường dẫn file"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "Với File type variable, GitLab ghi nội dung secret vào một tệp tạm trên Runner và đặt đường dẫn tệp đó làm giá trị của biến môi trường (ví dụ `export KUBECONFIG=\"$KUBECONFIG_FILE\"` hoạt động ngay lập tức mà không lo lỗi xuống dòng).",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 45,
+      "question": "Trong thứ tự ưu tiên biến (Variable Precedence) của GitLab CI, nếu cùng một biến `DEPLOY_ENV` được khai báo ở cả **Project CI/CD Variables (UI)** và khối **`variables:` trong `.gitlab-ci.yml`**, giá trị nào sẽ thắng?",
+      "options": [
+        "Giá trị trong Project CI/CD Variables (UI/API) có độ ưu tiên cao hơn biến khai báo trong `.gitlab-ci.yml`",
+        "Giá trị trong job-level `variables:` của `.gitlab-ci.yml` luôn thắng",
+        "Giá trị khai báo sau theo thời gian sẽ thắng",
+        "GitLab sẽ nối hai giá trị lại với nhau"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Theo thứ tự ưu tiên chính thức của GitLab: Trigger/Scheduled/Manual variables > Project CI/CD Variables > Group Variables > Instance Variables > Job `variables:` > Global `variables:` > Predefined Variables.",
+      "category": "Variables & Secrets"
+    },
+    {
+      "id": 46,
+      "question": "Làm thế nào để truyền một biến được tính toán động trong lúc thực thi ở Job A (ví dụ `BUILD_VERSION=2.3.14`) sang để sử dụng như biến môi trường ở Job B?",
+      "options": [
+        "Sửa trực tiếp tệp `.gitlab-ci.yml` từ bên trong Job A",
+        "Chạy lệnh `export BUILD_VERSION=2.3.14` trong Job A là Job B tự thấy",
+        "Lưu tệp `build.env` vào `cache:paths`",
+        "Ghi `BUILD_VERSION=2.3.14` vào một tệp (ví dụ `build.env`) và xuất tệp đó bằng `artifacts:reports:dotenv`"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "`artifacts:reports:dotenv` là cơ chế chuẩn của GitLab CI để thu thập các cặp `KEY=VALUE` từ một job và tự động nạp chúng thành biến môi trường cho các job ở stage sau (hoặc job có `needs:` với `artifacts: true`).",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 47,
+      "question": "Một mật khẩu lưu trong GitLab CI/CD Variable có chứa ký tự `$` (ví dụ `My$ecret2026`). Khi chạy job, ứng dụng báo sai mật khẩu vì chuỗi bị cắt thành `My`. Nguyên nhân và cách khắc phục là gì?",
+      "options": [
+        "Cần bật cờ Protected để giữ nguyên ký tự `$`",
+        "GitLab không cho phép dùng ký tự `$` trong mọi loại mật khẩu",
+        "Do Runner chạy bằng Alpine Linux không hỗ trợ ký tự `$`",
+        "Tính năng *Expand variable reference* đang bật khiến `$ecret2026` bị nội suy thành biến không tồn tại (rỗng); cần tắt cờ Expand (hoặc đặt `expand: false` trong YAML)"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Mặc định GitLab mở rộng (expand) các chuỗi dạng `$VAR` bên trong giá trị biến. Tắt tùy chọn **Expand variable reference** trên UI (tương đương biến raw) hoặc đặt `expand: false` trong YAML sẽ giữ nguyên giá trị nguyên văn.",
+      "category": "Variables & Secrets"
+    },
+    {
+      "id": 48,
+      "question": "Tại sao việc sử dụng OIDC `id_tokens:` trong GitLab CI được xem là chuẩn mực bảo mật cao hơn lưu `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` trong CI/CD Variables?",
+      "options": [
+        "Vì `id_tokens:` tự động mã hóa toàn bộ source code của repository",
+        "Vì GitLab cấp JWT ngắn hạn ký số theo từng job để đổi lấy temporary credentials (AWS STS/GCP WIF/Vault), loại bỏ hoàn toàn static secret dài hạn và rủi ro rò rỉ vĩnh viễn",
+        "Vì AWS đã xóa hoàn toàn IAM Role nên bắt buộc dùng `id_tokens:`",
+        "Vì `id_tokens:` chạy nhanh hơn và không cần kết nối Internet"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "OIDC `id_tokens:` tạo ra JWT token chỉ sống trong vòng đời job và chứa các claim định danh chính xác (`project_path`, `ref`, `ref_protected`, `environment`). Cloud provider xác thực chữ ký JWT để cấp quyền tạm thời theo nguyên tắc Zero Trust mà không cần xoay vòng khóa tĩnh.",
+      "category": "Variables & Secrets"
+    },
+    {
+      "id": 49,
+      "question": "Thuộc tính bắt buộc nào phải khai báo bên trong mỗi token của khối `id_tokens:` trong `.gitlab-ci.yml`?",
+      "options": [
+        "`algorithm:`",
+        "`ttl:`",
+        "`aud:` (Audience — định danh hệ thống đích xác thực JWT)",
+        "`secret_key:`"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "Từ GitLab 16+, mỗi mục trong `id_tokens:` bắt buộc khai báo `aud:` (ví dụ `https://sts.amazonaws.com` hoặc URL của HashiCorp Vault) để tránh lỗ hổng confused deputy khi JWT bị tái sử dụng sang dịch vụ khác.",
+      "category": "Variables & Secrets"
+    },
+    {
+      "id": 50,
+      "question": "Đặc điểm bảo mật quan trọng của biến predefined `CI_JOB_TOKEN` là gì?",
+      "options": [
+        "Nó chỉ dùng được để gửi email thông báo",
+        "Nó là Personal Access Token vĩnh viễn của người dùng kích hoạt pipeline",
+        "Nó có toàn quyền Admin trên toàn bộ GitLab Instance",
+        "Nó là token ngắn hạn chỉ có hiệu lực trong suốt thời gian job đang chạy, mang phạm vi quyền giới hạn theo người kích hoạt và cài đặt Job Token Allowlist của project"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "`CI_JOB_TOKEN` tự động hết hiệu lực ngay khi job kết thúc và chỉ truy cập được một tập API nhất định (như Container Registry, Package Registry, Releases, và các project nằm trong Job Token Scope Allowlist).",
+      "category": "Variables & Secrets"
+    },
+    {
+      "id": 51,
+      "question": "Khi sử dụng biến **Masked** trong GitLab CI/CD Settings, điều kiện định dạng nào sau đây là bắt buộc để GitLab có thể che giá trị đó trong job log?",
+      "options": [
+        "Giá trị bắt buộc phải là JSON hợp lệ",
+        "Giá trị bắt buộc phải dài chính xác 32 ký tự thập lục phân",
+        "Giá trị phải là chuỗi một dòng, tối thiểu 8 ký tự và không chứa khoảng trắng (với chuẩn mask mặc định)",
+        "Giá trị phải bắt đầu bằng tiền tố `SECRET_`"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Để bộ lọc log của GitLab Runner che chính xác chuỗi bí mật bằng `[MASKED]` mà không gây false positive, biến Masked yêu cầu tối thiểu 8 ký tự, nằm trên một dòng và không chứa khoảng trắng (hoặc ký tự ngoài tập ký tự cho phép).",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 52,
+      "question": "Trong tích hợp GitLab CI với HashiCorp Vault thông qua từ khóa `secrets:vault:`, GitLab lấy secret từ Vault theo cơ chế nào?",
+      "options": [
+        "Sử dụng JWT từ `id_tokens:` xác thực qua Vault JWT Auth Method để lấy token tạm thời rồi nạp secret từ đường dẫn Vault KV/engine vào job",
+        "Tải toàn bộ file snapshot của Vault về GitLab Runner",
+        "Lưu `VAULT_ROOT_TOKEN` vĩnh viễn ngay trong `.gitlab-ci.yml`",
+        "Mở kết nối trực tiếp tới cơ sở dữ liệu Consul phía sau Vault"
+      ],
+      "answer": 0,
+      "difficulty": "advanced",
+      "explanation": "Từ khóa `secrets:vault:` kết hợp `id_tokens:` cho phép GitLab Runner tự động trao đổi JWT với Vault Auth Method, đọc chính xác trường secret được phép theo Vault Policy và cung cấp cho job (mặc định dưới dạng File variable để tăng bảo mật).",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 53,
+      "question": "Tại sao bạn KHÔNG NÊN dùng `cache:` để truyền tệp binary đã biên dịch từ stage `build` sang stage `deploy`?",
+      "options": [
+        "Vì `cache:` bị giới hạn dung lượng tối đa 1 MB",
+        "Vì `cache:` không hoạt động trên Docker Executor",
+        "Vì `cache:` mang tính best-effort (không đảm bảo luôn tồn tại và có thể bị xóa hoặc ghi đè), trong khi `artifacts:` được đảm bảo truyền đúng đầu ra cho job phía sau",
+        "Vì `cache:` chỉ hỗ trợ file văn bản, không lưu được file binary"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "Cache chỉ nhằm tăng tốc các dependency tải từ mạng và luôn có thể bị miss/evict; ngược lại, Artifacts được GitLab Server lưu trữ đảm bảo theo từng job/pipeline để chuyển giao sản phẩm build sang stage kế tiếp.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 54,
+      "question": "Một pipeline Node.js khai báo `cache:paths: [/root/.npm]` nhưng cache luôn rỗng sau mỗi job. Nguyên nhân gốc rễ là gì?",
+      "options": [
+        "Thư mục `.npm` bị GitLab tự động đưa vào blacklist",
+        "Cả `cache:paths` và `artifacts:paths` chỉ cho phép lưu trữ các đường dẫn nằm **bên trong `$CI_PROJECT_DIR`**, không lưu được đường dẫn tuyệt đối ngoài thư mục dự án",
+        "Thiếu từ khóa `cache:untracked: true`",
+        "Docker image `node` không hỗ trợ ghi vào `/root`"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "GitLab Runner chỉ nén các tệp/thư mục nằm bên trong `$CI_PROJECT_DIR`. Với npm/pip/go/maven, bạn cần đổi thư mục cache về bên trong project (ví dụ `NPM_CONFIG_CACHE: \"$CI_PROJECT_DIR/.npm\"`, `PIP_CACHE_DIR: \"$CI_PROJECT_DIR/.cache/pip\"`, `GOPATH: \"$CI_PROJECT_DIR/.go\"`).",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 55,
+      "question": "Cấu hình `cache:key:files: [package-lock.json]` mang lại lợi ích gì vượt trội so với việc đặt `cache:key: \"$CI_COMMIT_REF_SLUG\"`?",
+      "options": [
+        "Tự động chạy `npm audit fix` trước khi lưu cache",
+        "Giúp tất cả các nhánh có cùng `package-lock.json` chia sẻ chung một bản cache (giảm dung lượng & tăng tỉ lệ cache hit), đồng thời tự động tạo key mới theo hash SHA khi file lock thay đổi",
+        "Cho phép tải trực tiếp `package-lock.json` từ GitLab UI",
+        "Bỏ qua hoàn toàn bước giải nén cache khi chạy job"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Khi key dựa trên tên nhánh (`CI_COMMIT_REF_SLUG`), mỗi nhánh mới tạo đều bị cache miss và nhân bản dữ liệu. Dùng `key:files` băm SHA nội dung lockfile giúp tái sử dụng cache giữa mọi nhánh có cùng dependencies và tự làm mới chính xác khi có thay đổi thư viện.",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 56,
+      "question": "Trong một pipeline có 1 job `install` và 8 job `test` chạy song song dùng chung cache, bạn nên cấu hình `cache:policy` như thế nào để tối ưu tốc độ và tránh lãng phí băng thông?",
+      "options": [
+        "Đặt `policy: pull` cho job `install` và `policy: push` cho 8 job `test`",
+        "Đặt `policy: push` cho cả 9 job",
+        "Đặt `policy: pull-push` cho job `install` và `policy: pull` cho tất cả 8 job `test`",
+        "Đặt `policy: pull-push` cho cả 9 job"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Mặc định `policy: pull-push` sẽ vừa tải cache đầu job vừa nén/upload lại cuối job. Khi 8 job `test` chỉ đọc cache, đặt `policy: pull` giúp bỏ qua 8 lần nén và upload dư thừa lên S3/GCS, rút ngắn đáng kể thời gian pipeline.",
+      "category": "Cache & Artifacts"
+    },
+    {
+      "id": 57,
+      "question": "Từ khóa `cache:fallback_keys:` giải quyết tình huống nào khi sử dụng `cache:key:files:`?",
+      "options": [
+        "Tự động mở rộng dung lượng ổ đĩa của Runner",
+        "Cho phép khôi phục một bản cache gần nhất (ví dụ key mặc định của nhánh chính) khi lockfile vừa đổi khiến exact cache key bị miss, thay vì phải tải lại 100% thư viện từ đầu",
+        "Tự động chuyển sang dùng `artifacts` nếu S3 bị sập",
+        "Tạo bản sao lưu cache sang 2 bucket S3 khác nhau"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Khi developer nâng cấp 1 gói trong `package-lock.json`, hash của `key:files` thay đổi nên không khớp cache cũ. `fallback_keys` (tối đa 5 key) cho phép Runner tải về cache gần nhất để công cụ package manager chỉ cần tải phần chênh lệch.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 58,
+      "question": "Từ GitLab 15.0 trở đi, tại sao một nhánh feature không được bảo vệ mặc định KHÔNG đọc được cache do nhánh `main` (protected) tạo ra ngay cả khi dùng chung `cache:key`?",
+      "options": [
+        "Vì cache trên nhánh `main` tự động bị xóa sau 5 phút",
+        "Vì nhánh feature không được phép sử dụng từ khóa `cache:`",
+        "Do lỗi giới hạn của S3 bucket",
+        "Vì GitLab tự động gắn hậu tố `-protected` và `-non_protected` tách biệt cache giữa nhánh bảo vệ và không bảo vệ để ngăn tấn công cache poisoning; chỉ chia sẻ được nếu bật `unprotect: true`"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Cơ chế *Separate caches for protected branches* ngăn một nhánh không tin cậy đầu độc cache (cache poisoning) dùng cho build production trên nhánh bảo vệ. Nếu muốn nhánh thường đọc được cache (thường đi kèm `policy: pull`), cần cấu hình `cache:unprotect: true` hoặc quản lý tách biệt.",
+      "category": "Variables & Secrets"
+    },
+    {
+      "id": 59,
+      "question": "Khi bạn muốn lưu báo cáo unit test JUnit (`junit.xml`) ngay cả khi job test bị **thất bại** (để xem chi tiết test case nào fail trên giao diện Merge Request), cấu hình `artifacts:` nào là đúng?",
+      "options": [
+        "Đặt `allow_failure: true` là GitLab tự động upload artifact",
+        "Khai báo `artifacts:when: always` kết hợp `artifacts:reports:junit: junit.xml`",
+        "Chuyển `junit.xml` sang mục `cache:paths`",
+        "Chỉ cần khai báo `artifacts:reports:junit: junit.xml` với mặc định `when: on_success`"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Mặc định `artifacts:when` là `on_success`, nên nếu unit test fail thì artifact sẽ không được upload! Đặt `when: always` (hoặc `on_failure`) đảm bảo tệp `junit.xml` luôn được gửi lên để hiển thị báo cáo lỗi chi tiết trên MR.",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 60,
+      "question": "Báo cáo định dạng nào được dùng trong `artifacts:reports:coverage_report:` để GitLab hiển thị trực tiếp các dòng code đã/chưa được test (xanh/đỏ) ngay trong khung **Merge Request Diff**?",
+      "options": [
+        "`sarif` hoặc `csv`",
+        "`dotenv` hoặc `metrics`",
+        "`cobertura` hoặc `jacoco`",
+        "`junit` hoặc `html`"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "GitLab Test Coverage Visualization hỗ trợ định dạng `cobertura` và `jacoco` trong `artifacts:reports:coverage_report:` để highlight từng dòng code được phủ test ngay trên giao diện Diff của Merge Request.",
+      "category": "Cache & Artifacts"
+    },
+    {
+      "id": 61,
+      "question": "Làm thế nào để ngăn một job cụ thể ở stage sau (không dùng `needs:`) tải về hàng trăm MB artifacts từ tất cả các job ở những stage trước đó?",
+      "options": [
+        "Khai báo `cache: []` trong job đó",
+        "Đặt `GIT_STRATEGY: none`",
+        "Khai báo `dependencies: []` (mảng rỗng) trong job đó",
+        "Khai báo `artifacts: false` trong job đó"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "Mặc định một job tải về artifacts của mọi job thành công ở các stage trước. Khai báo `dependencies: []` báo cho Runner không tải bất kỳ artifact nào, giúp tăng tốc đáng kể cho các job độc lập như linting hoặc gửi thông báo.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 62,
+      "question": "Trong thiết lập `artifacts:exclude:`, tác dụng của cấu hình này là gì?",
+      "options": [
+        "Xóa các tệp đó khỏi Git repository vĩnh viễn",
+        "Bỏ qua việc kiểm tra `expire_in`",
+        "Loại trừ một số tệp/thư mục cụ thể (ví dụ `binaries/**/*.o` hoặc file debug tạm) ra khỏi danh sách `artifacts:paths` để giảm kích thước lưu trữ và tốc độ upload",
+        "Ngăn các job khác đọc artifact"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "`artifacts:exclude:` hỗ trợ glob pattern để loại bỏ các file trung gian không cần thiết ra khỏi thư mục đã chọn trong `artifacts:paths`, giúp gói artifact gọn nhẹ hơn.",
+      "category": "Cache & Artifacts"
+    },
+    {
+      "id": 63,
+      "question": "Khi chạy nhiều GitLab Runner (ví dụ trên nhiều node Kubernetes hoặc nhiều VM), điều kiện bắt buộc để các Runner khác nhau có thể **chia sẻ cùng một bộ `cache:`** là gì?",
+      "options": [
+        "Phải cấu hình Distributed Cache trong `config.toml` (`[runners.cache]` trỏ về S3, GCS, Azure Blob hoặc MinIO với `Shared = true`)",
+        "Phải nâng giá trị `concurrent` lên lớn hơn 10",
+        "Chỉ cần khai báo `cache:key` giống nhau trong `.gitlab-ci.yml` là đủ",
+        "Phải bật `privileged = true` trên mọi Runner"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Nếu không cấu hình Distributed Cache (`[runners.cache]`), mỗi Runner chỉ lưu cache cục bộ trên đĩa của riêng nó nên job chạy trên Runner khác sẽ luôn bị cache miss. Dùng S3/GCS/MinIO với `Shared = true` cho phép toàn bộ cụm Runner chia sẻ cache tập trung.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 64,
+      "question": "Feature flag nào của GitLab Runner giúp tăng tốc đáng kể quá trình nén/giải nén cache và artifacts nhờ xử lý song song đa luồng?",
+      "options": [
+        "`FF_DISABLE_CACHE_HASH: \"true\"`",
+        "`FF_USE_FASTZIP: \"true\"`",
+        "`FF_ENABLE_GZIP_9: \"true\"`",
+        "`FF_SKIP_ARTIFACT_CHECK: \"true\"`"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "Bật `FF_USE_FASTZIP: \"true\"` (thường đi kèm `CACHE_COMPRESSION_LEVEL: \"fastest\"` hoặc `\"fast\"`) sử dụng bộ nén Fastzip song song nhiều core thay cho bộ zip đơn luồng truyền thống, giảm mạnh thời gian xử lý `node_modules` và thư mục build lớn.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 65,
+      "question": "Điểm hạn chế lớn nhất của **YAML Anchors (`&anchor`, `*alias`, `<<:`)** so với `extends:` và `!reference` trong GitLab CI là gì?",
+      "options": [
+        "YAML Anchors chỉ hoạt động trong phạm vi một tệp YAML duy nhất, không thể tham chiếu xuyên qua các tệp được nạp bằng `include:`",
+        "YAML Anchors không thể tái sử dụng các lệnh trong `script:`",
+        "YAML Anchors chỉ chạy được trên Shell Executor",
+        "YAML Anchors không hỗ trợ kế thừa biến `variables:`"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Do YAML parser xử lý anchors ở tầng phân tích từng file độc lập trước khi GitLab hợp nhất `include:`, bạn không thể dùng `*alias` để tham chiếu một anchor nằm ở file khác. Hãy dùng `extends:` hoặc `!reference` cho cấu hình đa file.",
+      "category": "Templates & Pipelines"
+    },
+    {
+      "id": 66,
+      "question": "Khi một job dùng `extends: .base_job` và tự định nghĩa lại mảng `script:` của riêng mình, GitLab xử lý mảng `script:` của `.base_job` và job con như thế nào?",
+      "options": [
+        "Nối (append) `script:` của job con vào sau `script:` của `.base_job`",
+        "Báo lỗi trùng lặp khóa `script:`",
+        "Ghi đè (replace) hoàn toàn mảng `script:` của `.base_job` bằng mảng `script:` của job con (vì `extends` chỉ deep-merge hash/dictionary, không nối mảng)",
+        "Chỉ giữ lại `script:` của `.base_job` và bỏ qua job con"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "`extends:` thực hiện deep-merge đối với các đối tượng dạng key-value (như `variables:`), nhưng đối với mảng (arrays như `script:`, `before_script:`, `rules:`) thì mảng ở job con sẽ thay thế hoàn toàn mảng ở template cha.",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 67,
+      "question": "Để giữ lại toàn bộ các dòng `before_script:` từ một Hidden Job nằm trong tệp được `include:` VÀ bổ sung thêm các lệnh riêng vào mảng `before_script:` của job hiện tại, công cụ nào của GitLab giải quyết sạch sẽ nhất?",
+      "options": [
+        "`include:merge:`",
+        "Thẻ tùy chỉnh `!reference [.template_job, before_script]`",
+        "YAML anchor `<<: *base`",
+        "`extends:`"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "Thẻ `!reference [.job, section]` hoạt động xuyên các tệp `include:` và cho phép chèn nội dung của một mảng từ template vào chính xác vị trí mong muốn bên trong mảng `before_script`, `script`, `after_script` hoặc `rules` của job hiện tại.",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 68,
+      "question": "Trong các phương thức của `include:`, sự khác biệt giữa `include:local` và `include:file` (kèm `project:`) là gì?",
+      "options": [
+        "`local` nạp tệp YAML trong cùng repository hiện tại; `file` (kèm `project:` và `ref:`) nạp tệp YAML từ một repository GitLab khác trên cùng instance",
+        "`local` chỉ nạp được 1 tệp; `file` không giới hạn",
+        "`file` đã bị loại bỏ và thay bằng `remote`",
+        "`local` đọc tệp trên máy tính của lập trình viên; `file` đọc tệp từ Internet công khai"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "`include:local` tham chiếu đường dẫn trong cùng repo (cùng commit SHA), còn `include:project` + `include:file` (+ `ref:`) cho phép các team tái sử dụng các tệp CI chuẩn hóa từ một kho lưu trữ tập trung khác trong công ty.",
+      "category": "Templates & Pipelines"
+    },
+    {
+      "id": 69,
+      "question": "Tại sao trong môi trường production, khi dùng `include:project` + `file` (hoặc `include:component`), bạn luôn nên pin rõ `ref: 'v1.4.2'` (hoặc commit SHA) thay vì để mặc định theo nhánh `main`?",
+      "options": [
+        "Vì GitLab cấm sử dụng nhánh `main` trong `include:`",
+        "Để đảm bảo tính tái lập (reproducibility) và ngăn chặn các thay đổi phá vỡ (breaking changes) ở repo template trung tâm làm sập đồng loạt pipeline của hàng trăm dự án phụ thuộc",
+        "Vì nhánh `main` không hỗ trợ `!reference`",
+        "Vì pin tag giúp bỏ qua bước xác thực quyền truy cập repo"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Nếu mọi dự án đều trỏ `include` trực tiếp vào nhánh `main` của repo CI template, chỉ một lỗi nhỏ hoặc breaking change được merge vào template sẽ ngay lập tức phá vỡ build/deploy của toàn công ty. Pin theo semantic tag (`v1.4.2`) hoặc SHA giúp kiểm soát nâng cấp an toàn.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 70,
+      "question": "Ưu điểm nổi bật của **GitLab CI/CD Components (`include:component:` với `spec:inputs:`)** so với cách dùng `include:file` + biến toàn cục truyền thống là gì?",
+      "options": [
+        "Components định nghĩa giao diện đầu vào có kiểu dữ liệu rõ ràng (`string`, `boolean`, `number`, `array`), giá trị mặc định, kiểm tra hợp lệ trước khi chạy và được quản lý phiên bản trên CI/CD Catalog",
+        "Components tự động biên dịch mọi ngôn ngữ lập trình mà không cần Docker image",
+        "Components chạy miễn phí không tính CI/CD compute minutes",
+        "Components không cần GitLab Runner để chạy"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "CI/CD Components thay thế việc truyền tham số ngầm dễ xung đột qua global `variables:` bằng hợp đồng `spec:inputs:` tường minh (có type, default, options, regex), hỗ trợ versioning chuẩn Semantic Versioning và khám phá dễ dàng qua CI/CD Catalog.",
+      "category": "Variables & Secrets"
+    },
+    {
+      "id": 71,
+      "question": "Trong một **Parent-Child Pipeline** (hoặc Multi-project Pipeline), điều gì xảy ra nếu bạn khai báo `trigger:` mà **KHÔNG** đặt `strategy: depend`?",
+      "options": [
+        "Pipeline con sẽ ở trạng thái chờ thủ công mãi mãi",
+        "Parent pipeline sẽ tự động hủy sau 60 giây",
+        "Job trigger ở parent sẽ báo **Passed ngay lập tức** sau khi khởi tạo thành công pipeline con, không chờ pipeline con chạy xong và không phản ánh nếu pipeline con thất bại",
+        "Parent pipeline sẽ tự động bị lỗi syntax"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Mặc định `trigger:` hoạt động theo kiểu fire-and-forget: chỉ cần tạo được downstream pipeline là trigger job chuyển sang xanh ngay lập tức. Thêm `strategy: depend` buộc parent job chờ và kế thừa đúng trạng thái Passed/Failed của downstream pipeline.",
+      "category": "Templates & Pipelines"
+    },
+    {
+      "id": 72,
+      "question": "Kiến trúc **Dynamic Child Pipelines** hoạt động theo quy trình 2 bước nào để giải quyết bài toán Monorepo phức tạp?",
+      "options": [
+        "Bước 1 dùng `parallel: 10`; Bước 2 gom kết quả bằng `after_script`",
+        "Bước 1 chạy `git rebase`; Bước 2 gọi webhook GitHub Actions",
+        "Bước 1 một job chạy script phân tích thay đổi và sinh tệp YAML động xuất ra qua `artifacts:paths`; Bước 2 một trigger job dùng `trigger:include:artifact` + `job:` để thực thi tệp YAML đó thành child pipeline",
+        "Bước 1 sửa trực tiếp tệp `.gitlab-ci.yml` và commit ngược lên nhánh chính; Bước 2 tự động chạy lại pipeline"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "Dynamic Child Pipelines cho phép sinh cấu hình pipeline bằng Python/Go/Jsonnet/Helm ngay lúc chạy (ví dụ tạo đúng danh sách build/test/deploy cho 3 microservice vừa sửa trong 50 service của monorepo) mà không cần hardcode hàng nghìn dòng YAML.",
+      "category": "Templates & Pipelines"
+    },
+    {
+      "id": 73,
+      "question": "Một job khai báo `parallel:matrix:` với `NODE_VERSION: [\"18\", \"20\", \"22\"]` và `OS: [\"alpine\", \"debian\"]`. GitLab sẽ sinh ra bao nhiêu job con trong pipeline?",
+      "options": [
+        "5 jobs",
+        "6 jobs",
+        "2 jobs",
+        "3 jobs"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "`parallel:matrix` tạo tích Descartes giữa các mảng biến: 3 phiên bản `NODE_VERSION` x 2 loại `OS` = 6 jobs song song với đầy đủ các tổ hợp.",
+      "category": "Templates & Pipelines"
+    },
+    {
+      "id": 74,
+      "question": "Khi sử dụng `parallel: 4` (không dùng `matrix`) để chia nhỏ một bộ test lớn chạy song song trên 4 Runner, hai biến predefined nào được GitLab cung cấp cho script test biết mình là worker thứ mấy trong tổng số bao nhiêu worker?",
+      "options": [
+        "`CI_WORKER_ID` và `CI_WORKER_COUNT`",
+        "`CI_JOB_SHARD` và `CI_JOB_SHARDS`",
+        "`CI_PARALLEL_CURRENT` và `CI_PARALLEL_MAX`",
+        "`CI_NODE_INDEX` (từ 1 đến 4) và `CI_NODE_TOTAL` (4)"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "GitLab thiết lập `CI_NODE_INDEX` (bắt đầu từ `1` đến `N`) và `CI_NODE_TOTAL` (`N`) cho mỗi job song song, giúp các test runner (như RSpec Knapsack, Jest `--shard`, pytest-split) chia đều danh sách test case.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 75,
+      "question": "Trong Parent-Child Pipeline, làm thế nào để truyền các biến do người dùng nhập khi chạy Manual Pipeline (hoặc gửi qua Trigger API) từ parent xuống child pipeline?",
+      "options": [
+        "Khai báo `inherit: variables: true` trong child pipeline",
+        "Không thể truyền bất kỳ biến nào từ parent sang child pipeline",
+        "Thêm cấu hình `trigger:forward: pipeline_variables: true` vào job trigger",
+        "Các biến này tự động được truyền sang child pipeline mà không cần cấu hình"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "Mặc định `trigger:forward: yaml_variables` là `true` (truyền biến định nghĩa trong YAML), nhưng `pipeline_variables` mặc định là `false` để tránh rò rỉ biến chạy tay ngoài ý muốn. Bạn cần bật rõ `forward: pipeline_variables: true` khi cần truyền chúng xuống child pipeline.",
+      "category": "Variables & Secrets"
+    },
+    {
+      "id": 76,
+      "question": "Một job có từ khóa `trigger:` (để kích hoạt Child hoặc Multi-project Pipeline) KHÔNG ĐƯỢC PHÉP chứa từ khóa nào sau đây?",
+      "options": [
+        "`variables:`",
+        "`rules:`",
+        "`script:` (cũng như `before_script:` và `after_script:`)",
+        "`needs:`"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Trigger job (Bridge job) được xử lý trực tiếp bởi GitLab Server mà không chạy trên Runner, nên nó không thể có `script:`, `before_script:`, `after_script:`, `image:` hay `services:`.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 77,
+      "question": "Khi xây dựng Docker image bằng **Docker-in-Docker (`docker:27-dind`)** trong GitLab CI, yêu cầu bắt buộc ở phía GitLab Runner (`config.toml`) là gì?",
+      "options": [
+        "Bắt buộc tắt hoàn toàn TLS trên GitLab Server",
+        "Bắt buộc cài đặt Podman trên máy chủ GitLab",
+        "Bắt buộc dùng Shell Executor",
+        "Bắt buộc bật `privileged = true` trong cấu hình Docker hoặc Kubernetes Executor"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "Vì container `docker:dind` cần khởi chạy một Docker daemon đầy đủ (tạo cgroups, namespaces, overlayfs) bên trong container, Runner bắt buộc phải chạy container ở chế độ `privileged = true`.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 78,
+      "question": "Ý nghĩa của biến `DOCKER_TLS_CERTDIR: \"/certs\"` khi dùng `services: [docker:27-dind]` là gì?",
+      "options": [
+        "Lưu trữ layer cache của Docker vào thư mục `/certs`",
+        "Chỉ định thư mục chứa chứng chỉ SSL của trang web công ty",
+        "Tắt hoàn toàn xác thực khi đẩy image lên Docker Hub",
+        "Bật giao tiếp mã hóa TLS giữa Docker CLI (job container) và `docker:dind` daemon qua cổng `2376` bằng cách chia sẻ chứng chỉ tự động sinh trong volume `/certs`"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Từ Docker 19.03+, `docker:dind` mặc định sinh chứng chỉ TLS trong `DOCKER_TLS_CERTDIR` (ví dụ `/certs/client`) và lắng nghe trên cổng `2376`. Nếu đặt `DOCKER_TLS_CERTDIR: \"\"` thì TLS bị tắt và daemon lắng nghe không mã hóa ở cổng `2375`.",
+      "category": "Docker & Registry"
+    },
+    {
+      "id": 79,
+      "question": "Tại sao **Kaniko** (hoặc **Buildah** rootless) thường được ưu tiên hơn Docker-in-Docker (DinD) khi chạy GitLab Runner trên Kubernetes Executor trong môi trường doanh nghiệp?",
+      "options": [
+        "Vì Kubernetes không hỗ trợ từ khóa `services:`",
+        "Vì Kaniko chỉ hỗ trợ duy nhất GitLab Container Registry",
+        "Vì Kaniko không cần Dockerfile để build image",
+        "Vì Kaniko build image hoàn toàn trong userspace mà không cần Docker daemon và KHÔNG cần `privileged = true`, tuân thủ chặt chẽ Pod Security Standards (Restricted/Baseline)"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Chạy Pod `privileged: true` cho DinD trên cụm Kubernetes production vi phạm nguyên tắc bảo mật tối thiểu và cho phép container breakout sang Node. Kaniko và Buildah loại bỏ hoàn toàn yêu cầu đặc quyền daemon/root.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 80,
+      "question": "Tại sao việc gắn Docker socket của máy chủ (`/var/run/docker.sock:/var/run/docker.sock`) vào job container trên một Shared Runner được xem là lỗ hổng bảo mật nghiêm trọng?",
+      "options": [
+        "Vì GitLab Container Registry sẽ từ chối mọi image build qua Docker socket",
+        "Vì bất kỳ job nào truy cập được `/var/run/docker.sock` đều có thể tạo container gắn `/` của host và giành toàn quyền root trên máy chủ Runner, đồng thời đọc trộm secret của các job khác đang chạy song song",
+        "Vì làm chậm tốc độ tải layer từ Docker Hub",
+        "Vì Docker socket không hỗ trợ lệnh `docker push`"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Quyền giao tiếp với Docker daemon của host tương đương quyền root trên máy chủ đó (`docker run -v /:/host ...`). Ngoài ra, các job chạy song song còn có thể đụng độ tên container hoặc xóa nhầm dữ liệu của nhau.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 81,
+      "question": "Khi dùng image `gcr.io/kaniko-project/executor:debug` trong `.gitlab-ci.yml`, tại sao bạn phải khai báo `entrypoint: [\"\"]` trong khối `image:`?",
+      "options": [
+        "Để vô hiệu hóa kiểm tra chữ ký TLS của Kaniko",
+        "Để bật chế độ `privileged` tự động cho Kaniko",
+        "Để yêu cầu GitLab kéo image mới nhất mỗi lần chạy",
+        "Vì entrypoint mặc định của image Kaniko là binary `/kaniko/executor`, nên cần ghi đè thành rỗng `[\"\"]` để GitLab Runner có thể mở shell chạy các lệnh trong `script:` (tạo config.json rồi gọi `/kaniko/executor`)"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "GitLab Runner cần một shell (`/bin/sh` trong bản `:debug`) để thực thi các dòng lệnh trong `script:`. Vì image Kaniko mặc định đặt `ENTRYPOINT [\"/kaniko/executor\"]`, ta phải ghi đè `entrypoint: [\"\"]` trong `.gitlab-ci.yml`.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 82,
+      "question": "Cách đăng nhập vào GitLab Container Registry an toàn nhất trong `before_script:` của một Docker build job là lệnh nào?",
+      "options": [
+        "`echo \"$CI_REGISTRY_PASSWORD\" | docker login \"$CI_REGISTRY\" -u \"$CI_REGISTRY_USER\" --password-stdin`",
+        "`docker login $CI_REGISTRY -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD`",
+        "`docker login registry.gitlab.com --anonymous`",
+        "`cat ~/.docker/config.json | docker login`"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Truyền mật khẩu qua stdin với `--password-stdin` tránh việc lộ mật khẩu/token trong danh sách tiến trình (`ps aux`), lịch sử shell và loại bỏ cảnh báo bảo mật của Docker CLI.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 83,
+      "question": "Biến predefined `$CI_REGISTRY_IMAGE` trong một dự án tại `gitlab.example.com/backend/order-service` có giá trị mẫu nào sau đây?",
+      "options": [
+        "`https://gitlab.example.com/backend/order-service`",
+        "`registry.gitlab.example.com/backend/order-service` (địa chỉ đầy đủ tới repository Container Registry của project đó)",
+        "`order-service:latest`",
+        "`gitlab-ci-token`"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "`CI_REGISTRY` là tên miền registry (ví dụ `registry.gitlab.com`), còn `CI_REGISTRY_IMAGE` bao gồm cả tên miền registry kèm đường dẫn project (`registry.gitlab.com/group/project`), dùng trực tiếp để tag và push image như `${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHORT_SHA}`.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 84,
+      "question": "Để tối ưu thời gian build với **Kaniko** bằng cách tái sử dụng các Docker layer không đổi giữa các lần chạy pipeline, bạn sử dụng cặp cờ (flags) nào?",
+      "options": [
+        "`--use-dind-cache --fastzip`",
+        "`--cache=true --cache-repo=\"${CI_REGISTRY_IMAGE}/cache\"`",
+        "`--no-push --save-layers`",
+        "`--local-cache=true --cache-dir=.cache`"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Vì Kaniko chạy trong container ngắn hạn (như K8s Pod) không có daemon cache cục bộ, cờ `--cache=true` kết hợp `--cache-repo` giúp Kaniko lưu và truy xuất các layer trung gian trực tiếp từ Container Registry.",
+      "category": "Cache & Artifacts"
+    },
+    {
+      "id": 85,
+      "question": "Trong một job Integration Test trên **Docker Executor** khai báo `services: [{ name: postgres:16-alpine, alias: db }]`, ứng dụng bên trong job container nên kết nối tới PostgreSQL qua hostname nào?",
+      "options": [
+        "`db` (theo giá trị `alias:` đã khai báo)",
+        "`postgres-16-alpine.local`",
+        "`127.0.0.1`",
+        "`gitlab-runner-host`"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Trên Docker Executor, GitLab Runner gắn alias mạng cho service container theo trường `alias:` (hoặc tên mặc định sinh từ tên image nếu không đặt alias, ví dụ `postgres` cho `postgres:16-alpine`).",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 86,
+      "question": "Khi chạy Integration Test với 2 services cùng lúc (ví dụ `postgres` và một ứng dụng backend `api` cần tự kết nối sang `postgres`), bật biến `FF_NETWORK_PER_BUILD: \"true\"` có tác dụng quan trọng gì trên Docker Executor?",
+      "options": [
+        "Tạo một Docker bridge network riêng biệt cho từng job thay vì legacy `--link`, giúp cô lập mạng giữa các build và cho phép các service containers giao tiếp trực tiếp được với nhau qua alias",
+        "Cấp cho mỗi job một địa chỉ IP public trực tiếp ra Internet",
+        "Tăng băng thông mạng của container lên 10Gbps",
+        "Tắt hoàn toàn DNS bên trong container"
+      ],
+      "answer": 0,
+      "difficulty": "advanced",
+      "explanation": "Mặc định Docker Executor cũ dùng `--link` nên chỉ job container nhìn thấy từng service, còn các service không nhìn thấy nhau. Bật `FF_NETWORK_PER_BUILD: \"true\"` tạo user-defined Docker network riêng cho mỗi job, cho phép mọi service và job container phân giải DNS của nhau an toàn.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 87,
+      "question": "Làm thế nào để truyền các biến cấu hình như `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` vào một container `postgres:16` được khai báo trong `services:`?",
+      "options": [
+        "Chỉ có thể truyền bằng cách build lại một custom PostgreSQL Dockerfile",
+        "Khai báo trực tiếp trong khối `variables:` của job (hoặc trong `services:variables:` riêng cho service đó); GitLab tự động bơm các biến YAML này vào service container",
+        "Truyền qua `artifacts:reports:dotenv` trong chính job đó",
+        "Ghi vào tệp `.env` sau khi `script:` bắt đầu chạy"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Mọi biến khai báo trong `variables:` (toàn cục hoặc cấp job) đều tự động truyền vào cả job container lẫn các `services:` container. Từ GitLab 15+, bạn còn có thể định nghĩa `variables:` cục bộ riêng bên trong từng mục của `services:`.",
+      "category": "Variables & Secrets"
+    },
+    {
+      "id": 88,
+      "question": "Tại sao việc cấu hình **Container Registry Cleanup Policy** cho project GitLab lại đặc biệt quan trọng trong thực tế vận hành CI/CD?",
+      "options": [
+        "Vì mỗi commit/MR đều push image tag mới lên Registry; nếu không có Cleanup Policy tự động xóa các tag tạm cũ (nhưng giữ lại semantic release tags), dung lượng object storage sẽ phình to liên tục gây tốn chi phí lớn",
+        "Để tự động quét virus trong image trước khi deploy",
+        "Vì GitLab Registry chỉ cho phép lưu tối đa 10 tags trên mỗi project",
+        "Để tăng tốc độ lệnh `docker login`"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Cleanup Policy (trong Settings > Packages and registries) cho phép định nghĩa regex giữ lại các tag release quan trọng (như `^v\\d+\\.\\d+\\.\\d+$`, `latest`) và tự động dọn sạch các tag tạm của feature branches/MR sau N ngày.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 89,
+      "question": "Tính năng **Review Apps** trong GitLab CI/CD là gì?",
+      "options": [
+        "Công cụ tự động chấm điểm code review bằng AI",
+        "Môi trường động (Dynamic Environment) được triển khai tự động cho từng Merge Request (ví dụ `review/$CI_COMMIT_REF_SLUG`) để QA/PM/Dev kiểm thử trực tiếp phiên bản thay đổi trước khi merge",
+        "Bảng xếp hạng số lượng Merge Request được duyệt trong tuần",
+        "Chế độ duyệt lại lịch sử commit của nhánh `main`"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Review Apps kết hợp Dynamic Environments với Merge Request, tự động cấp URL xem trước (nút **View app** ngay trên giao diện MR) và tự hủy tài nguyên khi MR hoàn tất.",
+      "category": "Environments & DevSecOps"
+    },
+    {
+      "id": 90,
+      "question": "Trong cấu hình Review App, sự kết hợp giữa `environment:on_stop: stop_review` và `environment:auto_stop_in: 3 days` hoạt động như thế nào?",
+      "options": [
+        "GitLab sẽ tự động gọi job `stop_review` (có `environment:action: stop`) khi nhánh/MR bị xóa hoặc sau 3 ngày không có deployment mới, nhằm tránh rò rỉ tài nguyên và chi phí cloud",
+        "Tự động khởi động lại ứng dụng mỗi 3 ngày",
+        "Xóa toàn bộ git branch sau 3 ngày nếu chưa merge",
+        "Khóa Merge Request không cho phép review sau 3 ngày"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "`on_stop` liên kết môi trường với job dọn dẹp (`action: stop`), còn `auto_stop_in` đặt thời hạn tự động kích hoạt job dọn dẹp đó ngay cả khi developer quên đóng MR, giúp kiểm soát chi phí Kubernetes/cloud.",
+      "category": "Environments & DevSecOps"
+    },
+    {
+      "id": 91,
+      "question": "Tại sao job dọn dẹp Review App (`stop_review` được gọi bởi `on_stop`) thường cần khai báo `variables: GIT_STRATEGY: none`?",
+      "options": [
+        "Để tránh làm thay đổi nội dung tệp `.gitlab-ci.yml`",
+        "Vì `environment:action: stop` cấm sử dụng Git",
+        "Vì khi Merge Request được merge kèm tùy chọn xóa nhánh nguồn, GitLab kích hoạt `stop_review` sau khi nhánh đã bị xóa; nếu để `GIT_STRATEGY` mặc định (`fetch`), bước checkout git sẽ bị lỗi không tìm thấy ref",
+        "Để job `stop_review` không tốn CI minutes"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "Đây là một bẫy production cực kỳ phổ biến: khi nhánh bị xóa lúc merge, Runner cố gắng `git fetch` nhánh đó sẽ báo lỗi trước khi kịp chạy lệnh `helm uninstall` / `kubectl delete ns`. Đặt `GIT_STRATEGY: none` giải quyết triệt để vấn đề này.",
+      "category": "Runners & Executors"
+    },
+    {
+      "id": 92,
+      "question": "Một job chỉ chạy smoke test xác minh sau deploy hoặc chạy `terraform plan` cần đọc các biến môi trường gắn với scope `production`, nhưng bạn KHÔNG muốn GitLab ghi nhận job đó là một bản deployment mới trong lịch sử Environments. Bạn nên đặt `environment:action:` là gì?",
+      "options": [
+        "`action: prepare` hoặc `action: verify` (hoặc `access`)",
+        "`action: dry_run`",
+        "`action: start`",
+        "`action: stop`"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Mặc định `action: start` tạo bản ghi deployment mới. Sử dụng `action: prepare` (trước deploy như `terraform plan`), `action: verify` (smoke test sau deploy) hoặc `action: access` giúp job truy cập được các biến scoped theo environment mà không làm nhiễu lịch sử triển khai hoặc kích hoạt rollback nhầm.",
+      "category": "Environments & DevSecOps"
+    },
+    {
+      "id": 93,
+      "question": "Kiến trúc kết nối của **GitLab Agent for Kubernetes (KAS + `agentk`)** khác biệt căn bản như thế nào so với cơ chế tích hợp chứng chỉ Kubernetes cũ đã bị loại bỏ?",
+      "options": [
+        "KAS yêu cầu cài đặt Docker Swarm trên mọi Worker Node",
+        "KAS chỉ hỗ trợ duy nhất cụm Kubernetes chạy trên AWS EKS",
+        "GitLab Server yêu cầu mở public Kubernetes API Server ra Internet và lưu static `cluster-admin` token trong database",
+        "Pod `agentk` chạy bên trong cụm Kubernetes chủ động thiết lập kết nối outbound gRPC/WebSocket bảo mật ra KAS trên GitLab Server, không cần mở inbound firewall vào K8s API và hỗ trợ RBAC impersonation"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Mô hình Agent (`agentk` -> KAS) loại bỏ hoàn toàn rủi ro phơi bày Kubernetes API Server ra public Internet và loại bỏ static `kubeconfig` secrets. Trong CI job, GitLab tự động bơm kubeconfig tạm thời qua CI/CD Tunnel để dùng ngay với `kubectl config use-context`.",
+      "category": "Environments & DevSecOps"
+    },
+    {
+      "id": 94,
+      "question": "Trong một CI job sử dụng **GitLab Agent for Kubernetes** (CI/CD Workflow), lệnh chuẩn để chọn đúng context của cụm đích trước khi chạy `kubectl` hoặc `helm` là gì?",
+      "options": [
+        "`gitlab-agent login --token $CI_JOB_TOKEN`",
+        "`helm repo add kas https://gitlab.com/kas`",
+        "`kubectl config use-context <path/to/agent-project>:<agent-name>`",
+        "`export KUBE_TOKEN=$CI_REGISTRY_PASSWORD`"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Khi dự án được cấp quyền truy cập Agent trong tệp `.gitlab/agents/<agent-name>/config.yaml`, GitLab tự tạo tệp `KUBECONFIG` sẵn trong CI job với tên context theo định dạng `<path/to/agent-project>:<agent-name>`.",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 95,
+      "question": "Trong bộ công cụ DevSecOps của GitLab, công cụ quét nào phân tích trực tiếp **mã nguồn tĩnh (source code)** để phát hiện các mẫu lỗ hổng như SQL Injection, XSS hay Hardcoded Crypto trước khi ứng dụng được biên dịch và triển khai?",
+      "options": [
+        "Container Scanning",
+        "DAST (Dynamic Application Security Testing)",
+        "License Compliance",
+        "SAST (Static Application Security Testing)"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "SAST (`template: Jobs/SAST.gitlab-ci.yml`) sử dụng các bộ phân tích tĩnh (như Semgrep, SpotBugs, Gosec, Brakeman) để kiểm tra mã nguồn ngay ở giai đoạn `test` trước khi triển khai.",
+      "category": "Environments & DevSecOps"
+    },
+    {
+      "id": 96,
+      "question": "Sự khác biệt cốt lõi giữa **SAST** và **DAST** trong một pipeline GitLab DevSecOps là gì?",
+      "options": [
+        "DAST quét lỗ hổng trong Dockerfile còn SAST quét các gói npm",
+        "SAST là bản trả phí còn DAST là phiên bản mới thay thế SAST",
+        "SAST phân tích mã nguồn tĩnh (white-box) trước khi deploy; DAST chủ động gửi request tấn công kiểm thử vào một ứng dụng **đang chạy** (black-box, thường là Review App hoặc Staging URL) để phát hiện lỗ hổng runtime",
+        "SAST chỉ chạy trên nhánh `main`, DAST chỉ chạy trên nhánh feature"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "SAST và DAST bổ sung cho nhau: SAST phát hiện lỗi logic bảo mật ngay trong code mà không cần chạy app; còn DAST kiểm tra ứng dụng thực tế đang chạy (như cấu hình HTTP headers, xác thực phiên, lỗi runtime) thông qua `DAST_WEBSITE`.",
+      "category": "Environments & DevSecOps"
+    },
+    {
+      "id": 97,
+      "question": "Công cụ nào trong hệ sinh thái GitLab DevSecOps có nhiệm vụ rà soát các tệp manifest/lockfile như `package-lock.json`, `pom.xml`, `go.mod` để phát hiện lỗ hổng CVE trong thư viện mã nguồn mở bên thứ ba?",
+      "options": [
+        "Dependency Scanning",
+        "Code Quality",
+        "DAST API Security",
+        "Secret Detection"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "**Dependency Scanning** (`Jobs/Dependency-Scanning.gitlab-ci.yml`) phân tích cây thư viện phụ thuộc (direct & transitive dependencies) và đối chiếu với cơ sở dữ liệu CVE/advisory để cảnh báo gói bị lỗ hổng.",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 98,
+      "question": "Nếu một lập trình viên vô tình commit nhầm AWS Access Key hoặc Private SSH Key vào một Merge Request, template bảo mật tích hợp nào của GitLab sẽ phát hiện và cảnh báo ngay trong pipeline?",
+      "options": [
+        "`Jobs/Secret-Detection.gitlab-ci.yml`",
+        "`Jobs/SAST-IaC.gitlab-ci.yml`",
+        "`Jobs/Browser-Performance-Testing.gitlab-ci.yml`",
+        "`Jobs/Container-Scanning.gitlab-ci.yml`"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "**Secret Detection** (`Jobs/Secret-Detection.gitlab-ci.yml`, kèm tính năng Secret Push Protection ở tầng push) quét commit diff và lịch sử repo để phát hiện hàng trăm mẫu token/API key/private key bị rò rỉ.",
+      "category": "Environments & DevSecOps"
+    },
+    {
+      "id": 99,
+      "question": "Để chặn hoàn toàn các lệnh tự động triển khai Production trong khung giờ cao điểm kinh doanh (ví dụ dịp Black Friday hoặc cuối tuần), bạn nên kết hợp **Deploy Freeze Periods** của GitLab với điều kiện `rules:` nào?",
+      "options": [
+        "`when: never` đặt cố định rồi sửa tay lại sau Black Friday",
+        "`interruptible: false`",
+        "`if: '$CI_DEPLOY_FREEZE == null'` (chỉ chạy job deploy khi biến predefined `$CI_DEPLOY_FREEZE` không được thiết lập)",
+        "`if: '$CI_FREEZE_MODE == \"false\"'`"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "Khi thời điểm chạy pipeline nằm trong khoảng **Freeze Period** đã cấu hình trong Project Settings/API, GitLab tự động tạo biến `$CI_DEPLOY_FREEZE` với giá trị `true`. Kiểm tra `if: '$CI_DEPLOY_FREEZE == null'` (hoặc chặn với `if: '$CI_DEPLOY_FREEZE' -> when: never`) giúp tự động đóng băng deploy an toàn mà không phải sửa code.",
+      "category": "Rules & DAG"
+    },
+    {
+      "id": 100,
+      "question": "Khi triển khai **Protected Environments** kèm **Deployment Approvals** cho môi trường `production` trên GitLab, quy trình nào sau đây diễn ra khi một pipeline đến bước `deploy:prod`?",
+      "options": [
+        "Pipeline bị hủy hoàn toàn trừ khi người push commit là Admin của toàn bộ GitLab server",
+        "Job dừng ở trạng thái Blocked/Waiting for approval cho đến khi đủ số lượng người phê duyệt được ủy quyền (như SRE/Tech Lead) bấm Approve, sau đó mới được phép thực thi",
+        "Job tự động chạy ngay lập tức và chỉ gửi email báo cáo cho Maintainer sau khi xong",
+        "GitLab tự động rollback về phiên bản trước rồi mới cho phép chạy"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Protected Environments + Deployment Approvals áp dụng cơ chế kiểm soát thay đổi (Change Management / Segregation of Duties): ngăn không cho deploy tự do lên Production nếu chưa nhận đủ số lượng phê duyệt hợp lệ từ nhóm được ủy quyền.",
+      "category": "Variables & Secrets"
+    }
+  ]
+}

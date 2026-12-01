@@ -1,0 +1,1826 @@
+{
+  "id": "cloud",
+  "title": "Cloud Computing (AWS · GCP · Azure)",
+  "shortTitle": "Cloud",
+  "icon": "☁️",
+  "category": "Cloud & Infra",
+  "description": "Kiến trúc hạ tầng đám mây hiện đại: Regions/AZ, VPC Networking, Compute, Storage, IAM Security, Serverless, Load Balancing và tối ưu chi phí (FinOps).",
+  "theory": [
+    {
+      "id": "cloud-models",
+      "title": "1. Mô hình Cloud, Shared Responsibility & Hạ tầng toàn cầu",
+      "summary": "Nền tảng về các mô hình dịch vụ đám mây (IaaS, PaaS, FaaS, SaaS), ranh giới trách nhiệm bảo mật (Shared Responsibility Model) và kiến trúc địa lý gồm Region, Availability Zone (AZ) và Edge Location.",
+      "content": [
+        "Cloud Computing chuyển đổi mô hình đầu tư hạ tầng từ **CapEx** (Capital Expenditure — mua sắm phần cứng trả trước) sang **OpEx** (Operational Expenditure — trả tiền theo mức sử dụng thực tế, Pay-as-you-go). Các nhà cung cấp lớn như AWS, Google Cloud Platform (GCP) và Microsoft Azure trừu tượng hóa hạ tầng vật lý thành nhiều tầng dịch vụ: từ **IaaS** (cho thuê máy ảo, mạng, ổ đĩa), **PaaS** (nền tảng quản trị sẵn OS và runtime), **FaaS/Serverless** (chỉ triển khai hàm hoặc container theo sự kiện) cho tới **SaaS** (phần mềm hoàn chỉnh cho người dùng cuối).",
+        "Hiểu rõ **Shared Responsibility Model** (Mô hình chia sẻ trách nhiệm) là nguyên tắc sống còn khi vận hành production. Cloud Provider chịu trách nhiệm **Security OF the Cloud** (bảo mật vật lý trung tâm dữ liệu, phần cứng máy chủ, lớp ảo hóa Hypervisor, hạ tầng mạng lõi). Ngược lại, khách hàng chịu trách nhiệm **Security IN the Cloud** (dữ liệu khách hàng, mã hóa, phân quyền IAM, cấu hình firewall/Security Group, vá lỗ hổng hệ điều hành guest OS trên IaaS và bảo mật mã nguồn ứng dụng).",
+        "Về kiến trúc vật lý, các Cloud Provider tổ chức hạ tầng thành các **Region** (vùng địa lý độc lập như `ap-southeast-1` Singapore hay `us-east-1` Virginia). Mỗi Region chứa nhiều **Availability Zone (AZ)** — là các cụm data center tách biệt về nguồn điện, làm mát và đường truyền mạng nhưng kết nối với nhau bằng cáp quang độ trễ cực thấp (thường < 2ms) để đồng bộ dữ liệu synchronous. Bên cạnh đó, hàng trăm **Edge Locations (PoP)** đặt gần người dùng cuối giúp phân phối nội dung tĩnh (CDN), giảm độ trễ DNS và hấp thụ lưu lượng tấn công DDoS ở biên mạng."
+      ],
+      "keyPoints": [
+        "**IaaS vs PaaS vs FaaS**: Mức độ trừu tượng tăng dần kéo theo trách nhiệm vận hành (patching OS, scaling server) của đội DevOps giảm dần, nhưng mức kiểm soát chi tiết tầng hệ điều hành cũng giảm theo.",
+        "**Shared Responsibility Model**: Với IaaS (EC2/GCE), bạn tự vá lỗi OS; với PaaS/Managed DB (RDS/Cloud SQL) hay Serverless (Lambda), Cloud Provider quản lý OS nhưng bạn vẫn chịu trách nhiệm cấu hình IAM, network access và bảo vệ dữ liệu.",
+        "**Region Selection**: Chọn Region dựa trên 4 tiêu chí: **Compliance/Data Residency** (quy định lưu dữ liệu trong nước), **Latency** (gần user nhất), **Service Availability** (không phải dịch vụ mới nào cũng có ở mọi Region) và **Pricing**.",
+        "**Availability Zone (AZ)**: Luôn triển khai hệ thống production tối thiểu trên **2–3 AZ** trong cùng một Region để đạt High Availability khi xảy ra sự cố mất điện hoặc hỏng hóc ở một trung tâm dữ liệu.",
+        "**Edge Locations & Local Zones**: Edge Location phục vụ CDN/DNS/WAF ở biên mạng; AWS Local Zones đưa compute/storage sát các đô thị lớn để đạt độ trễ một chữ số millisecond (single-digit ms)."
+      ],
+      "table": {
+        "headers": [
+          "Mô hình",
+          "Khách hàng quản lý",
+          "Provider quản lý",
+          "Ví dụ AWS / GCP / Azure"
+        ],
+        "rows": [
+          [
+            "IaaS",
+            "App, Data, Runtime, Middleware, Guest OS, Firewall",
+            "Hypervisor, Server vật lý, Storage, Network lõi",
+            "EC2 / Compute Engine / Azure VMs"
+          ],
+          [
+            "PaaS",
+            "App, Data, Cấu hình dịch vụ & IAM",
+            "Runtime, OS, Patching, Scaling hạ tầng, Phần cứng",
+            "Elastic Beanstalk, RDS / App Engine, Cloud SQL / App Service"
+          ],
+          [
+            "FaaS / Serverless",
+            "Function Code, Event Triggers, IAM Role",
+            "Toàn bộ execution environment, auto-scale về 0",
+            "AWS Lambda / Cloud Functions, Cloud Run / Azure Functions"
+          ],
+          [
+            "SaaS",
+            "Dữ liệu người dùng, phân quyền user, cấu hình tenant",
+            "Toàn bộ ứng dụng và hạ tầng bên dưới",
+            "Google Workspace, Microsoft 365, Salesforce"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "bash",
+        "title": "Kiểm tra Regions & Availability Zones trên AWS, GCP và Azure CLI",
+        "snippet": "# AWS: Liệt kê các Availability Zones đang khả dụng ở Singapore (ap-southeast-1)\naws ec2 describe-availability-zones \\\n  --region ap-southeast-1 \\\n  --query 'AvailabilityZones[*].{ZoneName:ZoneName,ZoneId:ZoneId,State:State}' \\\n  --output table\n\n# GCP: Liệt kê các zones thuộc khu vực asia-southeast1\ngcloud compute zones list --filter=\"region:asia-southeast1\"\n\n# Azure: Liệt kê các vùng hỗ trợ Availability Zones\naz account list-locations \\\n  --query \"[?metadata.regionType=='Physical'].{Name:name,Display:displayName}\" -o table"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Bẫy nhận thức về Shared Responsibility & AZ Name",
+        "text": "1) Mở public một S3 Bucket chứa dữ liệu nhạy cảm hay để lộ port 22 trên Security Group hoàn toàn là lỗi của khách hàng — Cloud Provider không tự đóng thay bạn. 2) Tên AZ như `ap-southeast-1a` được ánh xạ ngẫu nhiên giữa các AWS Account khác nhau; hãy luôn so sánh **Zone ID** (ví dụ `apse1-az1`) khi cần đồng bộ vật lý giữa nhiều tài khoản."
+      }
+    },
+    {
+      "id": "vpc-networking",
+      "title": "2. Cloud Networking: VPC, Subnet, NAT, Firewall & Kết nối liên mạng",
+      "summary": "Thiết kế mạng ảo cô lập (VPC/VNet), quy hoạch CIDR, phân tách Public/Private Subnet, cơ chế định tuyến IGW/NAT Gateway, so sánh Security Group vs NACL và kết nối PrivateLink/Transit Gateway.",
+      "content": [
+        "**Virtual Private Cloud (VPC)** (trên Azure gọi là VNet) là mạng ảo logic hoàn toàn cô lập để bạn triển khai tài nguyên đám mây. Một VPC trên AWS gắn liền với một **Region** (trong khi trên GCP, VPC có phạm vi **Global** và chỉ có Subnet mới là Regional). Khi thiết kế VPC, bước quan trọng nhất là quy hoạch dải IP riêng **CIDR block** theo chuẩn RFC 1918 (như `10.0.0.0/16`) sao cho đủ không gian mở rộng trong tương lai và tuyệt đối **không chồng lấn (non-overlapping)** với các VPC khác hoặc mạng On-Premises nếu có kế hoạch kết nối VPC Peering, VPN hay Direct Connect.",
+        "Bên trong VPC, tài nguyên được chia thành các **Public Subnet** và **Private Subnet** trải đều qua các Availability Zones. Một Subnet chỉ thực sự là Public khi **Route Table** gắn với nó có route mặc định (`0.0.0.0/0`) trỏ ra **Internet Gateway (IGW)** và các instance bên trong có Public IP. Ngược lại, database và application server nên đặt trong **Private Subnet** không có Public IP; khi cần tải bản vá bảo mật hoặc gọi API ra ngoài internet, lưu lượng outbound đi qua **NAT Gateway** (đặt ở Public Subnet), đảm bảo kết nối chỉ đi một chiều từ trong ra ngoài.",
+        "Để bảo vệ mạng, AWS cung cấp hai lớp tường lửa bổ trợ cho nhau: **Security Group (SG)** hoạt động ở cấp độ ENI/Instance và có tính **Stateful** (nếu cho phép outbound hoặc inbound vào thì gói tin phản hồi tự động được phép đi qua), chỉ hỗ trợ luật Allow; còn **Network ACL (NACL)** hoạt động ở cấp độ Subnet, có tính **Stateless** (phải mở cả chiều vào và ra, bao gồm cả Ephemeral Ports 1024–65535), hỗ trợ cả Allow và **Explicit Deny** đánh giá theo thứ tự số rule từ nhỏ đến lớn. Khi kết nối nhiều VPC, **VPC Peering** chỉ kết nối 1-1 và không hỗ trợ định tuyến bắc cầu (non-transitive), do đó kiến trúc doanh nghiệp lớn thường dùng **Transit Gateway** (mô hình Hub-and-Spoke) hoặc **AWS PrivateLink** để truy cập dịch vụ nội bộ qua mạng xương sống AWS mà không đi ra Internet."
+      ],
+      "keyPoints": [
+        "**IP dự trữ trong AWS Subnet**: AWS luôn giữ lại **5 địa chỉ IP** trong mỗi Subnet (Network address, VPC Router `.1`, DNS Server `.2`, dự phòng tương lai `.3`, Broadcast address). Ví dụ subnet `/24` (256 IP) chỉ cấp phát tối đa **251 IP**.",
+        "**NAT Gateway HA**: NAT Gateway là tài nguyên gắn theo từng **AZ**. Để tránh Single Point of Failure và tránh phí Cross-AZ data transfer, hãy triển khai 1 NAT Gateway ở mỗi AZ cho các Private Subnet tương ứng.",
+        "**VPC Endpoints (Gateway vs Interface)**: Dùng **Gateway Endpoint** (miễn phí) để truy cập S3 và DynamoDB từ Private Subnet mà không tốn phí xử lý dữ liệu qua NAT Gateway; dùng **Interface Endpoint (PrivateLink)** cho các dịch vụ khác như ECR, SQS, Secrets Manager.",
+        "**VPC Peering không Transitive**: Nếu VPC A peer với VPC B, và VPC B peer với VPC C, thì A **không thể** tự động giao tiếp với C qua B. Giải pháp mở rộng cho hàng chục VPC là **AWS Transit Gateway**.",
+        "**Security Group tham chiếu chéo**: Thay vì hardcode IP CIDR trong Security Group của tầng Database, hãy cho phép Inbound port `5432` từ **Security Group ID** của tầng Application (`sg-app-tier`)."
+      ],
+      "table": {
+        "headers": [
+          "Tiêu chí",
+          "Security Group (SG)",
+          "Network ACL (NACL)"
+        ],
+        "rows": [
+          [
+            "Phạm vi áp dụng",
+            "Cấp độ Instance / ENI (gắn vào từng resource)",
+            "Cấp độ Subnet (áp dụng cho toàn bộ subnet)"
+          ],
+          [
+            "Trạng thái (State)",
+            "Stateful (tự động cho phép traffic phản hồi)",
+            "Stateless (phải khai báo cả Inbound & Outbound)"
+          ],
+          [
+            "Loại Rule",
+            "Chỉ hỗ trợ Allow (mặc định chặn tất cả còn lại)",
+            "Hỗ trợ cả Allow và Explicit Deny (chặn IP cụ thể)"
+          ],
+          [
+            "Thứ tự đánh giá",
+            "Đánh giá tất cả rules trước khi quyết định",
+            "Đánh giá tuần tự từ rule số nhỏ đến lớn, khớp là dừng"
+          ],
+          [
+            "Use-case chính",
+            "Bảo vệ chi tiết từng microservice / DB / ALB",
+            "Chặn dải IP tấn công (Blacklist) hoặc cô lập lớp subnet"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "hcl",
+        "title": "Terraform: Cấu trúc VPC với Public/Private Subnet, NAT Gateway và S3 Gateway Endpoint",
+        "snippet": "resource \"aws_vpc\" \"main\" {\n  cidr_block           = \"10.20.0.0/16\"\n  enable_dns_support   = true\n  enable_dns_hostnames = true\n  tags = { Name = \"prod-vpc\" }\n}\n\n# Gateway Endpoint giúp Private Subnet truy cập S3 miễn phí, không qua NAT GW\nresource \"aws_vpc_endpoint\" \"s3\" {\n  vpc_id            = aws_vpc.main.id\n  service_name      = \"com.amazonaws.ap-southeast-1.s3\"\n  vpc_endpoint_type = \"Gateway\"\n  route_table_ids   = [aws_route_table.private_az1.id, aws_route_table.private_az2.id]\n}\n\n# Security Group cho Database chỉ nhận kết nối từ App Security Group\nresource \"aws_security_group\" \"db_sg\" {\n  name   = \"prod-db-sg\"\n  vpc_id = aws_vpc.main.id\n  ingress {\n    from_port       = 5432\n    to_port         = 5432\n    protocol        = \"tcp\"\n    security_groups = [aws_security_group.app_sg.id]\n  }\n}"
+      },
+      "callout": {
+        "type": "tip",
+        "title": "Tiết kiệm hàng nghìn USD mỗi tháng nhờ VPC Endpoints",
+        "text": "NAT Gateway tính phí theo giờ (~$0.045/giờ) **cộng thêm phí xử lý dữ liệu** (~$0.045/GB). Nếu các pod Kubernetes trong Private Subnet liên tục pull Docker image từ ECR hoặc đọc/ghi hàng chục TB dữ liệu lên S3 qua NAT Gateway, hóa đơn mạng sẽ phình to bất ngờ. Hãy bật **S3 Gateway Endpoint** (miễn phí hoàn toàn) và cân nhắc ECR Interface Endpoint."
+      }
+    },
+    {
+      "id": "compute-scaling",
+      "title": "3. Compute, Pricing Models, Auto Scaling, Managed K8s & Serverless",
+      "summary": "Lựa chọn loại máy ảo (EC2/GCE/VM), chiến lược tối ưu giá (On-Demand, Savings Plans, Spot), cơ chế Auto Scaling, cụm Kubernetes quản trị (EKS/GKE/AKS) và Serverless (Lambda/Cloud Run).",
+      "content": [
+        "Tầng Compute trên Cloud rất đa dạng, từ máy ảo truyền thống (**AWS EC2**, **GCP Compute Engine**, **Azure VMs**) đến nền tảng Container và Serverless. Các dòng máy ảo được phân loại theo tỷ lệ CPU/RAM và phần cứng chuyên dụng: **General Purpose** (`m7i`, `t3`), **Compute Optimized** (`c7g` dùng chip ARM Graviton hiệu năng/giá vượt trội), **Memory Optimized** (`r7i` cho database/cache) và **Accelerated Computing** (`p5`, `g5` có GPU cho AI/ML). Chọn đúng instance family và kích thước (rightsizing) là nền tảng của hiệu năng và chi phí.",
+        "Ba mô hình tính giá cốt lõi gồm: **On-Demand** (linh hoạt theo giây/giờ, không cam kết, đắt nhất — phù hợp workload mới chưa đoán được tải), **Reserved Instances / Savings Plans / GCP CUD** (cam kết 1 hoặc 3 năm để giảm tới 40–72% chi phí cho tải nền ổn định — baseline workload), và **Spot Instances / Preemptible VMs** (tận dụng tài nguyên nhàn rỗi, rẻ hơn tới 90% nhưng có thể bị Cloud thu hồi với thông báo trước chỉ 2 phút trên AWS hoặc 30 giây trên GCP — lý tưởng cho batch processing, CI/CD runner, stateless workers).",
+        "Để tự động co giãn theo lưu lượng, **Auto Scaling Groups (ASG)** (hoặc GCP Managed Instance Groups) dựa trên **Launch Templates** kết hợp chính sách **Target Tracking** (giữ CPU trung bình ở 60%), **Step Scaling** hoặc **Predictive Scaling** (dùng ML dự đoán đỉnh tải theo chu kỳ). Với kiến trúc hiện đại, đội ngũ thường triển khai container lên **Managed Kubernetes** (**EKS**, **GKE Autopilot**, **AKS**) kết hợp **Karpenter / Cluster Autoscaler**, hoặc chạy **Serverless** với **AWS Lambda** (event-driven, timeout tối đa 15 phút, chú ý tối ưu Cold Start bằng Provisioned Concurrency) và **Google Cloud Run / AWS Fargate** (chạy container không cần quản lý node)."
+      ],
+      "keyPoints": [
+        "**Chiến lược Mixed Instances**: Kết hợp **Savings Plans / Reserved** cho tải nền (baseline), **On-Demand** cho phần tăng trưởng ngắn hạn và **Spot** cho workload stateless/fault-tolerant để tối ưu cả giá lẫn độ ổn định.",
+        "**AWS Graviton / ARM64**: Chuyển workload Go, Python, Node.js, Java sang instance ARM (`m7g`, `c7g`) thường mang lại hiệu năng/giá tốt hơn 20–40% và tiêu thụ ít điện năng hơn.",
+        "**AWS Lambda Cold Start**: Xảy ra khi runtime phải khởi tạo microVM mới (đặc biệt rõ với Java/.NET hoặc gói deployment lớn). Giảm thiểu bằng ngôn ngữ nhẹ, tối ưu package size, bật **SnapStart** (cho Java) hoặc **Provisioned Concurrency**.",
+        "**Managed Kubernetes (EKS/GKE/AKS)**: Cloud Provider quản trị Control Plane (API Server, etcd, Scheduler) với SLA cao; với **GKE Autopilot** hoặc **EKS + Fargate**, bạn thậm chí không cần quản lý Worker Nodes.",
+        "**Cloud Run vs Lambda**: Cloud Run chạy bất kỳ OCI container nào, hỗ trợ concurrency nhiều request trên 1 instance và timeout lên đến 60 phút, rất thuận lợi để migrate microservice mà không bị khóa chặt vào handler format của FaaS."
+      ],
+      "table": {
+        "headers": [
+          "Mô hình giá",
+          "Mức tiết kiệm",
+          "Rủi ro gián đoạn",
+          "Workload phù hợp"
+        ],
+        "rows": [
+          [
+            "On-Demand",
+            "0% (giá niêm yết)",
+            "Không",
+            "Tải biến động khó đoán, dev/test ngắn hạn, spike đột biến"
+          ],
+          [
+            "Savings Plans / RI / CUD",
+            "30% – 72% (1–3 năm)",
+            "Không",
+            "Tải nền ổn định 24/7 (database, core API, production baseline)"
+          ],
+          [
+            "Spot / Preemptible VMs",
+            "Lên tới 90%",
+            "Cao (báo trước 30s–2 phút)",
+            "Batch jobs, Spark/Hadoop, CI/CD runners, stateless web workers có fallback"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "bash",
+        "title": "Triển khai Container Serverless lên Google Cloud Run & cấu hình Scale-to-Zero",
+        "snippet": "# Triển khai service lên Cloud Run với min-instances=1 (tránh cold start)\ngcloud run deploy payment-api \\\n  --image asia-southeast1-docker.pkg.dev/my-proj/apps/payment:v1.4.2 \\\n  --region asia-southeast1 \\\n  --cpu 2 --memory 1Gi \\\n  --concurrency 80 \\\n  --min-instances 1 --max-instances 50 \\\n  --ingress internal-and-cloud-load-balancing \\\n  --service-account payment-sa@my-proj.iam.gserviceaccount.com"
+      },
+      "callout": {
+        "type": "info",
+        "title": "Xử lý Spot Interruption đúng chuẩn Production",
+        "text": "Không bao giờ chạy database đơn lẻ hoặc tác vụ không có checkpoint trên Spot Instance. Khi dùng Spot trong ASG hoặc Kubernetes (Karpenter / AWS Node Termination Handler), hãy lắng nghe **2-minute Spot Interruption Notice** qua EventBridge/IMDS để kịp thời `cordon` & `drain` node, hoàn tất request đang dở và chuyển sang On-Demand fallback."
+      }
+    },
+    {
+      "id": "storage-cdn",
+      "title": "4. Cloud Storage (Object, Block, File) & Phân phối nội dung CDN",
+      "summary": "Phân biệt 3 loại lưu trữ đám mây cốt lõi (Object, Block, File), tối ưu hóa Storage Classes & Lifecycle Policy trên S3/GCS/Blob và tăng tốc toàn cầu bằng CDN với bảo mật Origin.",
+      "content": [
+        "Lưu trữ đám mây được chia thành ba kiến trúc cơ bản phục vụ những bài toán khác nhau. **Object Storage** (**AWS S3**, **Google Cloud Storage**, **Azure Blob Storage**) lưu dữ liệu dưới dạng đối tượng kèm metadata trong bucket phẳng, truy cập qua HTTP/HTTPS REST API, có khả năng mở rộng gần như vô hạn và độ bền chuẩn công nghiệp lên tới **99.999999999% (11 số 9)** nhờ nhân bản tự động qua nhiều AZ. Object Storage lý tưởng cho ảnh, video, static website, data lake và bản sao lưu, nhưng không thể mount trực tiếp như ổ đĩa hệ điều hành để chạy database.",
+        "**Block Storage** (**AWS EBS**, **GCP Persistent Disk**, **Azure Managed Disks**) mô phỏng ổ cứng vật lý gắn vào máy ảo, cung cấp độ trễ thấp và khả năng đọc/ghi ngẫu nhiên (IOPS cao) cho hệ điều hành và cơ sở dữ liệu. Trên AWS, volume **gp3** cho phép tùy chỉnh độc lập dung lượng (GB), IOPS và Throughput rẻ hơn ~20% so với thế hệ cũ `gp2`, trong khi `io2 Block Express` phục vụ workload DB cực nặng. Lưu ý rằng EBS gắn liền với **một AZ duy nhất** (muốn chuyển AZ phải tạo EBS Snapshot lưu trên S3 rồi restore). Trong khi đó, **File Storage** (**AWS EFS**, **GCP Filestore**, **Azure Files**) cung cấp hệ thống tệp chia sẻ chuẩn POSIX qua giao thức NFS/SMB, cho phép hàng trăm EC2/Pod ở nhiều AZ cùng mount đọc/ghi đồng thời.",
+        "Để tối ưu chi phí lưu trữ dài hạn, các dịch vụ Object Storage cung cấp nhiều **Storage Classes** từ truy cập nóng (**S3 Standard**), ít truy cập (**Standard-IA / One Zone-IA**), tự động phân tầng bằng AI (**S3 Intelligent-Tiering**) cho tới lưu trữ lạnh dài hạn (**Glacier Instant/Flexible Retrieval** và **Glacier Deep Archive** — rẻ gấp ~20 lần Standard nhưng thời gian khôi phục mất vài giờ). Kết hợp **Lifecycle Policies** giúp tự động chuyển object cũ sang tầng rẻ hơn và xóa phiên bản rác sau thời hạn quy định. Cuối cùng, **CDN** (**CloudFront**, **Cloud CDN**, **Azure Front Door**) cache nội dung tại Edge Locations gần người dùng để giảm độ trễ, giảm tải cho Origin và cắt giảm chi phí Data Transfer Out (Egress)."
+      ],
+      "keyPoints": [
+        "**S3 Consistency Model**: AWS S3 hiện cung cấp **Strong Read-After-Write Consistency** cho tất cả thao tác PUT/DELETE object mới lẫn ghi đè (overwrite) mà không phát sinh thêm chi phí.",
+        "**EBS gp3 vs gp2**: `gp3` luôn là lựa chọn mặc định tốt hơn `gp2` vì có sẵn baseline 3,000 IOPS và 125 MB/s throughput bất kể dung lượng nhỏ, đồng thời cho phép tăng IOPS tách biệt với kích thước ổ đĩa.",
+        "**Bảo mật S3 Origin với CDN**: Không mở public S3 bucket khi đặt sau CloudFront; hãy bật **Block Public Access** trên S3 và sử dụng **Origin Access Control (OAC)** để chỉ duy nhất CloudFront Distribution được phép đọc object.",
+        "**S3 Versioning & Object Lock (WORM)**: Versioning bảo vệ khỏi xóa/ghi đè nhầm; **Object Lock** (chế độ Compliance) ngăn chặn ngay cả Root user xóa hoặc sửa dữ liệu trong thời gian lưu giữ — bắt buộc cho tuân thủ tài chính và chống Ransomware.",
+        "**Cache-Control & Invalidation**: Ưu tiên kỹ thuật **Versioned Asset URLs** (`app.a1b2c3.js` kèm `Cache-Control: max-age=31536000, immutable`) thay vì lạm dụng CloudFront Invalidation tốn kém cho mỗi lần deploy."
+      ],
+      "table": {
+        "headers": [
+          "Loại lưu trữ",
+          "AWS / GCP / Azure",
+          "Giao thức & Phạm vi",
+          "Use-case điển hình"
+        ],
+        "rows": [
+          [
+            "Object Storage",
+            "S3 / Cloud Storage / Blob Storage",
+            "HTTP(S) API · Regional (multi-AZ)",
+            "Static assets, media, backup, Data Lake, Terraform state"
+          ],
+          [
+            "Block Storage",
+            "EBS / Persistent Disk / Managed Disk",
+            "NVMe/iSCSI Block · Zonal (1 AZ)",
+            "Boot volume OS, Self-hosted DB (PostgreSQL, Kafka, Elasticsearch)"
+          ],
+          [
+            "File Storage",
+            "EFS / Filestore / Azure Files",
+            "NFSv4 / SMB · Regional (multi-AZ)",
+            "Shared CMS (WordPress), ML datasets, Stateful pods cần RWX volume"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "json",
+        "title": "AWS S3 Lifecycle Policy: Tự động chuyển tầng lưu trữ và dọn dẹp Multipart Upload rác",
+        "snippet": "{\n  \"Rules\": [\n    {\n      \"ID\": \"ArchiveLogsAndCleanup\",\n      \"Status\": \"Enabled\",\n      \"Filter\": { \"Prefix\": \"logs/\" },\n      \"Transitions\": [\n        { \"Days\": 30, \"StorageClass\": \"STANDARD_IA\" },\n        { \"Days\": 90, \"StorageClass\": \"GLACIER\" },\n        { \"Days\": 365, \"StorageClass\": \"DEEP_ARCHIVE\" }\n      ],\n      \"Expiration\": { \"Days\": 2555 },\n      \"AbortIncompleteMultipartUpload\": { \"DaysAfterInitiation\": 7 }\n    }\n  ]\n}"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Phí lưu trữ tối thiểu & kích thước tối thiểu trên S3 IA / Glacier",
+        "text": "Các lớp lưu trữ lạnh áp dụng **Minimum Storage Duration** (30 ngày với Standard-IA, 90 ngày với Glacier Flexible, **180 ngày** với Glacier Deep Archive) và **Minimum Billable Object Size** (128 KB cho IA). Nếu bạn chuyển hàng triệu file log nhỏ vài KB sang Standard-IA hoặc xóa sớm sau 10 ngày, hóa đơn có thể **đắt hơn** cả S3 Standard! Hãy nén gom thành file lớn (Parquet/tar.gz) trước khi archive."
+      }
+    },
+    {
+      "id": "load-balancing-dns",
+      "title": "5. Load Balancing (L4/L7), DNS Routing & Quản lý SSL/TLS",
+      "summary": "Kiến trúc cân bằng tải Layer 7 (ALB) vs Layer 4 (NLB), cơ chế Health Check và Connection Draining, các chính sách định tuyến DNS nâng cao trên Route 53 và tự động hóa chứng chỉ TLS bằng ACM.",
+      "content": [
+        "Load Balancer đóng vai trò cửa ngõ phân phối lưu lượng đồng đều qua nhiều target khỏe mạnh (EC2, ECS/EKS Pods, Lambda) trải trên nhiều AZ, đồng thời che giấu topology nội bộ. Ở tầng ứng dụng **Layer 7 (HTTP/HTTPS/gRPC)**, **Application Load Balancer (ALB)** hiểu được URL path, Host header, HTTP headers và query string để định tuyến thông minh (ví dụ `/api/*` sang microservice A, `/static/*` sang service B), hỗ trợ WebSockets, Sticky Sessions, tích hợp trực tiếp **AWS WAF** và xác thực OIDC/Cognito.",
+        "Ở tầng giao vận **Layer 4 (TCP/UDP/TLS)**, **Network Load Balancer (NLB)** xử lý hàng triệu request mỗi giây với độ trễ cực thấp (microseconds), giữ nguyên địa chỉ IP nguồn của client (**Preserve Client IP**) mà không cần `X-Forwarded-For`, và cung cấp **Static IP / Elastic IP** cố định cho mỗi AZ — điều mà ALB không có (ALB chỉ có DNS name và dải IP thay đổi động). Trên GCP, **External Application Load Balancer** đặc biệt mạnh nhờ sử dụng **Global Anycast IP** duy nhất tự động định tuyến người dùng tới backend ở Region gần nhất qua mạng backbone của Google.",
+        "Ở tầng phân giải tên miền, **Amazon Route 53** (hay Cloud DNS / Azure DNS) hỗ trợ nhiều **Routing Policies** chiến lược: **Weighted** (chia tỷ lệ phần trăm traffic cho Canary/Blue-Green release), **Latency-based** (trả về Region có độ trễ thấp nhất tới người dùng), **Failover** (Active-Passive kết hợp Health Check chuyển sang DR Region khi primary lỗi), **Geolocation** (định tuyến theo quốc gia để tuân thủ pháp lý/nội dung bản địa). Để mã hóa kết nối **HTTPS/TLS**, nên thực hiện **TLS Termination** tại Load Balancer hoặc CDN bằng chứng chỉ miễn phí từ **AWS Certificate Manager (ACM)** với cơ chế tự động gia hạn (auto-renewal) qua DNS validation, giảm gánh nặng CPU giải mã cho ứng dụng backend."
+      ],
+      "keyPoints": [
+        "**Alias Record vs CNAME (Route 53)**: Chuẩn DNS (RFC 1034) cấm tạo CNAME ở **Zone Apex** (`example.com`). Route 53 giải quyết bằng **Alias Record**, cho phép trỏ root domain thẳng tới ALB, CloudFront hoặc S3 Website mà **miễn phí** phí truy vấn DNS.",
+        "**Deregistration Delay (Connection Draining)**: Khi rolling update hoặc scale-in, Load Balancer ngừng gửi request mới tới instance sắp tắt nhưng vẫn chờ (mặc định 300s) để các kết nối đang xử lý hoàn tất — giúp đạt **Zero-Downtime Deployment**.",
+        "**Cross-Zone Load Balancing**: Trên ALB được bật mặc định miễn phí; trên NLB mặc định tắt (nếu bật có thể phát sinh phí Cross-AZ data transfer) nhằm tránh lưu lượng bị dồn lệch khi số lượng target giữa các AZ không đều nhau.",
+        "**Health Checks sâu (Deep vs Shallow)**: Health check endpoint `/healthz` cho Load Balancer nên kiểm tra tiến trình ứng dụng đang sẵn sàng nhận traffic (tránh truy vấn DB nặng trong LB health check kẻo một lỗi DB nhỏ làm LB đánh sập toàn bộ cụm app).",
+        "**ACM Regional Scope**: Chứng chỉ SSL/TLS trên ACM gắn theo Region của ALB, riêng **CloudFront** bắt buộc phải tạo chứng chỉ ACM tại Region **`us-east-1`** (N. Virginia)."
+      ],
+      "table": {
+        "headers": [
+          "Đặc điểm",
+          "ALB (Application LB)",
+          "NLB (Network LB)",
+          "GWLB (Gateway LB)"
+        ],
+        "rows": [
+          [
+            "Tầng OSI",
+            "Layer 7 (HTTP, HTTPS, gRPC, WebSocket)",
+            "Layer 4 (TCP, UDP, TLS)",
+            "Layer 3/4 (IP packets, GENEVE)"
+          ],
+          [
+            "Static IP / Elastic IP",
+            "Không (chỉ cung cấp DNS Name)",
+            "Có (1 Static/Elastic IP mỗi AZ)",
+            "Có (qua GWLB Endpoint)"
+          ],
+          [
+            "Định tuyến thông minh",
+            "Path, Host, Header, Method, Query String",
+            "Chỉ theo Port & Protocol",
+            "Đẩy traffic qua cụm Firewall/IDS/IPS bên thứ 3"
+          ],
+          [
+            "Tích hợp AWS WAF",
+            "Có (trực tiếp)",
+            "Không",
+            "Dành riêng cho Virtual Appliances (Palo Alto, Fortinet)"
+          ],
+          [
+            "Độ trễ & Thông lượng",
+            "Thấp, phù hợp Web/API/Microservices",
+            "Cực thấp, triệu req/s, Gaming/IoT/PrivateLink",
+            "Tối ưu cho Inspection VPC tập trung"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "json",
+        "title": "Route 53 Weighted Routing Policy cho Canary Release (90% v1 / 10% v2)",
+        "snippet": "{\n  \"Comment\": \"Canary rollout 10% traffic to v2 ALB\",\n  \"Changes\": [\n    {\n      \"Action\": \"UPSERT\",\n      \"ResourceRecordSet\": {\n        \"Name\": \"api.example.com.\",\n        \"Type\": \"A\",\n        \"SetIdentifier\": \"prod-v1\",\n        \"Weight\": 90,\n        \"AliasTarget\": {\n          \"HostedZoneId\": \"Z1LMS91P8CMLE5\",\n          \"DNSName\": \"alb-v1-123456.ap-southeast-1.elb.amazonaws.com.\",\n          \"EvaluateTargetHealth\": true\n        }\n      }\n    },\n    {\n      \"Action\": \"UPSERT\",\n      \"ResourceRecordSet\": {\n        \"Name\": \"api.example.com.\",\n        \"Type\": \"A\",\n        \"SetIdentifier\": \"prod-v2-canary\",\n        \"Weight\": 10,\n        \"AliasTarget\": {\n          \"HostedZoneId\": \"Z1LMS91P8CMLE5\",\n          \"DNSName\": \"alb-v2-654321.ap-southeast-1.elb.amazonaws.com.\",\n          \"EvaluateTargetHealth\": true\n        }\n      }\n    }\n  ]\n}"
+      },
+      "callout": {
+        "type": "tip",
+        "title": "Khi nào cần đặt NLB phía trước ALB?",
+        "text": "Nếu khách hàng doanh nghiệp yêu cầu **Static IP** để whitelist trên firewall của họ, nhưng ứng dụng của bạn vẫn cần tính năng định tuyến Layer 7 và AWS WAF của ALB, AWS hỗ trợ cấu hình **ALB làm Target Group cho NLB** (hoặc dùng AWS Global Accelerator đặt trước ALB để lấy 2 Anycast Static IP toàn cầu)."
+      }
+    },
+    {
+      "id": "iam-security",
+      "title": "6. Identity & Access Management (IAM), STS/OIDC & Bảo mật Cloud",
+      "summary": "Cơ chế phân quyền IAM, nguyên tắc Least Privilege, xác thực không mật khẩu bằng OIDC/STS, mã hóa dữ liệu bằng KMS, quản lý bí mật tập trung và phòng vệ WAF/DDoS.",
+      "content": [
+        "**Identity and Access Management (IAM)** là lớp kiểm soát bảo mật quan trọng nhất trên đám mây (\"Identity is the new perimeter\"). Trong AWS IAM, **Users** đại diện cho danh tính lâu dài (hiện nay khuyến nghị dùng **IAM Identity Center / SSO** thay vì tạo IAM User thủ công), **Groups** gom nhóm user để gán quyền đồng loạt, **Roles** cung cấp chứng chỉ truy cập tạm thời (**STS Temporary Credentials**) cho dịch vụ (EC2, Lambda, EKS Pods) hoặc người dùng liên kết ngoài, và **Policies** (JSON) định nghĩa quyền cho phép (`Allow`) hay từ chối (`Deny`) trên các Action và Resource cụ thể.",
+        "Nguyên tắc đánh giá Policy trên AWS cực kỳ nghiêm ngặt: **Mặc định mọi yêu cầu đều bị từ chối (Implicit Deny)**; yêu cầu chỉ được phép khi có ít nhất một **Explicit Allow** và **không tồn tại bất kỳ Explicit Deny nào** (Explicit Deny luôn thắng mọi Allow — kể cả từ **SCP - Service Control Policies** ở cấp AWS Organizations hay **Permission Boundaries**). Trong thực tiễn CI/CD hiện đại (như GitHub Actions hay GitLab CI), hãy sử dụng **OIDC Federation** kết hợp `sts:AssumeRoleWithWebIdentity` để cấp token ngắn hạn (15–60 phút) thay vì lưu các cặp `AWS_ACCESS_KEY_ID` tĩnh dễ rò rỉ.",
+        "Về bảo vệ dữ liệu và vòng ngoài, **AWS KMS** (hay Cloud KMS / Azure Key Vault) quản lý khóa mã hóa theo kỹ thuật **Envelope Encryption**: KMS tạo ra Data Key để ứng dụng/dịch vụ mã hóa dữ liệu lớn cục bộ (tốc độ cao), sau đó chỉ mã hóa chính Data Key đó bằng KMS Key (CMK) không bao giờ rời khỏi phần cứng HSM. Thông tin nhạy cảm như mật khẩu DB, API key nên lưu trong **Secrets Manager** (hỗ trợ tự động xoay vòng mật khẩu — Auto Rotation) hoặc **SSM Parameter Store** (SecureString). Ở tầng biên, **AWS WAF / Cloud Armor** lọc tấn công lớp ứng dụng (SQLi, XSS, Bot, Rate Limiting), còn **AWS Shield** bảo vệ chống tấn công DDoS ở Layer 3/4 và Layer 7."
+      ],
+      "keyPoints": [
+        "**Zero Root Account Usage**: Ngay sau khi tạo AWS Account, bật **Hardware/Virtual MFA** cho Root User, không bao giờ tạo Root Access Key và khóa cất Root Account chỉ dùng cho một vài thao tác thanh toán/đóng tài khoản cực hiếm.",
+        "**Least Privilege & IAM Access Analyzer**: Chỉ cấp đúng action trên đúng ARN tài nguyên cần thiết; sử dụng **IAM Access Analyzer** để phát hiện tài nguyên chia sẻ ngoài ý muốn và tự động sinh policy tối giản dựa trên lịch sử CloudTrail.",
+        "**Workload Identity cho Kubernetes**: Thay vì gán IAM Role chung quá rộng cho cả EC2 Worker Node, hãy dùng **IRSA** / **EKS Pod Identity** (hoặc **GKE Workload Identity**) để cấp quyền IAM riêng biệt cho từng Kubernetes ServiceAccount.",
+        "**Secrets Manager vs Parameter Store**: **SSM Parameter Store** (Standard tier) miễn phí, rất hợp lưu cấu hình và secret ít thay đổi; **Secrets Manager** tính phí ($0.40/secret/tháng) nhưng mạnh về **Automatic Secret Rotation** tích hợp sẵn với RDS và chia sẻ cross-account.",
+        "**IMDSv2 trên EC2**: Luôn bắt buộc sử dụng **IMDSv2** (yêu cầu session token qua HTTP PUT) thay vì IMDSv1 để chặn đứng lỗ hổng **SSRF** đánh cắp temporary credentials từ metadata endpoint `169.254.169.254`."
+      ],
+      "code": {
+        "lang": "json",
+        "title": "IAM Trust Policy cho GitHub Actions OIDC (Không dùng Access Key tĩnh)",
+        "snippet": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Principal\": {\n        \"Federated\": \"arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com\"\n      },\n      \"Action\": \"sts:AssumeRoleWithWebIdentity\",\n      \"Condition\": {\n        \"StringEquals\": {\n          \"token.actions.githubusercontent.com:aud\": \"sts.amazonaws.com\"\n        },\n        \"StringLike\": {\n          \"token.actions.githubusercontent.com:sub\": \"repo:my-org/prod-api:ref:refs/heads/main\"\n        }\n      }\n    }\n  ]\n}"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Sai lầm chết người khi cấu hình Condition trong GitHub OIDC",
+        "text": "Nếu bạn chỉ kiểm tra `aud` mà quên giới hạn claim `sub` (như `repo:my-org/my-repo:ref:refs/heads/main`), **bất kỳ repository công khai nào trên toàn GitHub** cũng có thể Assume Role vào tài khoản AWS của bạn! Luôn khóa chặt `sub` tới đúng Organization, Repository và Branch/Environment cụ thể."
+      }
+    },
+    {
+      "id": "managed-db-dr",
+      "title": "7. Managed Databases, Caching & Chiến lược Disaster Recovery (DR)",
+      "summary": "Vận hành CSDL quan hệ (RDS Multi-AZ vs Read Replicas), NoSQL (DynamoDB/Firestore), bộ nhớ đệm phân tán (ElastiCache) và thiết kế phục hồi thảm họa theo chỉ số RPO/RTO.",
+      "content": [
+        "Dịch vụ cơ sở dữ liệu quản trị (**AWS RDS / Aurora**, **GCP Cloud SQL / AlloyDB**, **Azure SQL**) giải phóng kỹ sư khỏi các công việc nặng nhọc như cài đặt, vá lỗi OS/DB engine, backup tự động và cấu hình replication. Một khái niệm hay bị nhầm lẫn nhất trong phỏng vấn lẫn thực tế là sự khác biệt giữa **RDS Multi-AZ** và **RDS Read Replicas**. **Multi-AZ** dùng **Synchronous Replication** tạo bản Standby ở AZ khác nhằm mục đích **High Availability** (tự động failover trong ~60–120 giây bằng cách cập nhật bản ghi DNS endpoint, standby KHÔNG phục vụ truy vấn đọc). Ngược lại, **Read Replicas** dùng **Asynchronous Replication** nhằm **mở rộng năng lực đọc (Read Scaling)**, cho phép đặt ở cùng Region hoặc Cross-Region (và có thể promote thành database độc lập khi cần DR).",
+        "Với bài toán yêu cầu độ trễ một chữ số millisecond ở quy mô hàng triệu request/giây, **NoSQL quản trị** như **Amazon DynamoDB** (key-value/document, thiết kế schema dựa trên **Access Patterns** với Partition Key và Sort Key, hỗ trợ Global Tables đa Region), **Google Firestore** hay **Azure Cosmos DB** là lựa chọn hàng đầu. Bên cạnh đó, lớp **In-Memory Caching** (**ElastiCache Redis/Valkey**, **Memorystore**) đặt trước database theo mô hình **Cache-Aside (Lazy Loading)** hoặc **Write-Through** giúp giảm tới 80–90% tải truy vấn đọc lặp lại, lưu session phân tán và làm rate limiter.",
+        "Khi thiết kế **Disaster Recovery (DR)** cho thảm họa toàn Region, mọi quyết định kiến trúc đều xoay quanh hai chỉ số kinh doanh: **RPO (Recovery Point Objective)** — lượng dữ liệu tối đa chấp nhận mất tính theo thời gian (ví dụ RPO = 5 phút), và **RTO (Recovery Time Objective)** — thời gian tối đa cho phép hệ thống ngừng hoạt động trước khi khôi phục xong. Từ đó hình thành 4 chiến lược DR phổ biến theo chiều tăng dần của chi phí và giảm dần của RPO/RTO: **Backup & Restore** (rẻ nhất, RTO hàng giờ), **Pilot Light** (luôn đồng bộ dữ liệu lõi, tắt compute, bật lên khi có sự cố), **Warm Standby** (chạy sẵn bản thu nhỏ đầy đủ của hệ thống ở DR Region, chỉ cần scale out khi failover), và **Multi-Site Active-Active** (chạy song song ở nhiều Region, RPO/RTO gần bằng 0 nhưng chi phí và độ phức tạp đồng bộ dữ liệu cao nhất)."
+      ],
+      "keyPoints": [
+        "**Amazon Aurora Storage Architecture**: Khác với RDS truyền thống, Aurora tách lớp Compute và Storage; dữ liệu tự động nhân bản **6 bản sao qua 3 AZ** (quorum ghi 4/6, đọc 3/6), chịu được lỗi đồng thời 2 bản sao mà vẫn ghi bình thường và failover chỉ mất < 30 giây.",
+        "**DynamoDB Hot Partition**: Chọn Partition Key có độ phân tán cao (high cardinality, ví dụ `user_id` thay vì `status` hay `date`) để tránh nghẽn cục bộ (throttling) trên một phân vùng vật lý.",
+        "**Cache Stampede (Thundering Herd)**: Khi một hot key trên Redis hết hạn TTL đúng lúc hàng nghìn request ập tới, toàn bộ sẽ dội thẳng vào DB. Phòng tránh bằng **Jitter TTL**, khóa mutex/singleflight hoặc chủ động làm mới trước khi hết hạn.",
+        "**RDS Multi-AZ KHÔNG thay thế Backup**: Vì Multi-AZ đồng bộ tức thì mọi thao tác ghi, nếu ai đó chạy nhầm `DROP TABLE` hoặc `DELETE` không có `WHERE`, bản Standby cũng bị xóa theo ngay lập tức. Cần bật **Point-in-Time Recovery (PITR)** và sao lưu snapshot sang Region/Account khác.",
+        "**Diễn tập DR định kỳ (GameDay)**: Một kế hoạch DR chưa từng được test thực tế coi như không tồn tại — cần tự động hóa bằng Infrastructure as Code (Terraform) và diễn tập failover định kỳ để đo lường RTO thực tế."
+      ],
+      "table": {
+        "headers": [
+          "Chiến lược DR",
+          "RPO (Mất dữ liệu)",
+          "RTO (Thời gian khôi phục)",
+          "Chi phí & Đặc điểm kiến trúc"
+        ],
+        "rows": [
+          [
+            "Backup & Restore",
+            "Vài giờ",
+            "Vài giờ – 24 giờ",
+            "Thấp nhất · Chỉ lưu backup/AMI sang DR Region, dựng lại hạ tầng bằng IaC khi có sự cố"
+          ],
+          [
+            "Pilot Light",
+            "Vài phút",
+            "Chục phút",
+            "Thấp – Trung bình · DB luôn replicate sang DR Region; app server tắt, chỉ boot khi failover"
+          ],
+          [
+            "Warm Standby",
+            "Vài giây – phút",
+            "Vài phút",
+            "Trung bình – Cao · Bản thu nhỏ hoàn chỉnh của hệ thống chạy liên tục ở DR, chỉ cần scale out"
+          ],
+          [
+            "Multi-Site Active-Active",
+            "Gần 0 (real-time)",
+            "Gần 0 (tức thì)",
+            "Cao nhất · Phục vụ traffic đồng thời từ 2+ Regions (Aurora Global DB / DynamoDB Global Tables)"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "bash",
+        "title": "Tạo RDS PostgreSQL Multi-AZ có mã hóa KMS & thực hiện Point-in-Time Recovery (PITR)",
+        "snippet": "# Tạo RDS PostgreSQL Multi-AZ chuẩn production\naws rds create-db-instance \\\n  --db-instance-identifier prod-orders-db \\\n  --db-instance-class db.r6g.large \\\n  --engine postgres --engine-version 16.3 \\\n  --allocated-storage 100 --storage-type gp3 \\\n  --multi-az --storage-encrypted \\\n  --backup-retention-period 14 \\\n  --deletion-protection\n\n# Khôi phục sang instance mới tại thời điểm 5 phút trước khi xảy ra sự cố xóa nhầm\naws rds restore-db-instance-to-point-in-time \\\n  --source-db-instance-identifier prod-orders-db \\\n  --target-db-instance-identifier prod-orders-db-recovered \\\n  --restore-time 2026-05-10T08:15:00Z"
+      },
+      "callout": {
+        "type": "info",
+        "title": "Bật Deletion Protection và RDS Proxy cho Serverless",
+        "text": "1) Luôn bật `--deletion-protection` trên database production để tránh lệnh xóa nhầm từ CLI hoặc Terraform drift. 2) Khi gọi RDS từ hàng trăm hàm **AWS Lambda**, hãy đặt **RDS Proxy** ở giữa để gom và tái sử dụng connection pool, ngăn chặn lỗi `too many connections` làm sập database."
+      }
+    },
+    {
+      "id": "well-architected-finops",
+      "title": "8. Well-Architected Framework, Observability & Tối ưu chi phí (FinOps)",
+      "summary": "6 trụ cột thiết kế hệ thống chuẩn đám mây, phân biệt High Availability vs Fault Tolerance, chiến lược Multi-Account giảm Blast Radius, giám sát CloudWatch/CloudTrail và kỷ luật FinOps.",
+      "content": [
+        "**AWS Well-Architected Framework** (tương đương Google Cloud Architecture Framework và Azure Well-Architected Framework) là bộ tiêu chuẩn vàng gồm **6 trụ cột (Pillars)**: **Operational Excellence** (tự động hóa IaC, runbook, cải tiến liên tục), **Security** (Zero Trust, mã hóa mọi nơi, audit đầy đủ), **Reliability** (tự phục hồi, thiết kế cho lỗi — *Design for Failure*), **Performance Efficiency** (chọn đúng dịch vụ, serverless/caching), **Cost Optimization** (tránh lãng phí, trả tiền theo giá trị kinh doanh), và **Sustainability** (giảm dấu chân carbon thông qua tối ưu hiệu suất phần cứng và chọn Region dùng năng lượng tái tạo).",
+        "Một hệ thống vững chắc cần phân biệt rõ **High Availability (HA)** — giảm tối đa thời gian downtime (ví dụ 99.99% cho phép ~52 phút downtime/năm) bằng cơ chế failover tự động, với **Fault Tolerance (FT)** — hệ thống tiếp tục hoạt động trơn tru với **zero downtime** và không mất trạng thái ngay cả khi phần cứng hỏng hóc nhờ dư thừa chủ động (active redundancy). Ở quy mô tổ chức, đừng nhồi nhét Dev, Staging, Prod vào chung một tài khoản Cloud; hãy áp dụng **Multi-Account Strategy** (**AWS Organizations** / **GCP Projects & Folders**) để cô lập **Blast Radius** (bán kính ảnh hưởng khi bị xâm nhập hoặc lỗi cấu hình), tách bạch giới hạn API quota và rạch ròi hóa đơn.",
+        "Để kiểm soát vận hành và chi phí, đội ngũ DevOps kết hợp chặt chẽ bộ công cụ Observability và kỷ luật **FinOps**. Trên AWS, **CloudWatch** đảm nhiệm thu thập Metrics, Logs và kích hoạt Alarms, trong khi **CloudTrail** ghi lại toàn bộ nhật ký kiểm toán API (Audit Trail — *ai đã gọi API nào, vào lúc nào, từ IP nào, thành công hay bị từ chối*), còn **AWS Config** theo dõi lịch sử thay đổi cấu hình và kiểm tra tuân thủ (compliance drift). Về **FinOps**, quy trình gồm 3 giai đoạn lặp liên tục **Inform – Optimize – Operate**: gắn **Cost Allocation Tags** bắt buộc (`env`, `team`, `service`), dọn tài nguyên \"zombie\" (unattached EBS, idle Load Balancer, snapshot cũ), chuyển sang Graviton/Spot/Savings Plans và đo lường theo **Unit Economics** (chi phí hạ tầng trên mỗi 1.000 đơn hàng hay mỗi người dùng hoạt động)."
+      ],
+      "keyPoints": [
+        "**CloudWatch vs CloudTrail vs AWS Config**: CloudWatch = *Hiệu năng & Giám sát* (CPU, RAM, latency, logs); CloudTrail = *Kiểm toán hành vi API* (ai xóa S3 bucket lúc 2h sáng); AWS Config = *Trạng thái & Tuân thủ cấu hình* (Security Group này mở port 22 từ khi nào).",
+        "**Decoupling bằng Queue & Event Bus**: Dùng **SQS / SNS / EventBridge** (hoặc **Pub/Sub**) để tách rời các dịch vụ đồng bộ, hấp thụ lưu lượng đột biến (traffic spikes) và ngăn hiệu ứng lỗi dây chuyền (cascading failures).",
+        "**FinOps Quick Wins**: 5 nguồn lãng phí phổ biến nhất trên Cloud gồm: (1) Máy ảo chạy quá cỡ (over-provisioned), (2) Môi trường Dev/Staging chạy 24/7 thay vì tắt buổi tối/cuối tuần, (3) Ổ EBS không gắn vào máy nào (`available`) & Elastic IP dư thừa, (4) Phí Data Transfer Cross-AZ và NAT Gateway, (5) Log retention đặt `Never Expire` trên CloudWatch Logs.",
+        "**Data Transfer Cost Traps**: Trên hầu hết Cloud, **Data Transfer IN** từ Internet là miễn phí, nhưng **Data Transfer OUT** ra Internet (Egress) và lưu lượng **Cross-AZ / Cross-Region** rất đắt đỏ — cần thiết kế dịch vụ nói chuyện ưu tiên cùng AZ khi thích hợp và đặt CDN phía trước.",
+        "**AWS Budgets & Cost Anomaly Detection**: Thiết lập cảnh báo ngân sách tự động gửi về Slack/Email ở các mốc 50%, 80%, 100% dự báo (Forecasted) và bật Anomaly Detection dùng ML để phát hiện sớm hóa đơn tăng đột biến do bug vòng lặp vô hạn hoặc bị đào coin trái phép."
+      ],
+      "code": {
+        "lang": "bash",
+        "title": "FinOps & Security Audit: Tìm ổ EBS bỏ hoang và tra cứu lịch sử xóa tài nguyên trên CloudTrail",
+        "snippet": "# 1. FinOps: Tìm tất cả ổ EBS đang ở trạng thái 'available' (không gắn vào EC2 nào, vẫn tốn tiền)\naws ec2 describe-volumes \\\n  --filters Name=status,Values=available \\\n  --query 'Volumes[*].{ID:VolumeId,SizeGB:Size,Type:VolumeType,AZ:AvailabilityZone}' \\\n  --output table\n\n# 2. Security Audit: Tra cứu xem ai đã chạy lệnh DeleteBucket trong CloudTrail\naws cloudtrail lookup-events \\\n  --lookup-attributes AttributeKey=EventName,AttributeValue=DeleteBucket \\\n  --max-results 5 \\\n  --query 'Events[*].{Time:EventTime,User:Username,Event:EventName}' \\\n  --output table"
+      },
+      "callout": {
+        "type": "tip",
+        "title": "Đặt Log Retention ngay khi tạo Log Group",
+        "text": "Mặc định khi tạo **CloudWatch Log Group**, thời gian lưu trữ là **Never Expire** (lưu vĩnh viễn). Sau 1–2 năm vận hành microservices với debug logs, chi phí lưu trữ và ingestion CloudWatch Logs có thể vượt cả chi phí chạy EC2/EKS! Hãy luôn khai báo `retention_in_days` (ví dụ 14–30 ngày cho dev, 90 ngày cho prod) ngay trong Terraform."
+      }
+    }
+  ],
+  "questions": [
+    {
+      "id": 1,
+      "question": "Trong mô hình Shared Responsibility Model của AWS, trách nhiệm nào sau đây luôn thuộc về khách hàng khi sử dụng dịch vụ Amazon EC2?",
+      "options": [
+        "Vá lỗ hổng bảo mật cho hệ điều hành khách (Guest OS) và cấu hình Security Group",
+        "Bảo trì lớp ảo hóa Hypervisor và thay thế ổ đĩa vật lý bị hỏng trong trung tâm dữ liệu",
+        "Bảo mật hạ tầng mạng xương sống toàn cầu kết nối giữa các Availability Zone",
+        "Kiểm soát an ninh vật lý ra vào trung tâm dữ liệu và hệ thống phòng cháy chữa cháy"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Với dịch vụ IaaS như EC2, khách hàng chịu trách nhiệm 'Security IN the Cloud' bao gồm vá lỗi Guest OS, cấu hình firewall/Security Group, quản lý IAM và mã hóa dữ liệu. Bảo mật vật lý, phần cứng và Hypervisor thuộc về AWS.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 2,
+      "question": "Sự khác biệt cốt lõi giữa mô hình dịch vụ PaaS (như AWS Elastic Beanstalk, GCP App Engine) và IaaS (như EC2, Compute Engine) là gì?",
+      "options": [
+        "PaaS do Cloud Provider quản trị sẵn hệ điều hành, runtime và cơ chế patching để đội ngũ tập trung vào mã nguồn ứng dụng",
+        "PaaS yêu cầu khách hàng tự mua bản quyền và cài đặt hệ điều hành Linux/Windows",
+        "IaaS luôn rẻ hơn PaaS trong mọi kịch bản vì không tính phí lưu trữ",
+        "PaaS không cho phép kết nối tới cơ sở dữ liệu quan hệ bên ngoài"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Trong PaaS, Cloud Provider quản lý từ phần cứng lên đến hệ điều hành, runtime và bản vá bảo mật; khách hàng chỉ cần triển khai mã nguồn ứng dụng và quản lý dữ liệu/cấu hình.",
+      "category": "Compute & Serverless"
+    },
+    {
+      "id": 3,
+      "question": "Availability Zone (AZ) trên AWS, GCP hoặc Azure được thiết kế với đặc điểm vật lý nào sau đây?",
+      "options": [
+        "Là một hoặc nhiều trung tâm dữ liệu tách biệt về nguồn điện, làm mát và mạng trong cùng một Region, kết nối với nhau qua cáp quang độ trễ thấp",
+        "Là một phân vùng logic trên cùng một máy chủ vật lý duy nhất nhằm tiết kiệm chi phí điện năng",
+        "Là một tên gọi khác của Edge Location dùng để lưu bộ nhớ đệm CDN ở biên mạng",
+        "Là nhiều trung tâm dữ liệu nằm ở các châu lục khác nhau để phục vụ người dùng toàn cầu"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Mỗi AZ tách biệt vật lý về điện, làm mát và kết nối mạng để cô lập lỗi (fault isolation) trong cùng một Region, nhưng vẫn nối nhau bằng cáp quang tốc độ cao (< 2ms) cho phép đồng bộ dữ liệu synchronous.",
+      "category": "Cloud Models & Global"
+    },
+    {
+      "id": 4,
+      "question": "Khi chuyển hạ tầng từ trung tâm dữ liệu On-Premises sang Public Cloud, doanh nghiệp chuyển đổi cấu trúc tài chính theo hướng nào?",
+      "options": [
+        "Cố định ngân sách phần cứng trong 5 năm và không thể mở rộng thêm tài nguyên",
+        "Từ chi phí đầu tư trả trước (CapEx) sang chi phí vận hành theo mức tiêu thụ thực tế (OpEx)",
+        "Từ chi phí vận hành biến đổi (OpEx) sang chi phí đầu tư cố định trả trước (CapEx)",
+        "Loại bỏ hoàn toàn chi phí mạng và lưu trữ dữ liệu"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Cloud chuyển mô hình từ CapEx (mua sắm server, thiết bị mạng trước khi dùng) sang OpEx (Pay-as-you-go — chỉ trả tiền cho tài nguyên thực sự tiêu thụ).",
+      "category": "Mô hình Cloud, Shared Responsibi"
+    },
+    {
+      "id": 5,
+      "question": "Chức năng chính của các Edge Locations (Points of Presence - PoP) trong hạ tầng toàn cầu của Cloud Provider là gì?",
+      "options": [
+        "Cung cấp máy chủ vật lý Bare Metal cho các tác vụ huấn luyện AI quy mô lớn",
+        "Lưu trữ dài hạn các bản sao lưu Glacier Deep Archive trong vòng 10 năm",
+        "Chạy các cụm cơ sở dữ liệu RDS Multi-AZ và cụm Kubernetes worker nodes chính",
+        "Đưa nội dung CDN, phân giải DNS và lọc tấn công DDoS/WAF đến gần người dùng cuối nhất để giảm độ trễ"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "Edge Locations nằm tại hàng trăm thành phố lớn toàn cầu, chuyên phục vụ CDN (CloudFront/Cloud CDN), DNS (Route 53) và bảo vệ biên (WAF/Shield) nhằm rút ngắn khoảng cách mạng tới người dùng.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 6,
+      "question": "Hai AWS Account khác nhau (Account A và Account B) cùng triển khai EC2 vào Availability Zone có tên `ap-southeast-1a`. Nhận định nào sau đây là chính xác?",
+      "options": [
+        "AWS tự động gộp mạng nội bộ của hai tài khoản nếu đặt cùng tên AZ",
+        "Hai instance chắc chắn nằm trong cùng một trung tâm dữ liệu vật lý",
+        "Account B sẽ bị lỗi trùng lặp tài nguyên nếu chọn cùng tên `ap-southeast-1a`",
+        "Tên `ap-southeast-1a` được ánh xạ ngẫu nhiên theo từng tài khoản; phải đối chiếu Zone ID (ví dụ `apse1-az1`) mới biết chúng có cùng AZ vật lý hay không"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Để phân tải đều tài nguyên giữa các trung tâm dữ liệu vật lý, AWS ánh xạ độc lập AZ Name (`a, b, c`) cho từng account. Muốn đối chiếu chính xác cùng vị trí vật lý giữa nhiều account, phải kiểm tra trường `ZoneId`.",
+      "category": "Compute & Serverless"
+    },
+    {
+      "id": 7,
+      "question": "Khi sử dụng dịch vụ AWS RDS (Managed Database) thay vì tự cài PostgreSQL trên EC2, trách nhiệm nào vẫn thuộc về khách hàng theo Shared Responsibility Model?",
+      "options": [
+        "Cài đặt bản vá cho hệ điều hành Linux bên dưới máy chủ RDS",
+        "Thay thế ổ cứng SSD vật lý bị lỗi trên node cơ sở dữ liệu",
+        "Thiết kế schema, tối ưu truy vấn SQL, quản lý user/role trong DB và cấu hình Security Group cho phép truy cập",
+        "Thực hiện chuyển đổi dự phòng phần cứng (hardware failover) cho tầng ảo hóa"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "RDS thuộc nhóm dịch vụ quản trị (PaaS): AWS lo OS patching, phần cứng và tự động failover, nhưng khách hàng vẫn phải chịu trách nhiệm về dữ liệu, cấu trúc bảng, phân quyền tài khoản DB, mã hóa và tường lửa mạng.",
+      "category": "Compute & Serverless"
+    },
+    {
+      "id": 8,
+      "question": "Yếu tố nào sau đây KHÔNG phải là một trong 4 tiêu chí chính khi chọn Cloud Region để triển khai ứng dụng production?",
+      "options": [
+        "Yêu cầu pháp lý về lưu trữ dữ liệu trong phạm vi quốc gia/khu vực (Data Residency & Compliance)",
+        "Mức giá dịch vụ và danh sách dịch vụ Cloud hiện có tại Region đó",
+        "Ngôn ngữ lập trình (Go, Python, Java) mà đội ngũ phát triển sử dụng",
+        "Độ trễ mạng (Latency) từ Region tới tập người dùng mục tiêu"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "4 tiêu chí kinh điển khi chọn Region là Compliance/Data Governance, Latency, Service Availability và Pricing. Ngôn ngữ lập trình không phụ thuộc vào Region.",
+      "category": "Cloud Models & Global"
+    },
+    {
+      "id": 9,
+      "question": "Một doanh nghiệp muốn giữ các cơ sở dữ liệu tài chính nhạy cảm trên trung tâm dữ liệu riêng (On-Premises) vì quy định pháp lý, nhưng muốn đẩy tải xử lý web tăng đột biến vào mùa khuyến mãi lên AWS/GCP. Mô hình triển khai này gọi là gì?",
+      "options": [
+        "Single-Tenant SaaS",
+        "Pure Public Cloud",
+        "Hybrid Cloud (Cloud Bursting)",
+        "Community Cloud"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Hybrid Cloud kết hợp hạ tầng On-Premises (Private) với Public Cloud thông qua kết nối VPN/Direct Connect. Kịch bản mở rộng tải đột biến từ On-Premises sang Cloud gọi là Cloud Bursting.",
+      "category": "Mô hình Cloud, Shared Responsibi"
+    },
+    {
+      "id": 10,
+      "question": "AWS Local Zones (tương tự Azure Extended Zones) giải quyết bài toán kiến trúc nào mà các AWS Region tiêu chuẩn khó đáp ứng?",
+      "options": [
+        "Thay thế hoàn toàn AWS Region để lưu trữ dữ liệu xuyên lục địa",
+        "Đưa một tập con dịch vụ Compute/Storage sát các khu đô thị lớn nhằm đạt độ trễ một chữ số millisecond (single-digit ms) cho gaming, live streaming hoặc giao dịch thời gian thực",
+        "Cung cấp dung lượng lưu trữ lạnh rẻ hơn Glacier Deep Archive",
+        "Cho phép chạy ứng dụng mà không cần tài khoản AWS hay IAM"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Local Zones mở rộng hạ tầng AWS đặt ngay gần các thành phố lớn chưa có Region riêng, cung cấp EC2/EBS/ALB với độ trễ cực thấp (dưới 10ms) cho các ứng dụng nhạy cảm về latency.",
+      "category": "Storage & CDN"
+    },
+    {
+      "id": 11,
+      "question": "Một hệ thống có SLA tổng hợp dựa trên 2 thành phần mắc nối tiếp (phải cùng sống hệ thống mới chạy): Dịch vụ A có SLA 99.9% và Dịch vụ B có SLA 99.95%. SLA tổng thể (Composite SLA) của chuỗi này xấp xỉ bao nhiêu?",
+      "options": [
+        "99.999%",
+        "99.85%",
+        "99.95%",
+        "99.925%"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "Với các thành phần phụ thuộc nối tiếp (serial dependency), Composite SLA = SLA_A × SLA_B = 0.999 × 0.9995 ≈ 0.9985005 (tức 99.85%). Vì vậy giảm số điểm phụ thuộc nối tiếp hoặc thêm dự phòng song song là nguyên tắc cốt lõi của kiến trúc sẵn sàng cao.",
+      "category": "Mô hình Cloud, Shared Responsibi"
+    },
+    {
+      "id": 12,
+      "question": "Trên Google Cloud Platform (GCP), điểm khác biệt đáng chú ý về phạm vi (scope) của tài nguyên VPC so với AWS VPC là gì?",
+      "options": [
+        "AWS VPC có phạm vi Global còn GCP VPC bị giới hạn trong từng Zone",
+        "GCP VPC chỉ tồn tại trong phạm vi một Availability Zone duy nhất",
+        "GCP không hỗ trợ chia Subnet trong VPC",
+        "GCP VPC là tài nguyên Global (trải dài qua nhiều Region), trong khi Subnet mới là tài nguyên cấp Regional"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Trên GCP, một mạng VPC duy nhất có phạm vi Global và có thể chứa các Subnet nằm ở nhiều Region khác nhau trên thế giới (tự động định tuyến nội bộ qua mạng backbone Google), trong khi AWS VPC gắn chặt với 1 Region.",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 13,
+      "question": "Khi bạn tạo một Subnet với dải CIDR `10.0.1.0/24` (256 địa chỉ IP) trong AWS VPC, số lượng địa chỉ IP tối đa bạn thực sự có thể cấp phát cho các tài nguyên (EC2, ENI, Load Balancer) là bao nhiêu?",
+      "options": [
+        "256 địa chỉ IP",
+        "254 địa chỉ IP",
+        "251 địa chỉ IP",
+        "248 địa chỉ IP"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "AWS luôn dự trữ 5 địa chỉ IP trong mỗi Subnet: địa chỉ mạng (.0), VPC Router (.1), AWS DNS Server (.2), dự phòng tương lai (.3) và địa chỉ Broadcast (.255). Do đó 256 - 5 = 251 IP khả dụng.",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 14,
+      "question": "Điều kiện bắt buộc để một Subnet trên AWS được coi là Public Subnet là gì?",
+      "options": [
+        "Subnet đó phải gắn trực tiếp với một NAT Gateway nằm bên trong chính nó",
+        "Security Group trong Subnet đó phải mở cổng 80 và 443 cho mọi IP",
+        "Subnet đó phải có tên bắt đầu bằng tiền tố `public-`",
+        "Route Table gắn với Subnet đó có route mặc định (`0.0.0.0/0`) trỏ tới Internet Gateway (IGW)"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "Bản chất Public Subnet nằm ở định tuyến: Route Table của nó phải có route `0.0.0.0/0` trỏ tới Internet Gateway (IGW). Kèm theo đó, instance trong subnet cần có Public IPv4 (hoặc IPv6) để giao tiếp hai chiều với Internet.",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 15,
+      "question": "Một EC2 instance nằm trong Private Subnet cần tải gói cập nhật phần mềm từ Internet nhưng tuyệt đối không cho phép kết nối khởi tạo từ Internet đi vào nó. Thành phần nào cần cấu hình?",
+      "options": [
+        "Gắn thêm Internet Gateway trực tiếp vào Private Subnet",
+        "Cấu hình VPC Peering giữa Private Subnet và Internet",
+        "Đặt NAT Gateway trong Public Subnet (có Elastic IP) và thêm route `0.0.0.0/0` trên Route Table của Private Subnet trỏ về NAT Gateway đó",
+        "Mở tất cả Inbound ports trên Network ACL của Private Subnet"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "NAT Gateway phải đặt trong Public Subnet (vì bản thân nó cần đi ra IGW bằng Elastic IP). Các Private Subnet định tuyến outbound `0.0.0.0/0` tới NAT Gateway để truy cập Internet một chiều an toàn.",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 16,
+      "question": "So sánh giữa AWS Security Group (SG) và Network ACL (NACL), phát biểu nào sau đây ĐÚNG?",
+      "options": [
+        "Cả Security Group và Network ACL đều đánh giá luật theo thứ tự số thứ tự từ nhỏ đến lớn",
+        "Security Group là Stateful (chỉ hỗ trợ Allow, cấp ENI/Instance), còn NACL là Stateless (hỗ trợ cả Allow và Deny, cấp Subnet)",
+        "Security Group là Stateless và hỗ trợ cả luật Allow lẫn Explicit Deny",
+        "Network ACL áp dụng cho từng EC2 instance riêng lẻ và tự động cho phép gói tin phản hồi"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Security Group là Stateful (gói tin phản hồi tự động được phép đi qua), chỉ có Allow rules và gắn ở cấp ENI/Resource. NACL là Stateless (phải mở cả Inbound và Outbound), hỗ trợ Explicit Deny và áp dụng cho toàn Subnet.",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 17,
+      "question": "Bạn thêm một rule chặn (Deny) địa chỉ IP tấn công cụ thể `203.0.113.50/32` trên Network ACL ở số thứ tự `150`, nhưng rule số `100` trước đó đang cho phép (Allow) `0.0.0.0/0`. Điều gì sẽ xảy ra khi `203.0.113.50` gửi request tới Subnet?",
+      "options": [
+        "Request bị chuyển hướng sang Security Group để Security Group thực hiện lệnh Deny",
+        "NACL báo lỗi xung đột cấu hình và chặn toàn bộ lưu lượng vào Subnet",
+        "Request bị CHẶN vì Explicit Deny luôn thắng Allow bất kể số thứ tự trên NACL",
+        "Request vẫn được CHO PHÉP đi qua vì NACL đánh giá rule theo thứ tự từ số nhỏ đến lớn và dừng ngay khi gặp rule khớp đầu tiên (rule 100)"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "NACL duyệt từng rule theo số thứ tự tăng dần; ngay khi một rule khớp với gói tin, hành động (Allow/Deny) được thực thi lập tức và các rule phía sau bị bỏ qua. Do đó rule Deny IP cụ thể phải có số nhỏ hơn rule Allow tổng quát (ví dụ rule 50).",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 18,
+      "question": "Tại sao khi cấu hình Outbound cho Network ACL (Stateless) trên Subnet chứa Web Server nhận kết nối HTTPS (port 443) từ người dùng, bạn phải mở dải Ephemeral Ports (ví dụ `1024–65535`)?",
+      "options": [
+        "Vì trình duyệt của người dùng khởi tạo kết nối TCP từ một cổng nguồn ngẫu nhiên (ephemeral port), nên gói tin phản hồi từ server phải đi ra qua dải cổng đó",
+        "Vì AWS Router sử dụng các cổng 1024–65535 để kiểm tra sức khỏe Subnet",
+        "Để Web Server có thể tự động mở cổng SSH kết nối ngược về máy người dùng",
+        "Vì giao thức TLS 1.3 bắt buộc truyền dữ liệu mã hóa trên cổng 65535"
+      ],
+      "answer": 0,
+      "difficulty": "advanced",
+      "explanation": "Client kết nối đến port 443 của server bằng một ephemeral source port ngẫu nhiên (1024–65535). Vì NACL là Stateless, nó không nhớ trạng thái phiên kết nối nên cần luật Outbound mở dải ephemeral ports để gói tin trả về client không bị drop.",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 19,
+      "question": "Ba VPC (VPC A, VPC B, VPC C) có dải CIDR không trùng nhau. Bạn thiết lập kết nối VPC Peering giữa A–B và giữa B–C. Một máy chủ trong VPC A gửi gói tin tới VPC C thông qua VPC B. Kết quả là gì?",
+      "options": [
+        "Gói tin đi thành công nhưng bị giới hạn băng thông ở mức 1 Gbps",
+        "Gói tin thất bại vì VPC Peering KHÔNG hỗ trợ định tuyến bắc cầu (non-transitive); phải peer trực tiếp A–C hoặc dùng Transit Gateway",
+        "Gói tin đi tới VPC C thành công miễn là bật DNS Resolution trên cả ba VPC",
+        "Gói tin chỉ đi được nếu đặt thêm NAT Gateway trong VPC B"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "AWS VPC Peering (và cả GCP VPC Network Peering) không hỗ trợ transitive routing. Nếu số lượng VPC lớn và cần giao tiếp nhiều chiều, nên dùng mô hình Hub-and-Spoke với AWS Transit Gateway.",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 20,
+      "question": "Các ứng dụng trong Private Subnet đọc/ghi hàng trăm TB dữ liệu mỗi tháng lên Amazon S3 và chi phí NAT Gateway tăng vọt. Giải pháp tối ưu nhất cả về chi phí lẫn bảo mật là gì?",
+      "options": [
+        "Nén dữ liệu trước khi gửi nhưng vẫn giữ nguyên định tuyến qua NAT Gateway",
+        "Tạo VPC Gateway Endpoint cho Amazon S3 và gắn vào Route Table của các Private Subnet",
+        "Tăng kích thước NAT Gateway lên loại có băng thông cao hơn",
+        "Chuyển toàn bộ ứng dụng sang Public Subnet để đi thẳng qua Internet Gateway"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "VPC Gateway Endpoint cho S3 (và DynamoDB) hoàn toàn miễn phí (không tính phí giờ lẫn phí xử lý dữ liệu), đồng thời định tuyến lưu lượng trực tiếp bên trong mạng riêng AWS mà không đi qua NAT Gateway hay Internet.",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 21,
+      "question": "Một công ty có 40 AWS VPC trải trên nhiều AWS Account và kết nối về trung tâm dữ liệu On-Premises qua Direct Connect. Kiến trúc mạng nào giúp quản trị định tuyến tập trung và tránh mạng lưới kết nối n*(n-1)/2 phức tạp?",
+      "options": [
+        "Dùng chung một Internet Gateway duy nhất cho cả 40 VPC",
+        "Gắn NAT Gateway cho từng VPC và giao tiếp qua Public IP",
+        "Thiết lập VPC Peering toàn phần (Full Mesh) giữa tất cả 40 VPC",
+        "AWS Transit Gateway (mô hình Hub-and-Spoke)"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "AWS Transit Gateway đóng vai trò cloud router trung tâm (Hub), cho phép gắn hàng trăm/hàng nghìn VPC và đường truyền VPN/Direct Connect vào một điểm quản lý định tuyến tập trung.",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 22,
+      "question": "AWS PrivateLink (tương tự GCP Private Service Connect / Azure Private Link) mang lại lợi ích nổi bật nào khi chia sẻ một dịch vụ nội bộ từ VPC Nhà cung cấp (Provider) sang VPC Khách hàng (Consumer)?",
+      "options": [
+        "Miễn phí hoàn toàn mọi lưu lượng dữ liệu truyền qua giữa các Region",
+        "Chỉ phơi bày đúng một dịch vụ cụ thể qua ENI nội bộ theo một chiều (Consumer → Provider), không lộ ra Internet và hoạt động tốt ngay cả khi hai VPC có dải CIDR trùng nhau",
+        "Tự động nhân bản cơ sở dữ liệu giữa hai VPC với độ trễ bằng 0",
+        "Cho phép cả hai VPC giao tiếp hai chiều toàn bộ các Subnet mà không cần firewall"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "PrivateLink sử dụng Interface VPC Endpoint kết nối tới NLB của Provider: kết nối đi một chiều riêng tư trên mạng backbone, chỉ mở đúng service cần thiết và không gặp lỗi xung đột CIDR như VPC Peering.",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 23,
+      "question": "Một kỹ sư triển khai cụm ứng dụng trên 3 Availability Zones (`az1`, `az2`, `az3`), nhưng để tiết kiệm chi phí chỉ tạo duy nhất 1 NAT Gateway ở `az1` cho cả 3 Private Subnet. Hai rủi ro lớn nhất của thiết kế này là gì?",
+      "options": [
+        "1) Tạo Single Point of Failure (nếu `az1` sập, cả `az2` và `az3` mất kết nối outbound Internet); 2) Phát sinh thêm phí Cross-AZ Data Transfer cho mọi lưu lượng đi từ `az2`/`az3` sang NAT GW ở `az1`",
+        "NAT Gateway sẽ tự động tắt sau 24 giờ nếu không có traffic từ `az1`",
+        "IP Public của NAT Gateway sẽ thay đổi mỗi khi `az2` gửi request",
+        "EC2 ở `az2` và `az3` không thể kết nối tới RDS trong cùng VPC"
+      ],
+      "answer": 0,
+      "difficulty": "advanced",
+      "explanation": "NAT Gateway là tài nguyên cấp AZ. Dùng chung 1 NAT Gateway cho nhiều AZ vừa gây mất tính sẵn sàng cao khi AZ đó gặp sự cố, vừa tốn thêm phí truyền dữ liệu liên vùng (Cross-AZ transfer ~$0.01/GB mỗi chiều).",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 24,
+      "question": "Để chuẩn đoán lý do gói tin từ một EC2 trong Subnet A không thể kết nối tới EC2 trong Subnet B (nghi ngờ bị chặn bởi Security Group hoặc NACL), công cụ mạng nào trên AWS cung cấp bằng chứng trực tiếp nhất về các gói tin ACCEPT/REJECT?",
+      "options": [
+        "VPC Flow Logs (kết hợp VPC Reachability Analyzer)",
+        "AWS Certificate Manager",
+        "AWS CloudTrail",
+        "AWS Cost Explorer"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "VPC Flow Logs ghi nhận metadata luồng IP (Source IP, Dest IP, Port, Protocol, Action: ACCEPT/REJECT) đi qua ENI/Subnet/VPC; kết hợp VPC Reachability Analyzer giúp phân tích tĩnh toàn bộ đường đi qua Route Table, NACL và Security Group.",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 25,
+      "question": "Khi thiết kế kết nối Hybrid tốc độ cao (10 Gbps), độ trễ ổn định và không đi qua mạng Internet công cộng từ Data Center On-Premises vào AWS VPC, dịch vụ nào phù hợp nhất và cần lưu ý gì về mã hóa đường truyền?",
+      "options": [
+        "AWS Direct Connect; lưu ý Direct Connect mặc định không mã hóa dữ liệu ở lớp IP, nên cần bật MACsec hoặc chạy thêm IPsec VPN qua Direct Connect nếu yêu cầu mã hóa đầu-cuối",
+        "AWS Site-to-Site VPN; vì VPN luôn cung cấp băng thông tối thiểu 100 Gbps riêng biệt",
+        "AWS Internet Gateway; vì IGW tự động tạo đường hầm quang vật lý tới văn phòng khách hàng",
+        "AWS Direct Connect; đường truyền này tự động mã hóa toàn bộ gói tin bằng khóa KMS mà không cần cấu hình"
+      ],
+      "answer": 0,
+      "difficulty": "advanced",
+      "explanation": "AWS Direct Connect cung cấp đường truyền vật lý chuyên dụng (private dedicated connection) cho băng thông lớn và latency ổn định, nhưng mặc định không mã hóa đường truyền (phải dùng MACsec ở L2 hoặc IPsec VPN over Direct Connect ở L3 nếu cần mã hóa).",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 26,
+      "question": "Trong kiến trúc 3 tầng (Web/ALB – Application – Database) trên VPC, cách cấu hình Security Group nào sau đây tuân thủ tốt nhất nguyên tắc bảo mật tối giản (Least Privilege)?",
+      "options": [
+        "Mở cổng `5432` cho `0.0.0.0/0` nhưng đặt mật khẩu database dài 32 ký tự",
+        "Chỉ cho phép Inbound cổng `5432` trên Database Security Group đến từ Security Group ID của tầng Application (`sg-app`)",
+        "Gắn chung một Security Group duy nhất cho cả ALB, Application và Database để dễ quản lý",
+        "Mở cổng `5432` trên Database Security Group cho toàn bộ dải CIDR của VPC (`10.0.0.0/16`)"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Tham chiếu trực tiếp Security Group ID (`sg-app` -> `sg-db` cổng 5432) vừa linh hoạt khi Application tự động scale (IP thay đổi liên tục), vừa cô lập chặt chẽ không cho các máy chủ khác trong cùng VPC chạm tới DB.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 27,
+      "question": "Một đội ngũ cần chạy job xử lý batch dữ liệu video có thể tạm dừng và tiếp tục (checkpointable) trong 6 tiếng mỗi đêm, ưu tiên tiết kiệm tối đa chi phí compute. Loại giá máy ảo nào phù hợp nhất?",
+      "options": [
+        "3-Year All Upfront Reserved Instances",
+        "Dedicated Hosts",
+        "Spot Instances (hoặc GCP Spot/Preemptible VMs)",
+        "On-Demand Instances"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "Spot Instances cho phép tiết kiệm tới 70–90% chi phí so với On-Demand. Vì batch job có cơ chế checkpoint và chịu được gián đoạn (fault-tolerant), Spot là lựa chọn kinh tế nhất.",
+      "category": "Compute & Serverless"
+    },
+    {
+      "id": 28,
+      "question": "Doanh nghiệp có một cụm backend API sản xuất chạy ổn định 24/7 suốt cả năm và dự kiến sẽ thay đổi linh hoạt giữa các dòng máy ảo (EC2, Fargate, Lambda) trong 1–3 năm tới. Gói cam kết nào trên AWS vừa giúp giảm mạnh chi phí vừa linh hoạt nhất?",
+      "options": [
+        "Compute Savings Plans",
+        "On-Demand Capacity Reservations",
+        "Spot Instances chạy cho toàn bộ cơ sở dữ liệu chính",
+        "Standard Reserved Instances cố định một loại instance duy nhất"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Compute Savings Plans cam kết mức chi tiêu theo giờ ($/giờ) trong 1 hoặc 3 năm, giảm tới ~66% và tự động áp dụng linh hoạt trên nhiều instance family, Region, OS, cũng như cả EC2, AWS Fargate và AWS Lambda.",
+      "category": "Compute & Serverless"
+    },
+    {
+      "id": 29,
+      "question": "Mục đích chính của việc cấu hình Auto Scaling Group (ASG) kết hợp với Launch Template là gì?",
+      "options": [
+        "Nâng cấp kích thước CPU/RAM của một máy ảo duy nhất mà không cần khởi động lại",
+        "Tự động sao lưu cơ sở dữ liệu PostgreSQL sang một Region khác mỗi 5 phút",
+        "Thay thế hoàn toàn chức năng của Load Balancer trong việc phân phối HTTP request",
+        "Tự động thêm hoặc bớt số lượng máy ảo dựa trên tải thực tế và tự thay thế các instance bị lỗi (unhealthy) để duy trì sức chứa mong muốn"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "Auto Scaling Group đảm bảo hệ thống tự co giãn ngang (horizontal scaling) theo lưu lượng dựa trên bản thiết kế trong Launch Template, đồng thời tự hồi phục (self-healing) bằng cách hủy instance lỗi và khởi tạo instance mới.",
+      "category": "Compute & Serverless"
+    },
+    {
+      "id": 30,
+      "question": "Một dịch vụ xử lý đơn hàng dùng hàng đợi Amazon SQS làm bộ đệm giữa Web API và cụm EC2 Worker trong Auto Scaling Group. Chỉ số (metric) nào là tối ưu nhất để cấu hình Target Tracking Scaling cho cụm Worker?",
+      "options": [
+        "Tổng số lượt truy cập trang chủ trên CloudFront",
+        "Dung lượng ổ đĩa trống trên từng EC2 Worker",
+        "Thời gian uptime tính bằng ngày của các EC2 Worker",
+        "Backlog per instance (Số lượng message đang chờ trong hàng đợi SQS chia cho số lượng instance đang chạy)"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Với kiến trúc hướng hàng đợi (queue-based), CPU có thể chưa phản ánh đúng lượng việc tồn đọng (nhất là tác vụ I/O bound). Chỉ số `ApproximateNumberOfMessagesVisible / RunningInstances` (Backlog per instance) giúp scale chính xác theo khối lượng công việc thực tế.",
+      "category": "Compute & Serverless"
+    },
+    {
+      "id": 31,
+      "question": "Trong AWS Lambda, hiện tượng 'Cold Start' xảy ra khi nào và giải pháp nào trên AWS giúp giảm mạnh độ trễ này cho các API nhạy cảm về hiệu năng?",
+      "options": [
+        "Xảy ra khi hàm Lambda bị lỗi cú pháp; khắc phục bằng cách chuyển sang chạy trên EC2 Spot",
+        "Xảy ra khi AWS phải cấp phát môi trường thực thi (microVM) và khởi tạo runtime mới; khắc phục bằng Provisioned Concurrency (hoặc Lambda SnapStart cho Java/Python/.NET)",
+        "Xảy ra khi hết hạn chứng chỉ SSL; khắc phục bằng AWS Certificate Manager",
+        "Xảy ra mỗi khi hàm Lambda đọc dữ liệu từ DynamoDB; khắc phục bằng cách tăng timeout lên 15 phút"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Cold Start xuất hiện lúc Lambda cần dựng execution environment mới (tải code, khởi động runtime, chạy phần init). Provisioned Concurrency giữ sẵn một số môi trường ấm để xử lý ngay lập tức với độ trễ hai chữ số millisecond.",
+      "category": "Compute & Serverless"
+    },
+    {
+      "id": 32,
+      "question": "Giới hạn thời gian thực thi tối đa (Maximum Execution Timeout) cho một lần gọi hàm AWS Lambda là bao nhiêu?",
+      "options": [
+        "5 phút",
+        "60 phút",
+        "15 phút (900 giây)",
+        "60 giây"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "AWS Lambda giới hạn tối đa 15 phút (900 giây) cho mỗi invocation. Với các tác vụ chạy lâu hơn (như ETL lớn, render video), nên dùng ECS/Fargate, AWS Batch, Step Functions chia nhỏ tác vụ hoặc Google Cloud Run (tối đa 60 phút).",
+      "category": "Compute & Serverless"
+    },
+    {
+      "id": 33,
+      "question": "So sánh AWS Lambda và Google Cloud Run (hoặc AWS Fargate), trường hợp nào Cloud Run / Fargate là lựa chọn phù hợp hơn rõ rệt?",
+      "options": [
+        "Khi chỉ cần chạy một đoạn script Python 15 dòng mất 200ms mỗi khi có file upload lên Object Storage",
+        "Khi muốn tự quản lý bản vá nhân Linux cho từng máy chủ worker",
+        "Khi cần truy cập trực tiếp vào cấu hình BIOS và phần cứng card mạng vật lý",
+        "Khi cần đóng gói microservice phức tạp thành OCI Container tùy biến, chạy request kéo dài 20–45 phút hoặc tận dụng concurrency xử lý đồng thời nhiều request trên cùng một instance"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Cloud Run / Fargate thuộc mô hình Serverless Containers: chạy mọi Docker/OCI image, không bị ràng buộc timeout 15 phút hay định dạng handler của Lambda, và Cloud Run hỗ trợ 1 container phục vụ đồng thời nhiều HTTP request (giảm chi phí và cold start).",
+      "category": "Compute & Serverless"
+    },
+    {
+      "id": 34,
+      "question": "Khi vận hành Managed Kubernetes như Amazon EKS, Google GKE hoặc Azure AKS, thành phần nào do Cloud Provider tự động quản lý, nâng cấp và đảm bảo SLA?",
+      "options": [
+        "Mã nguồn ứng dụng và Dockerfile bên trong các container",
+        "Quy tắc RBAC phân quyền cho từng lập trình viên trong namespace",
+        "Cấu hình livenessProbe và resource limits trong Deployment YAML",
+        "Kubernetes Control Plane (kube-apiserver, etcd, kube-scheduler, kube-controller-manager)"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Managed Kubernetes trừu tượng hóa phần vận hành khó nhất là Control Plane (đặc biệt là cụm etcd HA và API Server). Khách hàng tập trung vào workload và Worker Nodes (hoặc ủy quyền nốt Worker Nodes khi dùng GKE Autopilot / EKS Fargate).",
+      "category": "Compute & Serverless"
+    },
+    {
+      "id": 35,
+      "question": "Tại sao nhiều doanh nghiệp chuyển đổi workload Go, Python, Node.js, Java từ máy ảo x86 (`m6i`, `c6i`) sang máy ảo dùng bộ xử lý AWS Graviton (`m7g`, `c7g`)?",
+      "options": [
+        "Vì Graviton miễn phí hoàn toàn phí truyền dữ liệu ra Internet",
+        "Vì Graviton tự động dịch ngược ứng dụng Windows .NET Framework cũ mà không cần biên dịch lại",
+        "Vì kiến trúc ARM64 của Graviton mang lại tỷ lệ hiệu năng/giá tốt hơn 20–40% và tiết kiệm điện năng hơn đáng kể",
+        "Vì chỉ có dòng Graviton mới được phép gắn vào Application Load Balancer"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "AWS Graviton (chip ARM64 tự thiết kế của AWS, tương tự Tau T2A/Axion trên GCP) tối ưu vượt trội về price-performance (rẻ hơn ~20%, nhanh hơn cho nhiều cloud-native workload) và giảm phát thải carbon.",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 36,
+      "question": "Trên AWS Lambda, bạn tăng cấu hình bộ nhớ (Memory) của một hàm xử lý nén ảnh CPU-intensive từ 512 MB lên 2048 MB. Điều gì xảy ra với vCPU và chi phí thực tế?",
+      "options": [
+        "Hàm bị giới hạn băng thông mạng xuống còn 1/4 để bù đắp cho RAM cao",
+        "vCPU và băng thông mạng tăng tỷ lệ thuận theo Memory (1769 MB ≈ 1 vCPU đầy đủ), nên thời gian chạy có thể giảm hơn 4 lần khiến tổng chi phí thực tế thậm chí RẺ HƠN",
+        "Chỉ tăng RAM, tốc độ CPU giữ nguyên nên chi phí chắc chắn tăng gấp 4 lần",
+        "AWS tự động chuyển hàm đó sang chạy trên máy ảo EC2 Dedicated Host"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "AWS Lambda cấp phát CPU tỷ lệ tuyến tính với Memory. Vì Lambda tính tiền theo GB-second (Memory × Duration), với workload nặng CPU, tăng RAM giúp hoàn thành nhanh hơn nhiều lần, đôi khi vừa giảm latency vừa giảm tổng chi phí (có thể tối ưu bằng AWS Lambda Power Tuning).",
+      "category": "Compute & Serverless"
+    },
+    {
+      "id": 37,
+      "question": "Trong một cụm Amazon EKS chạy ứng dụng trên Spot Nodes, công cụ open-source nào của AWS hiện được khuyến nghị rộng rãi thay thế Cluster Autoscaler truyền thống nhờ khả năng cấp phát node trực tiếp theo đúng nhu cầu Pod trong vài chục giây và tự động hợp nhất (consolidation) để tiết kiệm chi phí?",
+      "options": [
+        "Amazon Lightsail",
+        "Terraform State Locking",
+        "Karpenter",
+        "AWS CodeDeploy"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "Karpenter (hiện thuộc CNCF) không phụ thuộc vào các Auto Scaling Group cứng nhắc mà gọi trực tiếp EC2 Fleet API để chọn đúng loại instance/Spot tối ưu nhất cho các Pending Pods trong ~30–60 giây, đồng thời tự động gom Pod (consolidation) để tắt node dư.",
+      "category": "Compute & Serverless"
+    },
+    {
+      "id": 38,
+      "question": "Một ứng dụng thương mại điện tử luôn có lưu lượng tăng gấp 5 lần đúng vào 12:00 trưa và 20:00 tối mỗi ngày. Chính sách Auto Scaling nào giúp chuẩn bị sẵn máy chủ trước khi đỉnh tải ập tới để người dùng đầu tiên không gặp lỗi timeout do chờ boot EC2?",
+      "options": [
+        "Simple Scaling với cooldown 15 phút",
+        "Chỉ dựa vào CPU alarm khi CPU vượt 95% trong 5 phút liên tiếp",
+        "Scheduled Scaling hoặc Predictive Scaling (dùng Machine Learning dự báo mẫu lưu lượng lặp lại)",
+        "Tắt hoàn toàn Health Check trên Load Balancer vào giờ cao điểm"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Reactive scaling (đợi CPU cao mới tạo máy) luôn có độ trễ khởi động. Với tải theo lịch cố định hoặc có tính chu kỳ rõ rệt, Scheduled Scaling hoặc Predictive Scaling sẽ chủ động scale-out trước giờ cao điểm.",
+      "category": "Compute & Serverless"
+    },
+    {
+      "id": 39,
+      "question": "AWS cung cấp thông báo thu hồi Spot Instance (Spot Interruption Notice) trước bao lâu để ứng dụng kịp thời đóng kết nối gọn gàng (graceful shutdown) và lưu checkpoint?",
+      "options": [
+        "30 phút",
+        "24 giờ",
+        "2 phút",
+        "Không có thông báo trước, máy bị ngắt nguồn đột ngột ngay lập tức"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "AWS phát tín hiệu Spot Instance Interruption Notice trước 2 phút (qua Instance Metadata Service và Amazon EventBridge), đủ để drain node Kubernetes, hoàn thành request dở hoặc đẩy checkpoint lên S3.",
+      "category": "Storage & CDN"
+    },
+    {
+      "id": 40,
+      "question": "Loại lưu trữ đám mây nào là lựa chọn chính xác nhất để lưu hàng triệu tệp ảnh sản phẩm, video và file sao lưu cơ sở dữ liệu với độ bền 99.999999999% (11 số 9)?",
+      "options": [
+        "In-Memory Cache (ElastiCache Redis)",
+        "Instance Store (ổ đĩa tạm gắn vật lý trên host EC2)",
+        "Block Storage (EBS / Persistent Disk)",
+        "Object Storage (Amazon S3 / Google Cloud Storage / Azure Blob Storage)"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "Object Storage như S3/GCS/Blob được thiết kế cho dữ liệu phi cấu trúc quy mô lớn, truy cập qua HTTP API và tự động nhân bản qua nhiều AZ đạt độ bền 11 số 9.",
+      "category": "Storage & CDN"
+    },
+    {
+      "id": 41,
+      "question": "Một cụm gồm 10 máy chủ web (hoặc 10 Kubernetes Pods) nằm rải rác trên 3 Availability Zones cần cùng mount chung một thư mục chia sẻ chuẩn POSIX để đọc/ghi tệp tải lên đồng thời (ReadWriteMany). Dịch vụ AWS nào đáp ứng trực tiếp yêu cầu này?",
+      "options": [
+        "EC2 Instance Store NVMe",
+        "Amazon EBS gp3 gắn trực tiếp cho cả 10 máy qua 3 AZ",
+        "Amazon EFS (Elastic File System)",
+        "Amazon S3 Glacier Deep Archive"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "Amazon EFS (tương tự GCP Filestore / Azure Files) là hệ thống tệp NFS quản trị phạm vi Regional (multi-AZ), cho phép hàng trăm/hàng nghìn EC2 hoặc Pod ở nhiều AZ khác nhau mount và đọc/ghi đồng thời.",
+      "category": "Storage & CDN"
+    },
+    {
+      "id": 42,
+      "question": "Tại sao bạn KHÔNG nên lưu dữ liệu quan trọng lâu dài trên EC2 Instance Store (Ephemeral Storage)?",
+      "options": [
+        "Vì AWS tính phí lưu trữ trên Instance Store cao gấp 10 lần EBS io2",
+        "Vì dữ liệu trên Instance Store sẽ bị mất vĩnh viễn khi EC2 bị Stop, Terminate hoặc hỏng phần cứng vật lý",
+        "Vì Instance Store không thể gắn cho hệ điều hành Linux",
+        "Vì Instance Store có tốc độ đọc/ghi cực chậm so với S3"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Instance Store là ổ NVMe/SSD gắn trực tiếp vào máy chủ vật lý (tốc độ IOPS cực cao), nhưng mang tính tạm thời (ephemeral): chỉ phù hợp làm cache, buffer, scratch space; dữ liệu mất sạch khi Stop hoặc Terminate instance.",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 43,
+      "question": "So với thế hệ cũ `gp2`, ưu điểm lớn nhất của ổ đĩa Block Storage Amazon EBS `gp3` là gì?",
+      "options": [
+        "`gp3` tự động chuyển dữ liệu cũ sang S3 Glacier sau 30 ngày",
+        "`gp3` tách biệt việc tùy chỉnh dung lượng (GB), IOPS và Throughput, đồng thời có sẵn mức cơ bản 3,000 IOPS & 125 MB/s với giá rẻ hơn ~20% so với `gp2`",
+        "`gp3` miễn phí hoàn toàn dung lượng Snapshot lưu trữ",
+        "`gp3` có thể gắn đồng thời vào nhiều máy ảo ở các Region khác nhau"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Trên `gp2`, muốn có 3,000 IOPS bạn buộc phải cấp phát ổ đĩa tới 1 TB dù chỉ dùng 50 GB dữ liệu. `gp3` khắc phục triệt để bằng baseline 3,000 IOPS + 125 MB/s ở mọi kích thước và cho phép tăng IOPS/Throughput độc lập.",
+      "category": "Storage & CDN"
+    },
+    {
+      "id": 44,
+      "question": "Bạn có một ổ Amazon EBS đang chứa dữ liệu tại `ap-southeast-1a` và cần gắn nó vào một EC2 instance mới tạo ở `ap-southeast-1b`. Cách thực hiện đúng là gì?",
+      "options": [
+        "Tạo EBS Snapshot từ ổ đĩa ở `ap-southeast-1a`, sau đó tạo một ổ EBS mới từ Snapshot đó tại `ap-southeast-1b` rồi gắn vào EC2",
+        "Đổi tag `AvailabilityZone` của ổ EBS sang `ap-southeast-1b`",
+        "Bật tính năng Cross-Zone Load Balancing cho ổ EBS",
+        "Tháo (Detach) ổ EBS khỏi máy cũ rồi gắn (Attach) thẳng sang máy ở `ap-southeast-1b`"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Ổ EBS là tài nguyên cấp Zonal (gắn chặt với 1 AZ). Tuy nhiên, EBS Snapshot được lưu ở cấp Regional (trên S3), nên bạn có thể restore Snapshot thành một EBS volume mới ở bất kỳ AZ nào trong Region (hoặc copy Snapshot sang Region khác).",
+      "category": "Storage & CDN"
+    },
+    {
+      "id": 45,
+      "question": "Một công ty tài chính phải lưu trữ hồ sơ kiểm toán trong 7 năm theo luật định, hầu như không bao giờ truy cập tới, và nếu cần lấy ra có thể chấp nhận chờ 12–48 giờ để tiết kiệm chi phí tối đa. Lớp lưu trữ S3 nào phù hợp nhất?",
+      "options": [
+        "S3 Express One Zone",
+        "S3 Standard",
+        "S3 Glacier Deep Archive",
+        "S3 Standard-IA"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "S3 Glacier Deep Archive có chi phí lưu trữ thấp nhất (~$0.00099/GB/tháng), chuyên dành cho dữ liệu tuân thủ pháp lý lưu 7–10 năm với thời gian khôi phục tiêu chuẩn 12 giờ (hoặc Bulk 48 giờ).",
+      "category": "Storage & CDN"
+    },
+    {
+      "id": 46,
+      "question": "Một hệ thống lưu trữ hàng tỷ tệp dữ liệu phân tích mà đội ngũ không thể dự đoán trước tệp nào sẽ được truy cập thường xuyên hay hiếm khi dùng. Lớp lưu trữ S3 nào tự động tối ưu chi phí theo hành vi truy cập mà không tính phí truy xuất (retrieval fee)?",
+      "options": [
+        "S3 Intelligent-Tiering",
+        "S3 One Zone-IA",
+        "S3 Reduced Redundancy Storage",
+        "S3 Glacier Flexible Retrieval"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "S3 Intelligent-Tiering tự động theo dõi và di chuyển object giữa các tầng Frequent, Infrequent và Archive Instant Access tùy theo tần suất truy cập thực tế, chỉ thu một khoản phí giám sát nhỏ và không tính phí retrieval.",
+      "category": "Storage & CDN"
+    },
+    {
+      "id": 47,
+      "question": "Để phân phối website tĩnh hoặc ảnh từ Amazon S3 thông qua Amazon CloudFront một cách bảo mật nhất (ngăn người dùng truy cập vòng trực tiếp vào URL S3 bỏ qua CloudFront/WAF), bạn nên cấu hình như thế nào?",
+      "options": [
+        "Bật S3 Block Public Access, cấu hình CloudFront Origin Access Control (OAC) và chỉ cấp quyền `s3:GetObject` trong Bucket Policy cho CloudFront Distribution ARN",
+        "Bật S3 Static Website Hosting công khai và ẩn tên bucket trong mã JavaScript",
+        "Cho phép `s3:GetObject` với `Principal: \"*\"` nhưng đổi tên file thành chuỗi UUID ngẫu nhiên",
+        "Gắn S3 Bucket vào một Security Group chỉ mở cổng 443"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Origin Access Control (OAC — thế hệ mới thay thế OAI) cho phép CloudFront ký request (SigV4) đọc từ S3 bucket hoàn toàn private, đảm bảo mọi truy cập đều phải đi qua lớp bảo vệ và cache của CloudFront.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 48,
+      "question": "Một kỹ sư thiết lập S3 Lifecycle Rule chuyển 50 triệu file JSON log nhỏ (mỗi file trung bình 5 KB) sang lớp `S3 Standard-IA` sau 30 ngày với kỳ vọng giảm 45% hóa đơn lưu trữ, nhưng thực tế hóa đơn tháng sau lại TĂNG VỌT. Nguyên nhân kỹ thuật nào giải thích chính xác nhất hiện tượng này?",
+      "options": [
+        "File JSON dưới 10 KB bị S3 tính phí như dữ liệu chạy trên EC2",
+        "S3 Lifecycle Rule tự động sao chép dữ liệu sang 5 Region khác nhau",
+        "1) S3 Standard-IA áp dụng kích thước tính phí tối thiểu 128 KB/object (file 5 KB vẫn bị tính tiền như 128 KB — gấp 25 lần dung lượng thật); 2) Phát sinh phí chuyển đổi (Lifecycle Transition API requests) cho 50 triệu object",
+        "S3 Standard-IA không hỗ trợ định dạng file JSON nên AWS tự nhân đôi dung lượng"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "Đây là bẫy FinOps kinh điển trên S3: Standard-IA và Glacier tính kích thước tối thiểu 128 KB (hoặc thêm 40 KB metadata) và phí chuyển tầng tính trên mỗi 1,000 requests. Với hàng triệu file nhỏ vài KB, cần gom nén thành file lớn (ví dụ Parquet/gzip vài chục MB) trước khi chuyển tầng.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 49,
+      "question": "Để bảo vệ dữ liệu sao lưu trên Amazon S3 chống lại các cuộc tấn công Ransomware (kể cả khi kẻ tấn công chiếm được quyền Administrator hoặc Root Account và cố gắng xóa sạch backup), tính năng nào sau đây cung cấp cơ chế bất biến WORM (Write-Once-Read-Many) mạnh nhất?",
+      "options": [
+        "S3 Transfer Acceleration",
+        "S3 Access Logs",
+        "S3 Server-Side Encryption (SSE-S3)",
+        "S3 Object Lock ở chế độ Compliance Mode (kết hợp S3 Versioning)"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "S3 Object Lock ở Compliance Mode khóa cứng phiên bản object trong suốt giai đoạn lưu giữ (retention period): không một ai — kể cả AWS Root User — có thể xóa, ghi đè hay rút ngắn thời hạn lưu giữ.",
+      "category": "Storage & CDN"
+    },
+    {
+      "id": 50,
+      "question": "Một ứng dụng tải lên các tệp video kích thước 5 GB lên Amazon S3 nhưng đường truyền thỉnh thoảng bị ngắt giữa chừng. Nếu sử dụng Multipart Upload mà không dọn dẹp các phiên upload thất bại, rủi ro nào sẽ xảy ra và cách khắc phục là gì?",
+      "options": [
+        "AWS tự động nối các file lỗi thành một file hỏng và ghi đè lên video cũ",
+        "Multipart Upload không áp dụng cho tệp lớn hơn 100 MB",
+        "Bucket S3 sẽ tự động bị khóa không nhận thêm file mới sau 10 lần lỗi",
+        "Các mảnh (parts) đã tải lên từ các phiên upload dở dang vẫn chiếm dung lượng và bị tính phí lưu trữ âm thầm; khắc phục bằng rule `AbortIncompleteMultipartUpload` trong S3 Lifecycle Policy"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Các phiên Multipart Upload bị bỏ dở không hiển thị trong danh sách object thông thường (`aws s3 ls`) nhưng vẫn tính phí lưu trữ hàng tháng. Luôn thêm `AbortIncompleteMultipartUpload` (ví dụ sau 7 ngày) vào mọi S3 Lifecycle Policy.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 51,
+      "question": "Lợi ích trực tiếp nhất khi đặt dịch vụ CDN (như Amazon CloudFront, Google Cloud CDN hoặc Azure Front Door) phía trước máy chủ ứng dụng hoặc Object Storage là gì?",
+      "options": [
+        "Lưu đệm (cache) nội dung tại Edge Locations gần người dùng để giảm độ trễ, giảm tải cho Origin và cắt giảm chi phí Egress từ Origin",
+        "Cấp phát tự động thêm ổ đĩa NVMe cho các EC2 instance khi thiếu dung lượng",
+        "Thay thế hoàn toàn nhu cầu sử dụng VPC và Subnet cho các máy chủ backend",
+        "Tự động tối ưu chỉ mục (index) trong cơ sở dữ liệu quan hệ PostgreSQL"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "CDN phục vụ nội dung tĩnh và nội dung cacheable ngay tại các điểm biên (Edge Locations) gần người dùng nhất, giúp giảm mạnh TTFB/latency, giảm số request dội về Origin và tối ưu chi phí băng thông (Data Transfer Out từ S3 sang CloudFront là miễn phí trên AWS).",
+      "category": "Storage & CDN"
+    },
+    {
+      "id": 52,
+      "question": "Khi sử dụng Amazon S3, mô hình nhất quán dữ liệu (Consistency Model) hiện tại đối với thao tác ghi mới (`PUT`), ghi đè (`PUT` overwrite) và xóa (`DELETE`) đối tượng là gì?",
+      "options": [
+        "Eventual Consistency cho mọi thao tác đọc/ghi trên toàn bộ các Region",
+        "Strong Consistency chỉ áp dụng cho file có dung lượng dưới 5 MB",
+        "Strong Read-After-Write Consistency cho tất cả thao tác PUT object mới, ghi đè và DELETE mà không tính thêm phí",
+        "Strong Consistency chỉ áp dụng khi bật tính năng S3 Transfer Acceleration"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Từ cuối năm 2020, Amazon S3 cung cấp mặc định Strong Read-After-Write Consistency cho tất cả thao tác PUT (mới lẫn ghi đè), DELETE và LIST trên toàn cầu mà không ảnh hưởng hiệu năng hay chi phí.",
+      "category": "Storage & CDN"
+    },
+    {
+      "id": 53,
+      "question": "Bạn cần định tuyến lưu lượng HTTP dựa trên đường dẫn URL: `/orders/*` gửi tới microservice Order và `/payments/*` gửi tới microservice Payment, đồng thời gắn AWS WAF bảo vệ. Loại AWS Load Balancer nào phù hợp nhất?",
+      "options": [
+        "Application Load Balancer (ALB)",
+        "Network Load Balancer (NLB)",
+        "Gateway Load Balancer (GWLB)",
+        "VPC Internet Gateway"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "ALB hoạt động ở Layer 7 (HTTP/HTTPS/gRPC), hiểu được URL path, Host header, HTTP headers và hỗ trợ tích hợp trực tiếp AWS WAF.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 54,
+      "question": "Một hệ thống giao dịch tài chính và máy chủ game cần cân bằng tải lưu lượng TCP/UDP với độ trễ cực thấp (hàng triệu request/giây) và đối tác yêu cầu cung cấp địa chỉ Static IP cố định để whitelist trên tường lửa. Loại Load Balancer nào đáp ứng đúng nhất?",
+      "options": [
+        "Network Load Balancer (NLB)",
+        "Amazon CloudFront",
+        "Route 53 Simple Routing",
+        "Application Load Balancer (ALB)"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "NLB hoạt động ở Layer 4 (TCP/UDP/TLS), tối ưu cho độ trễ siêu thấp, thông lượng cực lớn và hỗ trợ gắn Static IP / Elastic IP cố định cho từng Availability Zone.",
+      "category": "Load Balancing & DNS"
+    },
+    {
+      "id": 55,
+      "question": "Trong kiến trúc đặt Application Load Balancer (ALB) trước các máy chủ web, tại sao ứng dụng backend thấy địa chỉ IP kết nối đến đều là Private IP của ALB thay vì IP thật của người dùng, và làm sao lấy lại IP thật?",
+      "options": [
+        "Vì ALB kết thúc kết nối TCP ở Layer 7 và mở kết nối mới tới backend; ứng dụng phải đọc HTTP header `X-Forwarded-For` do ALB chèn vào",
+        "Do lỗi cấu hình Route Table; cần tắt NAT Gateway để thấy IP thật",
+        "Vì ALB chỉ hỗ trợ giao thức UDP không lưu địa chỉ nguồn",
+        "Do Security Group tự động che giấu IP thật của người dùng"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "ALB là Reverse Proxy ở Layer 7 nên tạo kết nối mới tới Target Group bằng IP nội bộ của chính nó, đồng thời đính kèm địa chỉ IP gốc của client trong header `X-Forwarded-For` (còn NLB ở L4 có thể preserve Client IP gốc).",
+      "category": "Load Balancing & DNS"
+    },
+    {
+      "id": 56,
+      "question": "Bạn muốn triển khai bản phát hành Canary (chuyển 10% người dùng sang môi trường v2 mới và giữ 90% ở môi trường v1 ổn định để theo dõi tỷ lệ lỗi) ở tầng DNS trên Amazon Route 53. Chính sách định tuyến (Routing Policy) nào phù hợp?",
+      "options": [
+        "Weighted Routing Policy",
+        "Failover Routing Policy",
+        "Multivalue Answer Routing Policy",
+        "Geolocation Routing Policy"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Route 53 Weighted Routing cho phép gán trọng số tương đối (ví dụ 90 và 10) giữa các record cùng tên miền để phân bổ tỷ lệ lưu lượng phục vụ thử nghiệm A/B hoặc Canary deployment.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 57,
+      "question": "Một dịch vụ SaaS triển khai song song ở 3 Region (`us-east-1`, `eu-central-1`, `ap-southeast-1`) và muốn tự động đưa mỗi người dùng về Region cho tốc độ phản hồi nhanh nhất dựa trên đo đạc mạng thực tế. Chính sách định tuyến Route 53 nào nên dùng?",
+      "options": [
+        "Failover Routing Policy",
+        "Simple Routing Policy",
+        "Latency-Based Routing Policy",
+        "Weighted Routing Policy"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "Latency-Based Routing dựa vào bảng đo độ trễ mạng thực tế giữa người dùng và các AWS Region để trả về endpoint có độ trễ thấp nhất (lưu ý: gần nhất về địa lý chưa chắc đã có độ trễ mạng thấp nhất).",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 58,
+      "question": "Do quy định bản quyền nội dung số, người dùng truy cập từ Liên minh Châu Âu (EU) bắt buộc phải được định tuyến về cụm máy chủ đặt tại Frankfurt (`eu-central-1`), còn người dùng ở khu vực khác đi về cụm mặc định. Chính sách Route 53 nào đáp ứng chính xác yêu cầu tuân thủ này?",
+      "options": [
+        "Latency-Based Routing Policy",
+        "Simple Routing Policy",
+        "Weighted Routing Policy",
+        "Geolocation Routing Policy"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Geolocation Routing định tuyến dựa trên vị trí địa lý xác định (quốc gia/châu lục/bang), đảm bảo yêu cầu pháp lý, tuân thủ dữ liệu (compliance) và bản quyền nội dung theo vùng lãnh thổ.",
+      "category": "Load Balancing & DNS"
+    },
+    {
+      "id": 59,
+      "question": "Tại sao bạn nên sử dụng bản ghi **Alias Record** của Amazon Route 53 thay vì bản ghi **CNAME** truyền thống để trỏ tên miền gốc (Zone Apex, ví dụ `example.com`) tới một Application Load Balancer hoặc CloudFront Distribution?",
+      "options": [
+        "Vì Alias Record tự động mã hóa lưu lượng dữ liệu mà không cần chứng chỉ TLS",
+        "Vì chuẩn DNS (RFC 1034) không cho phép đặt CNAME ở Zone Apex (`example.com`), trong khi Alias Record hỗ trợ Zone Apex, tự động cập nhật khi IP của ALB thay đổi và miễn phí truy vấn DNS nội bộ AWS",
+        "Vì Route 53 đã khai tử hoàn toàn bản ghi CNAME từ năm 2022",
+        "Vì CNAME không hoạt động với giao thức HTTPS"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Bản ghi CNAME xung đột với bản ghi SOA và NS bắt buộc ở Zone Apex. Route 53 Alias Record giải quyết triệt để vấn đề này, trả thẳng bản ghi A/AAAA tới tài nguyên AWS (ALB, CloudFront, S3) và không tính phí query.",
+      "category": "Storage & CDN"
+    },
+    {
+      "id": 60,
+      "question": "Trong quá trình rolling update hoặc scale-in trên Application Load Balancer, thiết lập **Deregistration Delay** (Connection Draining) có vai trò gì?",
+      "options": [
+        "Tự động lưu trữ bản ghi log HTTP của target đã xóa trong 30 ngày",
+        "Chặn toàn bộ người dùng truy cập website trong suốt thời gian deploy",
+        "Ngừng gửi request mới tới target sắp tắt nhưng vẫn chờ trong khoảng thời gian cấu hình để các kết nối đang xử lý hoàn tất trọn vẹn, tránh lỗi 502/504 cho người dùng",
+        "Trì hoãn việc đăng ký target mới thêm 5 phút trước khi cho phép chạy health check"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Deregistration Delay giữ các kết nối in-flight hoàn thành một cách êm đẹp (graceful draining) trước khi ngắt hoàn toàn target ra khỏi Load Balancer, là yếu tố bắt buộc để đạt Zero-Downtime Deployment.",
+      "category": "Load Balancing & DNS"
+    },
+    {
+      "id": 61,
+      "question": "Bạn triển khai hệ thống ở Region `ap-southeast-1` (Singapore) sử dụng Amazon CloudFront làm CDN phía trước và cần gắn chứng chỉ SSL/TLS miễn phí từ AWS Certificate Manager (ACM) cho tên miền tùy chỉnh `app.example.com`. Bạn bắt buộc phải tạo chứng chỉ ACM đó ở Region nào?",
+      "options": [
+        "`ap-southeast-1` (cùng Region với Origin)",
+        "Tạo đồng thời ở tất cả các AWS Region trên toàn cầu",
+        "`us-east-1` (N. Virginia)",
+        "Bất kỳ Region nào có chi phí rẻ nhất"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "Vì CloudFront là dịch vụ Global có mặt phẳng điều khiển tập trung ở `us-east-1`, mọi chứng chỉ SSL/TLS từ ACM gắn cho CloudFront Distribution bắt buộc phải được cấp phát tại Region `us-east-1` (trong khi ACM gắn cho ALB phải cùng Region với ALB).",
+      "category": "Storage & CDN"
+    },
+    {
+      "id": 62,
+      "question": "Một cụm ứng dụng nằm sau ALB trên 2 AZ: AZ-1 có 8 EC2 instance và AZ-2 có 2 EC2 instance. Điều gì xảy ra với phân bổ lưu lượng nếu **Cross-Zone Load Balancing** bị TẮT (ví dụ trường hợp mặc định trên NLB)?",
+      "options": [
+        "Load Balancer phân bổ đều chính xác 10% lưu lượng cho mỗi trong số 10 máy",
+        "100% lưu lượng tự động dồn về AZ-1 vì AZ-1 có nhiều máy hơn",
+        "Mỗi AZ nhận 50% tổng lưu lượng, khiến 2 instance ở AZ-2 phải gánh tải gấp 4 lần mỗi instance ở AZ-1 (25% tải/máy so với 6.25% tải/máy)",
+        "Tất cả request gửi tới AZ-2 bị từ chối với mã lỗi HTTP 503"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "Khi tắt Cross-Zone Load Balancing, mỗi node Load Balancer ở từng AZ chỉ gửi traffic tới các target trong chính AZ đó (50% mỗi AZ). Nếu số lượng target giữa các AZ lệch nhau (8 vs 2), các máy ở AZ ít target hơn sẽ bị quá tải nặng.",
+      "category": "Load Balancing & DNS"
+    },
+    {
+      "id": 63,
+      "question": "Vì sao một ứng dụng chạy sau Load Balancer KHÔNG nên thiết kế endpoint Health Check `/health` thực hiện truy vấn nặng hoặc phụ thuộc chặt vào Database/External API bên ngoài (Deep Health Check)?",
+      "options": [
+        "Vì Health Check không được phép dùng giao thức HTTP GET",
+        "Vì khi Database chậm tạm thời 10 giây, toàn bộ các app server đều trả lỗi `/health`, khiến Load Balancer đồng loạt đánh dấu mọi instance là Unhealthy và Auto Scaling Group có thể xóa sạch rồi khởi động lại toàn bộ cụm app gây sập dây chuyền",
+        "Vì Load Balancer không hỗ trợ nhận mã trạng thái HTTP 200 từ endpoint có kết nối Database",
+        "Vì Load Balancer tính phí riêng cho mỗi câu lệnh SQL thực thi trong Health Check"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "LB Health Check (shallow check) chỉ nên kiểm tra tiến trình web của chính bản thân instance có đang sống và sẵn sàng nhận traffic hay không. Đưa phụ thuộc bên ngoài (DB/Redis/3rd-party API) vào LB health check dễ gây hiệu ứng thảm họa (cascading termination storm).",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 64,
+      "question": "Điểm nổi bật về kiến trúc mạng của **Google Cloud External Application Load Balancer** so với AWS ALB truyền thống là gì?",
+      "options": [
+        "Bắt buộc phải tự cài đặt phần mềm HAProxy lên từng máy ảo Compute Engine",
+        "Không hỗ trợ gắn chứng chỉ SSL/TLS quản trị tự động",
+        "Sử dụng một địa chỉ IP Global Anycast duy nhất tự động định tuyến người dùng tới backend ở Region gần nhất và chuyển đổi dự phòng xuyên Region mà không cần đợi DNS TTL hết hạn",
+        "Chỉ hoạt động ở tầng Layer 4 và không hỗ trợ giao thức HTTPS"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "GCP External Application LB tận dụng mạng toàn cầu của Google với duy nhất một Global Anycast IP, tự động đưa gói tin vào PoP gần user nhất và định tuyến tới backend healthy gần nhất trên toàn cầu (trên AWS cần kết hợp AWS Global Accelerator + nhiều ALB để đạt hiệu quả tương đương).",
+      "category": "Load Balancing & DNS"
+    },
+    {
+      "id": 65,
+      "question": "Trong quy tắc đánh giá quyền (Policy Evaluation Logic) của AWS IAM, nếu một người dùng thuộc nhóm có `Allow` thao tác `s3:DeleteBucket`, nhưng đồng thời có một Policy khác (hoặc SCP) chứa `Explicit Deny` cho hành động đó, kết quả cuối cùng là gì?",
+      "options": [
+        "Được phép thực hiện vì quyền Allow của Group có độ ưu tiên cao hơn",
+        "Chỉ bị chặn nếu người dùng truy cập từ ngoài VPC",
+        "Bị từ chối (Deny) vì Explicit Deny luôn thắng mọi Explicit Allow",
+        "AWS hỏi xác nhận MFA rồi cho phép thực hiện"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "Nguyên tắc cốt lõi của IAM Evaluation: Mặc định mọi thứ là Implicit Deny -> Cần có Explicit Allow -> Bất kỳ Explicit Deny nào (từ Identity Policy, Resource Policy, SCP hay Permission Boundary) đều ghi đè và chặn đứng yêu cầu.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 66,
+      "question": "Một ứng dụng chạy trên Amazon EC2 cần đọc tệp từ một S3 Bucket. Phương pháp cấp quyền nào sau đây là best practice an toàn nhất trên AWS?",
+      "options": [
+        "Tạo một IAM Role với quyền tối giản đọc đúng S3 Bucket đó và gắn vào EC2 thông qua Instance Profile (tự động xoay vòng STS temporary credentials)",
+        "Sử dụng tài khoản AWS Root Account trực tiếp trên máy chủ EC2",
+        "Mở S3 Bucket ở chế độ Public Read để EC2 không cần xác thực",
+        "Tạo IAM User, sinh cặp Access Key / Secret Key và lưu vào biến môi trường `.env` trong mã nguồn Git"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Gắn IAM Role qua Instance Profile giúp ứng dụng tự động nhận chứng chỉ tạm thời (STS) qua AWS SDK và tự động xoay vòng định kỳ mà không bao giờ phải lưu khóa dài hạn trên ổ đĩa hay mã nguồn.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 67,
+      "question": "Đội ngũ DevOps muốn pipeline CI/CD trên GitHub Actions triển khai hạ tầng Terraform lên AWS mà không cần lưu bất kỳ cặp `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` tĩnh nào trong GitHub Secrets. Cơ chế nào được sử dụng?",
+      "options": [
+        "Sử dụng AWS KMS tạo khóa RSA dài 4096 bit rồi commit lên repository",
+        "Mở cổng SSH 22 trên toàn bộ AWS Account cho dải IP GitHub",
+        "Lưu mật khẩu AWS Console vào file `README.md` mã hóa bằng Base64",
+        "Cấu hình OIDC Identity Provider trên AWS IAM để GitHub Actions đổi OIDC JWT token lấy chứng chỉ tạm thời qua `sts:AssumeRoleWithWebIdentity`"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "OIDC Federation với AWS STS (`AssumeRoleWithWebIdentity`) loại bỏ hoàn toàn static long-lived credentials trong CI/CD; token chỉ tồn tại ngắn hạn đúng trong phiên chạy workflow và bị ràng buộc chặt theo repo/branch qua điều kiện `sub`.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 68,
+      "question": "Tại sao việc bắt buộc sử dụng **IMDSv2** (Instance Metadata Service Version 2) trên tất cả các máy ảo EC2 lại là khuyến nghị bảo mật hàng đầu?",
+      "options": [
+        "Vì IMDSv1 không hỗ trợ địa chỉ IPv6",
+        "Vì IMDSv2 giúp tăng gấp đôi tốc độ CPU của máy chủ EC2",
+        "Vì IMDSv2 tự động mã hóa toàn bộ ổ đĩa EBS mà không cần KMS",
+        "Vì IMDSv2 yêu cầu session token thông qua yêu cầu HTTP `PUT` với header đặc biệt, giúp ngăn chặn hiệu quả các cuộc tấn công SSRF (Server-Side Request Forgery) đánh cắp IAM Role credentials từ `169.254.169.254`"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Lỗ hổng SSRF thường chỉ cho phép kẻ tấn công ép ứng dụng thực hiện lệnh HTTP `GET` đơn giản tới `169.254.169.254/latest/meta-data/iam/security-credentials/` để lấy trộm token. IMDSv2 chặn đứng tấn công này bằng cách đòi hỏi một phiên `PUT` có header `X-aws-ec2-metadata-token-ttl-seconds`.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 69,
+      "question": "Cơ chế **Envelope Encryption** (Mã hóa phong bì) trong AWS KMS hoạt động như thế nào khi mã hóa một tệp dữ liệu lớn (ví dụ 2 GB) trước khi lưu lên S3?",
+      "options": [
+        "Mã hóa dữ liệu bằng tên người dùng IAM rồi lưu khóa công khai vào CloudWatch Logs",
+        "Gửi toàn bộ 2 GB dữ liệu qua mạng tới máy chủ HSM của KMS để KMS trực tiếp mã hóa",
+        "KMS sinh ra một Data Key; dữ liệu 2 GB được mã hóa cục bộ bằng Plaintext Data Key, sau đó chỉ bản Data Key được mã hóa bằng KMS Key (không bao giờ rời HSM) và lưu kèm với dữ liệu đã mã hóa",
+        "KMS gửi khóa chính (KMS Key / CMK) dạng văn bản thuần về máy chủ EC2 để lưu trữ cục bộ"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "KMS giới hạn trực tiếp payload mã hóa là 4 KB. Envelope Encryption giúp mã hóa dữ liệu lớn cực nhanh bằng Data Key cục bộ mà vẫn bảo vệ khóa gốc tuyệt đối an toàn bên trong phần cứng HSM của KMS.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 70,
+      "question": "Sự khác biệt thực tế quan trọng nhất giữa **AWS Secrets Manager** và **AWS Systems Manager (SSM) Parameter Store (Standard Tier)** là gì?",
+      "options": [
+        "Parameter Store chỉ lưu được số nguyên, không lưu được chuỗi văn bản",
+        "Secrets Manager chỉ dùng được cho mật khẩu tài khoản Root AWS",
+        "Parameter Store không thể mã hóa dữ liệu bằng AWS KMS",
+        "Secrets Manager có tính phí theo secret nhưng hỗ trợ sẵn **Automatic Secret Rotation** (tự động xoay vòng mật khẩu RDS/Redshift bằng Lambda); Parameter Store Standard miễn phí và phù hợp lưu cấu hình/secret ít xoay vòng"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "Cả hai đều hỗ trợ mã hóa KMS SecureString. Điểm ăn tiền của Secrets Manager là tính năng Automatic Rotation tích hợp sâu với RDS/Aurora/DocumentDB và khả năng replicate secret đa Region, trong khi SSM Parameter Store Standard hoàn toàn miễn phí.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 71,
+      "question": "Dịch vụ bảo mật nào giúp chặn các cuộc tấn công ứng dụng Web theo danh sách OWASP Top 10 (SQL Injection, Cross-Site Scripting - XSS) và giới hạn tốc độ truy cập (Rate Limiting) từ các bot độc hại tại tầng Layer 7?",
+      "options": [
+        "VPC Peering",
+        "AWS KMS",
+        "Network ACL (NACL)",
+        "Web Application Firewall (AWS WAF / Google Cloud Armor / Azure WAF)"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "WAF kiểm tra sâu nội dung HTTP request ở Layer 7 (URI, headers, body) để lọc SQLi, XSS, bot traffic và thực thi Rate-based Rules (chặn IP gửi quá X request trong 5 phút) khi gắn vào ALB, CloudFront hoặc API Gateway.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 72,
+      "question": "Trong một cụm Amazon EKS (hoặc GKE), tại sao bạn nên dùng **IRSA / EKS Pod Identity** (hoặc **GKE Workload Identity**) thay vì gán thẳng các quyền truy cập S3, DynamoDB, SQS vào IAM Role của EC2 Worker Node?",
+      "options": [
+        "Vì nếu gán quyền vào Node Role, MỌI Pod chạy trên Node đó đều thừa hưởng chung toàn bộ quyền (vi phạm Least Privilege); Pod Identity cô lập quyền IAM riêng biệt cho từng Kubernetes ServiceAccount",
+        "Vì Pod Identity giúp giảm độ trễ mạng xuống còn 0 ms",
+        "Vì Worker Node không thể chạy nhiều hơn 1 Pod nếu gắn IAM Role",
+        "Vì AWS không cho phép EC2 Worker Node có Instance Profile"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Gán quyền ứng dụng lên Node Role khiến một Pod frontend bị xâm nhập có thể truy cập luôn S3/DB của Pod payment nằm cùng Node. IRSA / EKS Pod Identity / GKE Workload Identity gắn danh tính Cloud IAM trực tiếp vào từng Pod/ServiceAccount theo đúng nguyên tắc Least Privilege.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 73,
+      "question": "Trong môi trường doanh nghiệp dùng AWS Organizations quản lý 50 AWS Account, quản trị viên muốn áp dụng quy tắc cứng ngăn chặn MỌI tài khoản thành viên (kể cả người có quyền AdministratorAccess trong tài khoản đó) không được phép tắt CloudTrail hoặc triển khai tài nguyên ngoài Region `ap-southeast-1`. Công cụ nào thực thi rào chắn (guardrail) này?",
+      "options": [
+        "Service Control Policies (SCP)",
+        "IAM Group Policy",
+        "Security Group Outbound Rule",
+        "Amazon GuardDuty"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Service Control Policies (SCP) ở cấp AWS Organizations đặt ranh giới quyền tối đa cho toàn bộ tài khoản thành viên (OU/Account). Ngay cả user có `AdministratorAccess` hay Root của member account cũng không thể vượt qua rào chắn của SCP.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 74,
+      "question": "Hành động bảo mật đầu tiên bắt buộc phải thực hiện đối với **AWS Root User** ngay sau khi khởi tạo một tài khoản AWS mới là gì?",
+      "options": [
+        "Gắn Root User vào một IAM Group tên là `Developers`",
+        "Bật xác thực đa yếu tố (MFA), không tạo Access Key cho Root User và tạo tài khoản quản trị riêng (hoặc dùng IAM Identity Center) cho công việc hằng ngày",
+        "Xóa hoàn toàn Root User khỏi hệ thống AWS",
+        "Tạo cặp Access Key cho Root User và chia sẻ cho toàn bộ nhóm DevOps"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Root User có toàn quyền tuyệt đối và không thể xóa, cũng không bị giới hạn bởi IAM Policy trong tài khoản. Bắt buộc phải bật MFA, xóa/không tạo Root Access Key và cất giữ chỉ dùng cho các thao tác tối mật hiếm gặp.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 75,
+      "question": "Dịch vụ **Amazon GuardDuty** (tương tự GCP Security Command Center / Microsoft Defender for Cloud) thực hiện vai trò bảo mật nào trong hệ thống Cloud?",
+      "options": [
+        "Tự động sao lưu ổ đĩa EBS theo lịch trình hằng ngày",
+        "Quản lý vòng đời và gia hạn chứng chỉ SSL/TLS cho tên miền",
+        "Thay thế Security Group để đóng mở cổng mạng theo thời gian thực",
+        "Phát hiện mối đe dọa liên tục (Threat Detection) bằng cách phân tích CloudTrail, VPC Flow Logs, DNS Logs và EKS Audit Logs nhằm cảnh báo hành vi bất thường như đào tiền ảo, đánh cắp IAM key hay kết nối tới C2 server"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "GuardDuty là dịch vụ phát hiện xâm nhập/đe dọa thông minh không cần cài agent: nó tự động phân tích luồng dữ liệu nền của AWS (CloudTrail, Flow Logs, DNS, S3, EKS) bằng Threat Intelligence và Machine Learning.",
+      "category": "Storage & CDN"
+    },
+    {
+      "id": 76,
+      "question": "Một IAM Policy dùng trong **Permission Boundary** gắn cho vai trò tạo bởi đội ngũ Developer chỉ cho phép thao tác trên `s3:*` và `dynamodb:*`. Nếu một Developer trong nhóm đó cố gắng tạo một IAM Role mới có đính kèm chính sách `AdministratorAccess` (`*:*`) kèm Permission Boundary này, quyền thực hiệu (effective permissions) của Role mới sẽ là gì?",
+      "options": [
+        "Tự động vô hiệu hóa Permission Boundary sau 1 giờ",
+        "Chỉ có quyền giao nhau (intersection) giữa Identity Policy và Permission Boundary — tức chỉ được thao tác trên `s3:*` và `dynamodb:*`, chặn đứng leo thang đặc quyền (Privilege Escalation)",
+        "Có toàn quyền Administrator trên toàn tài khoản AWS",
+        "Không có bất kỳ quyền nào trên cả S3 lẫn DynamoDB"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "Permission Boundary không tự cấp quyền mà định nghĩa giới hạn trần (maximum permissions). Quyền thực thi hiệu lực là phần giao giữa Identity-based Policy và Permission Boundary, giúp phân quyền tạo Role cho Developer mà không sợ họ tự leo thang lên Admin.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 77,
+      "question": "AWS Shield Standard và AWS Shield Advanced có chức năng cốt lõi là gì?",
+      "options": [
+        "Kiểm tra lỗ hổng thư viện mã nguồn mở trong Docker image",
+        "Bảo vệ hạ tầng chống lại các cuộc tấn công từ chối dịch vụ phân tán (DDoS) ở tầng L3/L4 (Standard miễn phí mặc định) và nâng cao L7 kèm bảo vệ chi phí mở rộng (Cost Protection) & đội phản ứng 24/7 SRT (Advanced)",
+        "Mã hóa dữ liệu lưu trữ trên ổ đĩa EBS và S3",
+        "Quản lý đăng nhập một lần (SSO) cho nhân viên doanh nghiệp"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "AWS Shield Standard được bật tự động miễn phí bảo vệ chống các tấn công DDoS phổ biến (SYN flood, UDP reflection). Shield Advanced bổ sung bảo vệ L7 nâng cao, hỗ trợ trực tiếp từ AWS Shield Response Team (SRT) và hoàn tiền hóa đơn tăng đột biến do bị tấn công DDoS.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 78,
+      "question": "Mục đích chính và cơ chế sao chép dữ liệu của **Amazon RDS Multi-AZ** so với **Amazon RDS Read Replicas** là gì?",
+      "options": [
+        "Cả Multi-AZ và Read Replicas đều cho phép ứng dụng ghi dữ liệu đồng thời vào nhiều node ở cùng một thời điểm",
+        "Multi-AZ dùng Synchronous Replication phục vụ High Availability & tự động failover (Standby không nhận truy vấn đọc); Read Replicas dùng Asynchronous Replication để mở rộng năng lực đọc (Read Scaling) và có thể đặt Cross-Region",
+        "Multi-AZ dùng Asynchronous Replication để chia tải đọc; Read Replicas dùng Synchronous Replication để failover tức thì",
+        "Multi-AZ chỉ hoạt động với cơ sở dữ liệu NoSQL DynamoDB"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Đây là kiến thức nền tảng cực kỳ quan trọng: RDS Multi-AZ = HA (đồng bộ synchronous, automatic failover qua DNS endpoint, standby ẩn không đọc được). Read Replicas = Performance/Read scaling (bất đồng bộ asynchronous, có endpoint riêng để ứng dụng đọc).",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 79,
+      "question": "Một kỹ sư vô tình chạy lệnh `DROP TABLE orders;` trên cơ sở dữ liệu production **RDS PostgreSQL đã bật Multi-AZ**. Điều gì xảy ra với bản Standby và cách khôi phục dữ liệu đúng là gì?",
+      "options": [
+        "Bản Standby tự động chặn lệnh `DROP TABLE` và giữ nguyên dữ liệu cũ",
+        "Chỉ cần khởi động lại (Reboot with Failover) RDS là bảng `orders` quay trở lại",
+        "Multi-AZ tự động gửi email xác nhận trước khi thực thi lệnh DDL",
+        "Lệnh `DROP TABLE` được đồng bộ tức thì sang bản Standby khiến cả hai đều mất bảng; phải khôi phục bằng **Point-in-Time Recovery (PITR)** về thời điểm ngay trước khi chạy lệnh"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "High Availability (Multi-AZ) bảo vệ khỏi hỏng hạ tầng/AZ, KHÔNG bảo vệ khỏi lỗi con người hay lỗi logic ứng dụng vì mọi giao dịch ghi đều được replicate đồng bộ. Backup tự động + Transaction Logs (PITR) mới là cứu cánh trong trường hợp xóa nhầm.",
+      "category": "Databases & DR"
+    },
+    {
+      "id": 80,
+      "question": "Trong hoạch định Disaster Recovery (DR), **RPO (Recovery Point Objective)** và **RTO (Recovery Time Objective)** lần lượt đo lường điều gì?",
+      "options": [
+        "RPO và RTO đều đo độ trễ trung bình của truy vấn SQL trong giờ cao điểm",
+        "RPO là lượng dữ liệu tối đa chấp nhận bị mất (tính theo thời gian kể từ bản backup/replication cuối); RTO là thời gian ngừng hoạt động tối đa cho phép để khôi phục xong dịch vụ",
+        "RPO là chi phí tối đa cho hệ thống dự phòng; RTO là số lượng kỹ sư trực sự cố",
+        "RPO là thời gian tối đa hệ thống được phép ngừng chạy; RTO là số lượng bản sao lưu tối thiểu trên S3"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Mẹo nhớ nhanh: **RPO (Point)** = mất dữ liệu tối đa bao nhiêu phút/giờ về quá khứ (liên quan tần suất backup/replication). **RTO (Time)** = thời gian chờ tối đa để hệ thống sống lại (liên quan mức độ sẵn sàng của hạ tầng DR).",
+      "category": "Databases & DR"
+    },
+    {
+      "id": 81,
+      "question": "So sánh 4 chiến lược Disaster Recovery trên Cloud, chiến lược **Pilot Light** khác với **Warm Standby** ở điểm cốt lõi nào?",
+      "options": [
+        "Pilot Light lưu dữ liệu trên băng từ vật lý, còn Warm Standby lưu trên S3",
+        "Trong Pilot Light, chỉ các thành phần dữ liệu cốt lõi (DB replication) chạy liên tục còn tầng compute/app tắt hoàn toàn (chỉ boot khi có sự cố); trong Warm Standby, một bản thu nhỏ hoàn chỉnh của cả DB lẫn app server chạy liên tục ở DR và chỉ cần scale out khi failover",
+        "Warm Standby có chi phí thấp hơn và RTO dài hơn Pilot Light",
+        "Pilot Light chạy 100% tải production ở cả 2 Region, còn Warm Standby tắt toàn bộ database ở DR Region"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Pilot Light tiết kiệm chi phí compute hơn nhưng RTO lâu hơn (phải khởi tạo app servers từ AMI/IaC). Warm Standby tốn thêm chi phí chạy phiên bản thu nhỏ 24/7 ở DR Region nhưng luôn sẵn sàng nhận traffic và đạt RTO nhanh hơn (vài phút).",
+      "category": "Databases & DR"
+    },
+    {
+      "id": 82,
+      "question": "Một hệ thống ngân hàng lõi yêu cầu **RPO ≈ 0 và RTO ≈ 0** ngay cả khi toàn bộ một Cloud Region ngừng hoạt động. Chiến lược DR nào đáp ứng yêu cầu khắc nghiệt này?",
+      "options": [
+        "Pilot Light với bản snapshot hằng giờ",
+        "Backup & Restore định kỳ mỗi đêm sang S3 Cross-Region",
+        "RDS Multi-AZ trong phạm vi một Region duy nhất",
+        "Multi-Site Active-Active (chạy đồng thời ở nhiều Region với Aurora Global Database / DynamoDB Global Tables / Cloud Spanner và định tuyến DNS/Global LB)"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Chỉ có Multi-Site Active-Active (hoặc kiến trúc toàn cầu như Cloud Spanner / DynamoDB Global Tables) mới cung cấp khả năng phục vụ liên tục không gián đoạn khi mất cả một Region. RDS Multi-AZ chỉ bảo vệ khi mất 1 AZ trong cùng Region.",
+      "category": "Databases & DR"
+    },
+    {
+      "id": 83,
+      "question": "Khi thiết kế bảng trên **Amazon DynamoDB**, tại sao việc chọn Partition Key có độ phân tán thấp (ví dụ trường `order_status` chỉ có 3 giá trị: `PENDING`, `PAID`, `CANCELLED`) lại là lỗi thiết kế nghiêm trọng?",
+      "options": [
+        "Vì nó làm tăng chi phí lưu trữ lên gấp 100 lần",
+        "Vì DynamoDB không hỗ trợ kiểu dữ liệu chuỗi (String) cho Partition Key",
+        "Vì lưu lượng đọc/ghi sẽ dồn cục bộ vào rất ít phân vùng vật lý, gây hiện tượng **Hot Partition** và dẫn đến lỗi giới hạn thông lượng (`ProvisionedThroughputExceededException` / Throttling)",
+        "Vì DynamoDB tự động xóa các bản ghi có trùng giá trị Partition Key"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "DynamoDB dùng hàm băm (hash) trên Partition Key để phân bố dữ liệu và thông lượng (WCU/RCU) đều qua các phân vùng vật lý. Chọn key có độ phân tán cao (high cardinality như `order_id` hoặc `user_id`) giúp tránh Hot Partition.",
+      "category": "Databases & DR"
+    },
+    {
+      "id": 84,
+      "question": "Trong mô hình bộ nhớ đệm **Cache-Aside (Lazy Loading)** sử dụng Amazon ElastiCache (Redis/Valkey) đặt trước RDS, luồng xử lý khi xảy ra **Cache Miss** diễn ra theo trình tự nào?",
+      "options": [
+        "ElastiCache tự động chạy câu lệnh SQL trực tiếp vào RDS để lấy dữ liệu rồi trả về cho ứng dụng",
+        "RDS tự động đẩy toàn bộ bảng dữ liệu vào Redis mỗi khi có người dùng truy cập",
+        "Ứng dụng kiểm tra Redis (không thấy) → Ứng dụng truy vấn dữ liệu từ RDS → Ứng dụng ghi dữ liệu đó vào Redis kèm thời gian hết hạn (TTL) → Trả kết quả cho người dùng",
+        "Ứng dụng trả về lỗi HTTP 404 cho người dùng và chờ cronjob cập nhật cache"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Với Cache-Aside, mã nguồn ứng dụng điều phối cả cache và DB: chỉ những dữ liệu thực sự được yêu cầu mới được nạp vào Redis (lazy loading), kèm TTL để tránh dữ liệu quá cũ (stale data).",
+      "category": "Databases & DR"
+    },
+    {
+      "id": 85,
+      "question": "Một hệ thống dùng hàng trăm hàm **AWS Lambda** chạy đồng thời kết nối trực tiếp vào **Amazon RDS PostgreSQL**. Khi lưu lượng tăng đột biến, ứng dụng liên tục gặp lỗi `FATAL: sorry, too many clients already` và CPU database tăng vọt dù lượng truy vấn thực tế không quá lớn. Giải pháp kiến trúc chuẩn trên AWS là gì?",
+      "options": [
+        "Tắt hoàn toàn mật khẩu và mã hóa TLS trên RDS",
+        "Đặt **Amazon RDS Proxy** ở giữa Lambda và RDS để gom và tái sử dụng connection pool, đồng thời giảm thời gian failover",
+        "Chuyển toàn bộ hàm Lambda ra chạy ở Public Subnet",
+        "Tăng timeout của hàm AWS Lambda lên tối đa 15 phút"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "Lambda mở kết nối mới theo mỗi execution environment song song, rất dễ làm cạn giới hạn `max_connections` của PostgreSQL/MySQL và đốt CPU tạo kết nối. Amazon RDS Proxy quản lý connection pooling ở giữa, tái sử dụng kết nối hiệu quả và còn rút ngắn failover time tới ~66%.",
+      "category": "Compute & Serverless"
+    },
+    {
+      "id": 86,
+      "question": "Kiến trúc lưu trữ của **Amazon Aurora** khác biệt căn bản so với RDS truyền thống (dựa trên EBS) ở điểm nào giúp nó đạt độ bền và tốc độ khôi phục vượt trội?",
+      "options": [
+        "Aurora yêu cầu người dùng tự gắn thủ công 6 ổ EBS gp3 và cấu hình RAID-5",
+        "Aurora chỉ lưu trữ 1 bản sao duy nhất để đạt tốc độ ghi cao nhất",
+        "Aurora lưu toàn bộ cơ sở dữ liệu vào bộ nhớ RAM của máy chủ EC2 mà không ghi ra ổ đĩa",
+        "Aurora tách rời tầng Compute và tầng Storage phân tán; dữ liệu tự động được nhân bản thành **6 bản sao qua 3 Availability Zones** (quorum ghi 4/6, đọc 3/6) và tự động mở rộng dung lượng theo từng khối 10 GB lên tới 128 TiB"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Tầng lưu trữ phân tán tự phục hồi (self-healing) của Aurora duy trì 6 bản sao trên 3 AZ, chịu được mất 2 bản sao mà vẫn ghi bình thường và mất 3 bản sao mà vẫn đọc bình thường; các Aurora Replicas dùng chung storage volume nên replication lag chỉ tính bằng millisecond (< 100ms).",
+      "category": "Storage & CDN"
+    },
+    {
+      "id": 87,
+      "question": "Hiện tượng **Cache Stampede (Thundering Herd)** xảy ra trên ElastiCache Redis khi một khóa cực nóng (ví dụ trang chủ sự kiện Flash Sale) vừa hết hạn TTL khiến hàng nghìn request đồng loạt bị Cache Miss và dội thẳng xuống làm sập Database. Kỹ thuật nào sau đây giúp phòng tránh hiệu quả?",
+      "options": [
+        "Tắt hoàn toàn ElastiCache trong giờ cao điểm Flash Sale",
+        "Đặt TTL = 1 giây cho mọi khóa trong Redis",
+        "Chuyển toàn bộ dữ liệu Redis sang lưu trên S3 Glacier",
+        "Áp dụng kết hợp **TTL có nhiễu ngẫu nhiên (Jitter)**, cơ chế khóa đơn luồng (**Singleflight / Distributed Mutex** để chỉ 1 request đi đọc DB và điền lại cache), hoặc làm mới sớm trước khi hết hạn (Probabilistic Early Expiration)"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Cache Stampede là lỗi kinh điển ở hệ thống tải cao. Dùng Singleflight/Mutex (chỉ cho 1 worker truy vấn DB để tái tạo cache, các request còn lại chờ hoặc đọc tạm stale value) kết hợp Jitter TTL ngăn chặn việc nhiều khóa hết hạn cùng lúc.",
+      "category": "Databases & DR"
+    },
+    {
+      "id": 88,
+      "question": "Với hệ thống thương mại điện tử có lưu lượng cực kỳ khó đoán (có thể bằng 0 vào ban đêm nhưng tăng gấp 50 lần trong vài phút khi livestream), chế độ tính công suất (Capacity Mode) nào trên **Amazon DynamoDB** phù hợp nhất để tránh lỗi throttling mà không phải trả tiền thừa lúc nhàn rỗi?",
+      "options": [
+        "On-Demand Capacity Mode (tự động mở rộng tức thì và chỉ trả tiền theo từng request đọc/ghi thực tế)",
+        "Provisioned Mode cố định cứng 50 RCU/WCU không bật Auto Scaling",
+        "Chạy DynamoDB trên Spot Instance",
+        "Reserved Capacity 3 năm cho mức tải đỉnh"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "DynamoDB On-Demand không cần dự báo trước dung lượng đọc/ghi (RCU/WCU), tự động co giãn tức thì theo tải đột biến và chỉ tính phí đúng số lượng request thực sự phát sinh.",
+      "category": "Databases & DR"
+    },
+    {
+      "id": 89,
+      "question": "Trên Google Cloud, dịch vụ cơ sở dữ liệu quan hệ nào cung cấp khả năng **Horizontal Scaling** toàn cầu (multi-region) đồng thời vẫn đảm bảo tính nhất quán mạnh (**External Consistency / ACID**) nhờ đồng hồ nguyên tử TrueTime?",
+      "options": [
+        "Cloud Spanner",
+        "Cloud Memorystore",
+        "Cloud SQL for MySQL",
+        "Cloud Firestore"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Google Cloud Spanner là cơ sở dữ liệu quan hệ phân tán toàn cầu nổi tiếng của Google, kết hợp được cả chuẩn SQL/ACID mạnh (nhờ TrueTime) lẫn khả năng scale ngang không giới hạn và SLA lên tới 99.999%.",
+      "category": "Databases & DR"
+    },
+    {
+      "id": 90,
+      "question": "6 trụ cột (Pillars) của **AWS Well-Architected Framework** bao gồm những yếu tố nào?",
+      "options": [
+        "Operational Excellence, Security, Reliability, Performance Efficiency, Cost Optimization và Sustainability",
+        "Networking, Compute, Storage, Database, Machine Learning và Billing",
+        "GitOps, DevSecOps, FinOps, MLOps, AIOps và DataOps",
+        "IaaS, PaaS, SaaS, FaaS, Hybrid Cloud và Multi-Cloud"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "AWS Well-Architected Framework gồm 6 trụ cột: Vận hành xuất sắc (Operational Excellence), Bảo mật (Security), Độ tin cậy (Reliability), Hiệu năng (Performance Efficiency), Tối ưu chi phí (Cost Optimization) và Bền vững (Sustainability — trụ cột thứ 6 được bổ sung năm 2021).",
+      "category": "Well-Architected & FinOps"
+    },
+    {
+      "id": 91,
+      "question": "Phân biệt rõ vai trò giữa **Amazon CloudWatch** và **AWS CloudTrail** trong vận hành và bảo mật hệ thống AWS?",
+      "options": [
+        "CloudWatch chuyên về giám sát hiệu năng, thu thập metrics, application logs và đặt cảnh báo (Alarms); CloudTrail chuyên về kiểm toán (Audit), ghi nhận mọi lệnh gọi API (ai làm gì, lúc nào, từ IP nào) trên tài khoản AWS",
+        "Cả hai đều có chức năng giống hệt nhau nên chỉ cần bật một trong hai",
+        "CloudWatch ghi nhật ký kiểm toán ai đã gọi API AWS; CloudTrail thu thập chỉ số CPU và RAM của EC2",
+        "CloudWatch chỉ hoạt động trên Windows, còn CloudTrail chỉ hoạt động trên Linux"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Mẹo nhớ chuẩn SRE: **CloudWatch = Monitoring & Observability** (hệ thống đang chạy nhanh hay chậm, lỗi gì?); **CloudTrail = Governance & Auditing** (ai vừa xóa S3 bucket hoặc sửa Security Group lúc 3 giờ sáng?).",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 92,
+      "question": "Trong khi CloudTrail cho biết 'ai đã thực hiện lệnh thay đổi', dịch vụ AWS nào theo dõi liên tục lịch sử trạng thái cấu hình tài nguyên theo thời gian và tự động đánh giá sự tuân thủ (ví dụ: cảnh báo hoặc tự đóng ngay khi có Security Group nào mở cổng 22 cho `0.0.0.0/0`)?",
+      "options": [
+        "AWS Elastic Beanstalk",
+        "AWS Cost Explorer",
+        "Amazon Route 53",
+        "AWS Config"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "AWS Config ghi lại cấu hình snapshot của tài nguyên qua từng mốc thời gian (Configuration Timeline) và chạy các AWS Config Rules để phát hiện lệch chuẩn (compliance drift) và thậm chí kích hoạt Auto Remediation qua SSM Automation.",
+      "category": "VPC & Networking"
+    },
+    {
+      "id": 93,
+      "question": "Sự khác biệt cốt lõi giữa **High Availability (HA)** và **Fault Tolerance (FT)** trong kiến trúc hệ thống là gì?",
+      "options": [
+        "High Availability chấp nhận thời gian gián đoạn rất nhỏ khi failover (ví dụ 99.99% SLA), còn Fault Tolerance duy trì hoạt động liên tục không gián đoạn (zero downtime, không mất trạng thái) ngay khi thành phần bị lỗi nhờ dự phòng chủ động đồng thời",
+        "Hai khái niệm này hoàn toàn đồng nghĩa và có chi phí triển khai như nhau",
+        "High Availability chỉ dùng cho mạng, còn Fault Tolerance chỉ dùng cho ổ cứng",
+        "High Availability đảm bảo 0 giây downtime tuyệt đối, còn Fault Tolerance cho phép downtime vài giờ"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "HA tối thiểu hóa downtime thông qua phát hiện lỗi và failover nhanh (ví dụ RDS Multi-AZ mất ~60s failover). FT loại bỏ hoàn toàn thời gian gián đoạn (active redundancy) nhưng chi phí và độ phức tạp cao hơn nhiều.",
+      "category": "Databases & DR"
+    },
+    {
+      "id": 94,
+      "question": "Tại sao các tổ chức trưởng thành trên Cloud áp dụng chiến lược **Multi-Account** (tách riêng tài khoản Dev, Staging, Production, Shared Services, Security/Log Archive bằng AWS Organizations hoặc GCP Folders/Projects) thay vì đặt tất cả vào chung một tài khoản duy nhất?",
+      "options": [
+        "Để cô lập bán kính ảnh hưởng (**Blast Radius**) khi xảy ra sự cố bảo mật hoặc thao tác nhầm, tách biệt giới hạn API Quota, phân định rõ hóa đơn chi phí và bảo vệ kho Audit Log bất biến",
+        "Để tránh phải cấu hình IAM Roles và VPC",
+        "Vì tách tài khoản giúp miễn phí toàn bộ phí truyền dữ liệu giữa các Region",
+        "Vì AWS chỉ cho phép tạo tối đa 5 máy ảo EC2 trong một tài khoản"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Chiến lược Multi-Account (AWS Landing Zone / Control Tower) là chuẩn mực doanh nghiệp: nếu môi trường Dev bị lộ khóa hoặc ai đó chạy nhầm `terraform destroy`, môi trường Production và tài khoản Log Archive chứa CloudTrail vẫn hoàn toàn an toàn.",
+      "category": "Well-Architected & FinOps"
+    },
+    {
+      "id": 95,
+      "question": "Trong thực hành **FinOps** trên Cloud, hành động nền tảng đầu tiên cần làm để phân bổ và minh bạch hóa chi phí chính xác cho từng phòng ban, sản phẩm và môi trường (`dev`/`prod`) là gì?",
+      "options": [
+        "Xóa toàn bộ log ứng dụng để không tốn dung lượng",
+        "Thiết lập chiến lược gắn thẻ chuẩn hóa (**Cost Allocation Tags** / Labels như `env`, `team`, `service`, `cost-center`) bắt buộc qua IaC và kích hoạt trong hệ thống Billing",
+        "Chuyển toàn bộ cơ sở dữ liệu sang chạy trên Spot Instances",
+        "Tắt toàn bộ tính năng Auto Scaling trên môi trường Production"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Không thể tối ưu những gì không đo được (giai đoạn Inform của FinOps). Cost Allocation Tags (AWS) / Labels (GCP) / Tags (Azure) kết hợp chính sách bắt buộc trong Terraform/CI giúp trả lời chính xác đội nào, dịch vụ nào đang tiêu tốn bao nhiêu tiền.",
+      "category": "Well-Architected & FinOps"
+    },
+    {
+      "id": 96,
+      "question": "Khi kiểm toán FinOps cho một tài khoản AWS đã chạy 2 năm, những nguồn lãng phí tài nguyên 'Zombie' nào sau đây thường xuyên phát sinh chi phí âm thầm dù không phục vụ bất kỳ người dùng nào?",
+      "options": [
+        "Các VPC Gateway Endpoint trỏ tới Amazon S3",
+        "Các ổ EBS ở trạng thái `available` (không gắn vào EC2 nào), Elastic IP cấp phát nhưng không gắn vào instance đang chạy, NAT Gateway nhàn rỗi và CloudWatch Log Groups đặt `Never Expire`",
+        "Các IAM Role đã tạo nhưng không được gọi trong 6 tháng",
+        "Các Security Group trống không gắn vào EC2 nào"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Security Group, IAM Role và S3 Gateway Endpoint đều miễn phí. Ngược lại, Unattached EBS volumes, Unassociated Elastic IPs, Idle NAT Gateways/Load Balancers, EBS Snapshots cũ và CloudWatch Logs không đặt retention là những thủ phạm 'đốt tiền' âm thầm phổ biến nhất.",
+      "category": "IAM & Security"
+    },
+    {
+      "id": 97,
+      "question": "Mức SLA **99.99%** ('Four Nines') tương đương với thời gian gián đoạn (downtime) tối đa xấp xỉ bao lâu trong vòng một năm?",
+      "options": [
+        "Khoảng 5 phút 15 giây",
+        "Khoảng 3.65 ngày",
+        "Khoảng 8 giờ 46 phút",
+        "Khoảng 52 phút 36 giây"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Một năm có 525,600 phút. 0.01% của 525,600 phút = 52.56 phút (~52 phút 36 giây). (Tham khảo: 99.9% ≈ 8.76 giờ/năm; 99.99% ≈ 52.6 phút/năm; 99.999% ≈ 5.26 phút/năm).",
+      "category": "Well-Architected Framework, Obse"
+    },
+    {
+      "id": 98,
+      "question": "Một cụm microservices triển khai trên AWS EKS trải đều trên 3 AZ. Mỗi ngày các pod gọi gRPC chéo giữa các dịch vụ với lưu lượng hàng chục TB và hóa đơn **Regional Data Transfer (Cross-AZ)** bất ngờ chiếm tới 35% tổng hóa đơn AWS. Kỹ thuật tối ưu mạng nào trên Kubernetes/Cloud giúp cắt giảm mạnh khoản chi phí này mà vẫn giữ High Availability?",
+      "options": [
+        "Bật NAT Gateway cho tất cả lưu lượng giao tiếp giữa các Pod",
+        "Bật **Topology Aware Routing** (trước đây là Topology Aware Hints) trên Kubernetes Service hoặc Locality-Weighted Load Balancing trên Service Mesh (Istio/Envoy) để ưu tiên giữ lưu lượng nội bộ trong cùng AZ khi các pod cùng AZ khỏe mạnh",
+        "Thay thế gRPC bằng giao thức HTTP/1.0 không nén",
+        "Gom toàn bộ cụm EKS về chạy trong đúng 1 Availability Zone duy nhất"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "Lưu lượng giữa các AZ trong cùng Region bị tính phí (~$0.01/GB mỗi chiều, tức ~$0.02/GB khứ hồi). Topology Aware Routing / Istio Locality Load Balancing giữ giao tiếp pod-to-pod ở cùng AZ (miễn phí và giảm latency), chỉ định tuyến sang AZ khác khi AZ cục bộ gặp lỗi hoặc quá tải.",
+      "category": "Load Balancing & DNS"
+    },
+    {
+      "id": 99,
+      "question": "Trong thiết kế hệ thống phân tán chịu lỗi (Reliability Pillar), tại sao bạn nên chèn hàng đợi tin nhắn (**Amazon SQS**, **Google Pub/Sub**, **Azure Service Bus**) giữa dịch vụ nhận đơn hàng (Order API) và dịch vụ tạo hóa đơn PDF/gửi email?",
+      "options": [
+        "Để tăng độ trễ phản hồi API giúp người dùng có thời gian suy nghĩ lại",
+        "Vì SQS giúp loại bỏ hoàn toàn nhu cầu dùng cơ sở dữ liệu quan hệ",
+        "Để tách rời phụ thuộc đồng bộ (**Loose Coupling / Decoupling**): hấp thụ đỉnh tải đột biến, cho phép API phản hồi nhanh và đảm bảo công việc không bị mất ngay cả khi dịch vụ hóa đơn đang tạm ngừng bảo trì hoặc gặp lỗi (kết hợp Dead-Letter Queue)",
+        "Vì các dịch vụ Cloud không cho phép gọi HTTP trực tiếp giữa hai microservice trong cùng VPC"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "Asynchronous decoupling bằng Queue/Event Bus ngăn chặn hiệu ứng domino (cascading failure): Order API chỉ cần đẩy message vào SQS và trả 202 Accepted ngay; Worker xử lý theo tốc độ của nó, tự retry nếu lỗi và chuyển message lỗi lặp lại sang Dead-Letter Queue (DLQ) để điều tra.",
+      "category": "Well-Architected Framework, Obse"
+    },
+    {
+      "id": 100,
+      "question": "Một công ty FinTech muốn đánh giá hiệu quả thực sự của kỷ luật **FinOps** khi lưu lượng người dùng tăng 300% kéo theo tổng hóa đơn Cloud tăng 120%. Chỉ số cốt lõi nào phản ánh chính xác nhất năng lực tối ưu chi phí theo giá trị kinh doanh?",
+      "options": [
+        "Tỷ lệ phần trăm nhân viên có chứng chỉ AWS Solutions Architect",
+        "**Unit Economics (Chi phí đơn vị)** — ví dụ: Chi phí Cloud trên mỗi 1.000 giao dịch thành công hoặc mỗi người dùng hoạt động hàng tháng (giảm đáng kể dù tổng hóa đơn tăng nhờ tăng trưởng quy mô)",
+        "Tổng số lượng máy ảo EC2 đang chạy trong tài khoản Production",
+        "Chỉ nhìn vào tổng hóa đơn Cloud tuyệt đối hàng tháng (cứ tăng là thất bại)"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "FinOps trưởng thành không chỉ cắt giảm chi phí mù quáng mà gắn chi tiêu Cloud với giá trị doanh thu thông qua Unit Economics (Cost per Transaction, Cost per Active User). Khi doanh thu/tải tăng 300% mà chi phí chỉ tăng 120%, chi phí đơn vị đã giảm mạnh và biên lợi nhuận gộp (Gross Margin) tăng lên rõ rệt.",
+      "category": "Well-Architected & FinOps"
+    }
+  ]
+}

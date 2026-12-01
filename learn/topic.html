@@ -1,0 +1,85 @@
+---
+permalink: /learn/topic/
+title: Chủ đề học DevOps | MinhNG
+---
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ page.title }}</title>
+  <meta name="description" content="Lí thuyết chi tiết và 100 câu hỏi trắc nghiệm DevOps kèm giải thích chuyên sâu.">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="{{ site.baseurl }}/learn/css/learn.css">
+  <script>
+    window.LEARN_BASE_URL = "{{ site.baseurl }}";
+  </script>
+</head>
+<body>
+  <div class="notion-app">
+    <!-- Left Notion Sidebar -->
+    <aside class="notion-sidebar" id="notion-sidebar-mount" aria-label="Điều hướng chủ đề DevOps"></aside>
+    <div class="sidebar-backdrop"></div>
+
+    <!-- Main Workspace -->
+    <div class="notion-main">
+      <header class="notion-topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" type="button" data-sidebar-toggle title="Đóng/mở thanh bên" aria-label="Đóng/mở thanh bên">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <nav class="breadcrumbs" aria-label="Breadcrumb">
+            <a href="{{ site.baseurl }}/">minhng.id.vn</a>
+            <span class="sep">/</span>
+            <a href="{{ site.baseurl }}/learn/">DevOps Learn</a>
+            <span class="sep">/</span>
+            <span class="current" id="breadcrumb-current">Đang tải...</span>
+          </nav>
+        </div>
+
+        <div class="topbar-right">
+          <a class="pill-btn" href="{{ site.baseurl }}/learn/">
+            <i class="fa-solid fa-map"></i>
+            <span>Roadmap</span>
+          </a>
+          <button class="pill-btn" type="button" onclick="window.openQuickSearch && window.openQuickSearch()">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <span class="kbd-hint">Ctrl K</span>
+          </button>
+          <button class="icon-btn" type="button" data-theme-toggle title="Đổi giao diện Sáng/Tối" aria-label="Đổi giao diện Sáng/Tối">
+            <i class="fa-regular fa-moon"></i>
+          </button>
+        </div>
+      </header>
+
+      <main class="notion-page">
+        <div class="loading-state" id="topic-loading">
+          <i class="fa-solid fa-circle-notch fa-spin" style="font-size:1.6rem;margin-bottom:10px;display:block;"></i>
+          Đang tải lí thuyết và bộ 100 câu hỏi trắc nghiệm...
+        </div>
+
+        <div id="topic-workspace" style="display:none;">
+          <section class="page-hero" id="topic-hero"></section>
+
+          <div class="view-tabs" role="tablist" aria-label="Nội dung chủ đề">
+            <button class="view-tab active" type="button" data-topic-tab="theory" role="tab">
+              📖 Lí thuyết chi tiết <span class="notion-tag" id="tab-theory-count" style="margin-left:4px;">0/8</span>
+            </button>
+            <button class="view-tab" type="button" data-topic-tab="quiz" role="tab">
+              ✍️ Luyện tập trắc nghiệm <span class="notion-tag blue" id="tab-quiz-count" style="margin-left:4px;">100 câu</span>
+            </button>
+          </div>
+
+          <section id="theory-tab-content"></section>
+          <section id="quiz-tab-content" style="display:none;"></section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="{{ site.baseurl }}/learn/js/topics-meta.js"></script>
+  <script src="{{ site.baseurl }}/learn/js/storage.js"></script>
+  <script src="{{ site.baseurl }}/learn/js/shell.js"></script>
+  <script src="{{ site.baseurl }}/learn/js/topic.js"></script>
+</body>
+</html>

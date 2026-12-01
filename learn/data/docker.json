@@ -1,0 +1,1835 @@
+{
+  "id": "docker",
+  "title": "Docker & Containerization",
+  "shortTitle": "Docker",
+  "icon": "🐳",
+  "category": "Containers",
+  "description": "Đóng gói, phân phối và chạy ứng dụng nhất quán qua Containers, Dockerfile, Multi-stage build, Networking, Volumes, Docker Compose và bảo mật container.",
+  "theory": [
+    {
+      "id": "container-architecture",
+      "title": "1. Kiến trúc Container, Linux Namespaces, cgroups & OCI",
+      "summary": "Hiểu bản chất Container không phải là máy ảo mini mà là các tiến trình Linux được cô lập bằng Namespaces, giới hạn tài nguyên bằng cgroups và vận hành qua chuỗi Docker Engine → containerd → runc theo chuẩn OCI.",
+      "content": [
+        "Khác với Virtual Machine (VM) phải chạy một Hypervisor và một hệ điều hành khách (Guest OS) hoàn chỉnh với kernel riêng cho từng máy ảo, **Container** chia sẻ trực tiếp **Linux Kernel của máy chủ host**. Nhờ loại bỏ lớp Guest OS nặng nề, một container chỉ tốn vài chục MB RAM, khởi động trong vài trăm mili-giây và đạt mật độ đóng gói ứng dụng gấp nhiều lần VM trên cùng một phần cứng.",
+        "Sự cô lập của container được xây dựng từ hai trụ cột nguyên bản của Linux Kernel: **Namespaces** và **cgroups (Control Groups)**. Namespaces cô lập những gì tiến trình có thể *nhìn thấy* (cây tiến trình riêng qua `PID`, card mạng/IP/bảng định tuyến riêng qua `NET`, hệ thống tệp riêng qua `MNT`, hostname riêng qua `UTS`, bộ nhớ chia sẻ qua `IPC`, ánh xạ UID/GID qua `USER`). Trong khi đó, **cgroups** (đặc biệt là `cgroups v2` với cây phân cấp thống nhất) giới hạn và đo lường tài nguyên tiến trình được *sử dụng* như CPU quota, bộ nhớ RAM, số lượng tiến trình tối đa (`pids.max`) và băng thông đĩa I/O.",
+        "Về kiến trúc runtime, Docker hiện đại hoạt động theo mô hình tách lớp chuẩn **OCI (Open Container Initiative)**: `docker` CLI gửi REST API đến `dockerd` (Docker Daemon); `dockerd` ủy quyền quản lý vòng đời container và image cho `containerd`; `containerd` khởi chạy một tiến trình `containerd-shim` trung gian và gọi low-level OCI runtime là **`runc`** để tạo namespaces, thiết lập cgroups và `exec` tiến trình ứng dụng. Nhờ `containerd-shim`, container vẫn tiếp tục chạy ngay cả khi `dockerd` hoặc `containerd` khởi động lại (daemonless containers)."
+      ],
+      "keyPoints": [
+        "**Shared Host Kernel**: Container chạy như tiến trình Linux thông thường trên host kernel; do đó Linux container chạy trên macOS/Windows cần một Linux VM trung gian (Docker Desktop / WSL2 / Colima).",
+        "**Linux Namespaces**: Cung cấp cô lập tầm nhìn gồm `PID`, `NET`, `MNT`, `UTS`, `IPC`, `USER` và `CGROUP` namespace.",
+        "**Control Groups (cgroups v2)**: Kiểm soát hạn mức tài nguyên (`--memory`, `--cpus`, `--pids-limit`) và kích hoạt OOM Killer khi container vượt RAM cho phép.",
+        "**Chuỗi thực thi Docker Engine**: `docker CLI` → `dockerd` → `containerd` → `containerd-shim` → `runc` (tạo container rồi thoát để shim tiếp quản stdio và exit code).",
+        "**Chuẩn OCI (Open Container Initiative)**: Chuẩn hóa 3 đặc tả cốt lõi gồm **Image Spec** (định dạng image), **Runtime Spec** (cách chạy container) và **Distribution Spec** (giao thức push/pull registry)."
+      ],
+      "table": {
+        "headers": [
+          "Tiêu chí",
+          "Container (Docker / OCI)",
+          "Virtual Machine (VM)"
+        ],
+        "rows": [
+          [
+            "Kiến trúc lõi",
+            "Chia sẻ Linux Kernel của Host, cô lập bằng Namespaces & cgroups",
+            "Chạy trên Hypervisor (KVM, ESXi) kèm Guest OS + Kernel riêng"
+          ],
+          [
+            "Thời gian khởi động",
+            "Vài trăm mili-giây đến 1–2 giây",
+            "Vài chục giây đến vài phút"
+          ],
+          [
+            "Kích thước / Overhead",
+            "Nhẹ (5 MB – vài trăm MB), overhead CPU/RAM rất thấp",
+            "Nặng (hàng GB cho Guest OS), tốn RAM cố định cho mỗi VM"
+          ],
+          [
+            "Mức độ cô lập",
+            "Mức tiến trình OS (cần hardening với seccomp, non-root, userns)",
+            "Mức phần cứng ảo hóa (cách ly kernel mạnh hơn cho multi-tenant)"
+          ],
+          [
+            "Tính tương thích OS",
+            "Phụ thuộc kernel host (Linux container chạy trên Linux kernel)",
+            "Chạy được nhiều OS khác nhau (Windows, Linux, BSD) trên cùng host"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "bash",
+        "title": "Kiểm tra runtime OCI, giới hạn cgroups và quan sát Linux Namespaces",
+        "snippet": "# Xem phiên bản dockerd, containerd và runc\ndocker version --format 'Engine: {{.Server.Version}} | Components: {{range .Server.Components}}{{.Name}}={{.Version}} {{end}}'\n\n# Chạy container với giới hạn cgroups chặt chẽ cho production\ndocker run -d --name api-server \\\n  --cpus=\"1.5\" \\\n  --memory=\"512m\" \\\n  --memory-swap=\"512m\" \\\n  --pids-limit=100 \\\n  nginx:1.27-alpine\n\n# Kiểm tra PID trên host của container và các namespaces gắn với tiến trình đó\nHOST_PID=$(docker inspect -f '{{.State.Pid}}' api-server)\nsudo lsns -p \"$HOST_PID\"\n\n# Xem cấu hình cgroups v2 thực tế của container\ncat /proc/\"$HOST_PID\"/cgroup"
+      },
+      "callout": {
+        "type": "info",
+        "title": "Container thực chất chỉ là tiến trình Linux trên Host",
+        "text": "Nếu chạy `ps aux` trên máy chủ Linux host, bạn sẽ thấy chính tiến trình `nginx` hoặc `node` bên trong container xuất hiện với một PID thực của host. Bên trong container nó là PID 1 nhờ PID Namespace, nhưng với Linux kernel đó vẫn chỉ là một tiến trình bình thường được đặt trong rào chắn namespaces và cgroups."
+      }
+    },
+    {
+      "id": "images-layers",
+      "title": "2. Docker Images, UnionFS / Overlay2, Copy-on-Write & Registries",
+      "summary": "Cơ chế lưu trữ phân tầng bất biến (Immutable Layers) của Docker Image, cách storage driver overlay2 hợp nhất filesystem qua Copy-on-Write và quản lý phiên bản bằng SHA-256 Digest.",
+      "content": [
+        "Một **Docker Image** là một gói đóng gói bất biến (immutable) bao gồm nhiều **read-only layers** xếp chồng lên nhau, kèm theo file metadata JSON mô tả biến môi trường, lệnh khởi chạy và kiến trúc CPU. Khi bạn tạo một container từ image, Docker không sao chép toàn bộ image mà chỉ gắn thêm một **thin writable layer** (tầng ghi mỏng) ở trên cùng. Nhờ đó nhiều container từ cùng một image có thể chia sẻ chung toàn bộ các tầng read-only bên dưới, tiết kiệm tối đa dung lượng đĩa và bộ nhớ Page Cache.",
+        "Trên Linux hiện đại, storage driver tiêu chuẩn là **`overlay2`** (dựa trên OverlayFS của nhân Linux). `overlay2` kết hợp các thư mục read-only của image (`lowerdir`) với thư mục ghi của container (`upperdir`) để hiển thị một hệ thống tệp thống nhất (`merged`). Khi container cần chỉnh sửa một tệp nằm sẵn ở `lowerdir`, cơ chế **Copy-on-Write (CoW)** thực hiện *copy-up*: sao chép toàn bộ tệp đó lên `upperdir` rồi mới ghi đè. Nếu container xóa tệp của tầng dưới, `overlay2` tạo một tệp **whiteout** (character device `0/0`) trong `upperdir` để che khuất tệp gốc mà không thay đổi tầng read-only.",
+        "Mỗi image và layer đều được định danh theo cơ chế **Content-Addressable Storage** bằng mã băm SHA-256 (**Image Digest**, dạng `nginx@sha256:...`). Trong khi **Tag** (như `:latest`, `:1.27`) là nhãn có thể bị ghi đè (mutable) bất cứ lúc nào trên Registry (Docker Hub, GHCR, AWS ECR, Harbor), thì Digest đảm bảo tính toàn vẹn tuyệt đối. Ngoài ra, **OCI Image Index (Manifest List)** cho phép một tag duy nhất trỏ đồng thời tới nhiều kiến trúc như `linux/amd64` và `linux/arm64`."
+      ],
+      "keyPoints": [
+        "**Immutable Read-Only Layers**: Mỗi chỉ thị thay đổi filesystem (`RUN`, `COPY`, `ADD`) trong Dockerfile tạo ra một tầng read-only mới có thể chia sẻ giữa nhiều image và container.",
+        "**Cấu trúc `overlay2`**: Gồm `lowerdir` (các image layers chỉ đọc), `upperdir` (writable layer của container), `merged` (góc nhìn hợp nhất mount vào container) và `workdir` (thư mục làm việc nội bộ).",
+        "**Chi phí Copy-on-Write (CoW)**: Lần ghi đầu tiên vào một tệp lớn ở `lowerdir` phải copy-up toàn bộ tệp lên `upperdir`, nên không bao giờ lưu dữ liệu ghi nhiều (như Database) vào container writable layer.",
+        "**Tệp Whiteout khi xóa**: Xóa một tệp đã tồn tại ở layer trước trong Dockerfile không làm giảm dung lượng image mà chỉ thêm bản ghi che khuất ở layer sau.",
+        "**Immutable Digest vs Mutable Tag**: Luôn pin phiên bản cụ thể hoặc kèm SHA-256 digest (`image:tag@sha256:...`) trên production để tránh lệch bản build và tấn công chuỗi cung ứng."
+      ],
+      "code": {
+        "lang": "bash",
+        "title": "Khám phá các tầng Overlay2, lịch sử Image và Multi-arch Manifest",
+        "snippet": "# Xem chi tiết từng layer và kích thước của image\ndocker history --no-trunc nginx:1.27-alpine\n\n# Kiểm tra các đường dẫn lowerdir, upperdir, merged của container trên overlay2\ndocker inspect --format '{{json .GraphDriver.Data}}' api-server | jq .\n\n# Xem danh sách kiến trúc (linux/amd64, linux/arm64) trong Manifest List\ndocker manifest inspect nginx:1.27-alpine | jq '.manifests[].platform'\n\n# Pull image bằng SHA-256 digest bất biến cho môi trường production\ndocker pull nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10\n\n# Kiểm tra dung lượng chiếm dụng bởi images, containers, volumes và build cache\ndocker system df -v"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Không bao giờ dùng tag `:latest` trên Production",
+        "text": "Tag `:latest` không có nghĩa là bản ổn định mới nhất mà chỉ là tag mặc định khi không chỉ định tag và có thể bị push đè bất cứ lúc nào. Nếu các node pull lại image vào hai thời điểm khác nhau, cluster sẽ chạy hai phiên bản code khác nhau và không thể rollback chính xác. Hãy gắn tag theo **Git Commit SHA** hoặc **Semantic Versioning + Digest**."
+      }
+    },
+    {
+      "id": "dockerfile-deep-dive",
+      "title": "3. Chuyên sâu Dockerfile & Tối ưu Layer Caching",
+      "summary": "Làm chủ từng chỉ thị quan trọng trong Dockerfile (COPY vs ADD, ENV vs ARG, CMD vs ENTRYPOINT, HEALTHCHECK), cơ chế xử lý tín hiệu PID 1, .dockerignore và tối ưu thứ tự layer để build siêu nhanh.",
+      "content": [
+        "Một **Dockerfile** tốt không chỉ giúp build thành công mà còn phải tối ưu **Layer Caching**, đảm bảo shutdown êm ái và tránh rò rỉ dữ liệu nhạy cảm. Khi `docker build` thực thi từng dòng, Docker kiểm tra xem layer cha có khớp cache và câu lệnh (kèm checksum tệp đối với `COPY`/`ADD`) có thay đổi hay không. Ngay khi **một layer bị mất cache (cache miss)**, toàn bộ các layer phía sau nó buộc phải build lại từ đầu. Do đó nguyên tắc vàng là đặt các chỉ thị ít thay đổi ở trên (cài OS packages, copy `package.json`/`go.mod` và cài dependencies) và đặt `COPY . .` (mã nguồn thay đổi liên tục) ở gần cuối.",
+        "Hai điểm rất dễ gây lỗi trên production là sự khác biệt giữa **Exec form** (`CMD [\"node\", \"server.js\"]`) và **Shell form** (`CMD node server.js`), cũng như sự kết hợp giữa `ENTRYPOINT` và `CMD`. Ở Shell form, Docker tự bọc lệnh bên trong `/bin/sh -c`, khiến shell trở thành PID 1 còn ứng dụng là tiến trình con; khi nhận tín hiệu `SIGTERM` từ `docker stop` hay Kubernetes, `/bin/sh` thường không chuyển tiếp tín hiệu, làm container bị treo đúng 10 giây rồi bị giết cưỡng bức bằng `SIGKILL` (Exit Code 137). Exec form chạy thẳng ứng dụng ở PID 1, giúp tiếp nhận `SIGTERM` để đóng kết nối DB và hoàn tất request đang xử lý (graceful shutdown).",
+        "Bên cạnh đó, tệp **`.dockerignore`** đóng vai trò tối quan trọng bằng cách loại trừ `.git`, `node_modules`, `.env`, tệp log và artifact build cục bộ khỏi **build context** trước khi gửi sang Docker Daemon. Việc gộp `apt-get update && apt-get install ... && rm -rf /var/lib/apt/lists/*` trong cùng một chỉ thị `RUN` vừa ngăn lỗi cache package cũ, vừa đảm bảo tệp tạm được xóa trước khi layer bị đóng băng vĩnh viễn."
+      ],
+      "keyPoints": [
+        "**`COPY` ưu tiên hơn `ADD`**: `COPY` chỉ sao chép tệp/thư mục cục bộ minh bạch; `ADD` có thêm hành vi tự giải nén `.tar` và tải URL từ xa dễ gây bất ngờ và khó kiểm soát cache.",
+        "**`ARG` vs `ENV`**: `ARG` chỉ tồn tại lúc `docker build` (nhưng vẫn lộ trong `docker history` nên không dùng cho secrets!), còn `ENV` tồn tại xuyên suốt cả lúc build và khi container đang chạy.",
+        "**`ENTRYPOINT` + `CMD` (Exec form)**: `ENTRYPOINT` định nghĩa tiến trình thực thi cố định, còn `CMD` cung cấp tham số mặc định có thể dễ dàng ghi đè khi chạy `docker run <image> <args>`.",
+        "**Tối ưu Build Cache**: Luôn copy file khai báo thư viện (`package-lock.json`, `requirements.txt`, `go.sum`) và cài đặt xong trước khi copy mã nguồn ứng dụng.",
+        "**`HEALTHCHECK` & `WORKDIR`**: Dùng `WORKDIR` thay vì `RUN cd ...` (tự tạo thư mục nếu chưa có); cấu hình `HEALTHCHECK` để Docker và Compose biết khi nào ứng dụng thực sự sẵn sàng phục vụ."
+      ],
+      "table": {
+        "headers": [
+          "Cặp chỉ thị",
+          "Chỉ thị A",
+          "Chỉ thị B",
+          "Khuyến nghị Production"
+        ],
+        "rows": [
+          [
+            "COPY vs ADD",
+            "`COPY`: Chỉ copy file/dir cục bộ và hỗ trợ `--from` multi-stage",
+            "`ADD`: Copy + tự giải nén tar cục bộ + tải remote URL",
+            "Luôn dùng `COPY`, chỉ dùng `ADD` khi thực sự muốn tự giải nén tar"
+          ],
+          [
+            "ARG vs ENV",
+            "`ARG`: Biến chỉ dùng lúc build (`--build-arg`), không tồn tại ở runtime",
+            "`ENV`: Biến môi trường lưu vào image metadata, dùng ở cả build & runtime",
+            "Dùng `ARG` cho version/build flags; dùng `ENV` cho cấu hình runtime; không chứa secret"
+          ],
+          [
+            "CMD vs ENTRYPOINT",
+            "`CMD`: Lệnh mặc định hoặc tham số mặc định, dễ ghi đè qua `docker run`",
+            "`ENTRYPOINT`: Tiến trình chính cố định, chỉ ghi đè khi dùng `--entrypoint`",
+            "Kết hợp `ENTRYPOINT` (binary) + `CMD` (default flags) ở **Exec form** `[]`"
+          ],
+          [
+            "Exec vs Shell Form",
+            "`[\"app\", \"--port\", \"8080\"]`: Chạy trực tiếp ở PID 1, nhận `SIGTERM`",
+            "`app --port 8080`: Chạy qua `/bin/sh -c`, hỗ trợ mở rộng `$VAR` nhưng chặn signals",
+            "Luôn dùng **Exec form** cho `ENTRYPOINT` và `CMD` để đảm bảo graceful shutdown"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "dockerfile",
+        "title": "Dockerfile chuẩn Production cho Node.js với Layer Caching & HEALTHCHECK",
+        "snippet": "FROM node:20.17-bookworm-slim\n\nARG APP_VERSION=1.0.0\nENV NODE_ENV=production \\\n    APP_VERSION=${APP_VERSION} \\\n    PORT=3000\n\nWORKDIR /app\n\n# 1. Tách lớp cài dependencies để tận dụng Docker Layer Cache\nCOPY package.json package-lock.json ./\nRUN npm ci --omit=dev && npm cache clean --force\n\n# 2. Copy mã nguồn ở tầng cuối cùng sau khi cài dependencies\nCOPY --chown=node:node src/ ./src/\n\nUSER node\nEXPOSE 3000\n\nHEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \\\n  CMD node -e \"fetch('http://127.0.0.1:3000/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\"\n\n# Dùng Exec form để Node chạy trực tiếp ở PID 1 và nhận SIGTERM\nENTRYPOINT [\"node\"]\nCMD [\"src/server.js\"]"
+      },
+      "callout": {
+        "type": "tip",
+        "title": "Đừng quên `.dockerignore` trong mọi dự án",
+        "text": "Hãy luôn thêm `.git`, `node_modules`, `.env*`, `*.log`, `dist/`, `coverage/` và `Dockerfile*` vào `.dockerignore`. Điều này không chỉ giảm thời gian truyền build context từ hàng trăm MB xuống vài MB mà còn ngăn vô tình đóng gói file `.env` chứa mật khẩu vào Docker Image."
+      }
+    },
+    {
+      "id": "multistage-optimization",
+      "title": "4. Multi-stage Builds, Distroless, Alpine & Docker BuildKit",
+      "summary": "Thu nhỏ kích thước image từ hàng trăm MB xuống vài chục MB và giảm tối đa bề mặt tấn công (CVEs) nhờ Multi-stage builds, Distroless/Scratch và các tính năng hiện đại của BuildKit.",
+      "content": [
+        "Trong quy trình build phần mềm, môi trường biên dịch luôn cần nhiều công cụ cồng kềnh như compiler (`gcc`, `go`, `rustc`, `maven`), SDK, devDependencies và mã nguồn gốc — nhưng môi trường chạy (runtime) lại chỉ cần đúng tệp nhị phân hoặc bundle đã biên dịch. **Multi-stage builds** cho phép khai báo nhiều khối `FROM ... AS <stage>` trong cùng một Dockerfile, sau đó dùng `COPY --from=builder` để chỉ trích xuất đúng artifact thành phẩm sang một base image siêu gọn nhẹ ở stage cuối cùng.",
+        "Việc lựa chọn **Base Image** cho stage runtime quyết định trực tiếp kích thước và mức độ bảo mật của container. Các image như **`debian-slim`** cung cấp tính tương thích `glibc` cao với kích thước vừa phải; **`alpine`** (~5–8 MB) rất nhẹ nhưng sử dụng `musl libc` đôi khi gây lỗi với binary biên dịch cho `glibc` hoặc làm chậm quá trình build C-extension của Python; **`gcr.io/distroless`** của Google loại bỏ hoàn toàn shell (`/bin/sh`), `apt`/`apk` và công cụ hệ thống, giúp giảm tới 90% lỗ hổng CVE; trong khi **`scratch`** (0 MB) là lựa chọn tối thượng cho các static binary của Go hoặc Rust (`CGO_ENABLED=0`).",
+        "**Docker BuildKit** (mặc định từ Docker 23+ và `docker buildx`) nâng tầm hiệu năng và bảo mật của quá trình build: nó thực thi song song các stage độc lập, tự động bỏ qua stage không dùng tới, hỗ trợ **cache mounts** (`--mount=type=cache`) để giữ cache trình biên dịch/package manager mà không làm phình image, hỗ trợ **secret mounts** (`--mount=type=secret`) để sử dụng token private registry lúc build mà không lưu vết vào bất kỳ layer nào, và biên dịch đa kiến trúc (`--platform linux/amd64,linux/arm64`) chỉ trong một lệnh."
+      ],
+      "keyPoints": [
+        "**Multi-stage Separation**: Tách biệt hoàn toàn `builder` stage và `runtime` stage giúp loại bỏ compiler, mã nguồn, test tools khỏi production image.",
+        "**Static Binary với `scratch` / `distroless`**: Với Go/Rust, biên dịch `CGO_ENABLED=0` giúp binary không phụ thuộc `glibc`, chạy mượt trên `gcr.io/distroless/static-debian12:nonroot` (~2 MB).",
+        "**BuildKit Cache Mounts**: `RUN --mount=type=cache,target=/go/pkg/mod` tăng tốc độ rebuild trong CI lên gấp nhiều lần mà không ghi dữ liệu cache vào layer cuối.",
+        "**BuildKit Secret Mounts**: `RUN --mount=type=secret,id=npmrc,target=/root/.npmrc` nạp thông tin xác thực tạm thời vào bộ nhớ/tmpfs lúc build, hoàn toàn biến mất khỏi image và `docker history`.",
+        "**Multi-arch Build với `buildx`**: Dễ dàng build và push đồng thời image cho máy chủ x86_64 (`amd64`) và AWS Graviton / Apple Silicon (`arm64`)."
+      ],
+      "table": {
+        "headers": [
+          "Base Image",
+          "Kích thước",
+          "Thư viện C",
+          "Shell & Pkg Mgr",
+          "Phù hợp nhất cho"
+        ],
+        "rows": [
+          [
+            "`ubuntu` / `debian`",
+            "75–120 MB",
+            "glibc",
+            "Có đầy đủ (`bash`, `apt`)",
+            "Debug, legacy app phụ thuộc nhiều thư viện OS"
+          ],
+          [
+            "`debian-slim`",
+            "25–30 MB (runtime ~100MB)",
+            "glibc",
+            "Có (`sh`, `apt` tối giản)",
+            "Python, Node.js, Java cần độ tương thích cao với glibc"
+          ],
+          [
+            "`alpine`",
+            "~5–8 MB",
+            "musl libc",
+            "Có (`ash`, `apk`)",
+            "Ứng dụng nhẹ, Nginx, Go/Node thuần không phụ thuộc glibc"
+          ],
+          [
+            "`distroless`",
+            "2–20 MB",
+            "glibc / static",
+            "Không có shell, không có apt",
+            "Production Microservices đòi hỏi bảo mật cao, ít CVE nhất"
+          ],
+          [
+            "`scratch`",
+            "0 MB",
+            "Không có",
+            "Trống hoàn toàn",
+            "Static binary (Go `CGO_ENABLED=0`, Rust musl) kèm CA certs"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "dockerfile",
+        "title": "Multi-stage Go Dockerfile với BuildKit Cache Mount, Secret Mount & Distroless",
+        "snippet": "# syntax=docker/dockerfile:1.7\nFROM golang:1.23-bookworm AS builder\nWORKDIR /src\n\n# Tận dụng BuildKit cache mount cho Go modules & build cache\nCOPY go.mod go.sum ./\nRUN --mount=type=cache,target=/go/pkg/mod \\\n    --mount=type=secret,id=netrc,target=/root/.netrc \\\n    go mod download\n\nCOPY . .\nRUN --mount=type=cache,target=/go/pkg/mod \\\n    --mount=type=cache,target=/root/.cache/go-build \\\n    CGO_ENABLED=0 GOOS=linux go build -ldflags=\"-s -w\" -o /out/server ./cmd/server\n\n# Stage Runtime: Không shell, không package manager, chạy user non-root (UID 65532)\nFROM gcr.io/distroless/static-debian12:nonroot\nWORKDIR /\nCOPY --from=builder /out/server /server\nUSER nonroot:nonroot\nEXPOSE 8080\nENTRYPOINT [\"/server\"]"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Lưu ý khi chọn Alpine (`musl`) và cách debug Distroless",
+        "text": "Trên **Alpine**, Python thường không dùng được wheel dựng sẵn (`manylinux`/glibc) mà phải biên dịch từ mã nguồn C khiến build chậm và image phình to — trong trường hợp đó `python:3.12-slim` thường nhanh và nhỏ hơn. Với **Distroless**, vì không có `/bin/sh` nên `docker exec -it ... sh` sẽ thất bại; hãy dùng tag `:debug` ở môi trường staging, lệnh `docker debug`, hoặc gắn một container chẩn đoán dùng chung `--pid=container:<id>` và `--net=container:<id>`."
+      }
+    },
+    {
+      "id": "docker-networking",
+      "title": "5. Docker Networking & Container Service Discovery",
+      "summary": "Hiểu sâu các Network Drivers của Docker (bridge, host, none, overlay, macvlan), cơ chế Embedded DNS (127.0.0.11), xuất cổng (Port Publishing) và bẫy tường lửa iptables/UFW trên Linux.",
+      "content": [
+        "Docker triển khai mô hình **CNM (Container Network Model)** với nhiều **Network Driver** cho từng nhu cầu triển khai. Mặc định, nếu không chỉ định `--network`, container sẽ gắn vào mạng **`bridge` mặc định (`docker0`)**. Tuy nhiên, trên mạng `bridge` mặc định, các container chỉ gọi được nhau qua địa chỉ IP nội bộ và không hỗ trợ phân giải tên tự động. Ngược lại, **User-defined Bridge Network** (`docker network create app-net`) cung cấp **Embedded DNS Server tại `127.0.0.11`**, cho phép container gọi nhau trực tiếp bằng tên container hoặc `--network-alias`, đồng thời tách biệt hoàn toàn lưu lượng giữa các ứng dụng khác nhau và cho phép gắn/gỡ mạng nóng (`docker network connect`) mà không cần restart container.",
+        "Ngoài `bridge`, Docker còn cung cấp các driver chuyên biệt: **`host`** bỏ qua cô lập mạng để container dùng trực tiếp network stack của máy chủ (hiệu năng tối đa, không tốn NAT, nhưng dễ xung đột cổng và chỉ hoạt động native trên Linux); **`none`** chỉ giữ giao diện loopback `lo` cho các tác vụ xử lý ngoại tuyến cần cách ly tuyệt đối; **`overlay`** tạo mạng ảo VXLAN kết nối container xuyên qua nhiều máy chủ Docker khác nhau (dùng trong Docker Swarm); và **`macvlan`** gán trực tiếp địa chỉ MAC cùng IP vật lý trên mạng LAN cho container (phù hợp hệ thống legacy cần hiện diện ở tầng L2).",
+        "Khi xuất cổng ra ngoài bằng `-p <host_port>:<container_port>`, Docker cấu hình các luật **NAT (`iptables`/`nftables`)** để định tuyến lưu lượng vào container. Lưu ý quan trọng là `EXPOSE` trong Dockerfile chỉ mang tính khai báo metadata chứ không hề mở cổng ra máy chủ (trừ khi kết hợp cờ `-P` viết hoa để gán cổng ngẫu nhiên). Ngoài ra, viết `-p 8080:80` sẽ lắng nghe trên `0.0.0.0` (mọi card mạng); nếu container chỉ nên nhận traffic từ Reverse Proxy cùng máy (như Nginx/Caddy), hãy luôn ràng buộc rõ `-p 127.0.0.1:8080:80`."
+      ],
+      "keyPoints": [
+        "**User-defined Bridge vs Default Bridge**: Luôn tạo User-defined Bridge để có sẵn **Embedded DNS (`127.0.0.11`)**, cô lập mạng tốt hơn và tránh cờ `--link` đã lỗi thời.",
+        "**Network Namespace Sharing**: Cờ `--network container:<name>` cho phép container thứ hai (như `nicolaka/netshoot`) dùng chung IP, card mạng và `localhost` để chạy `tcpdump`/`curl` chẩn đoán.",
+        "**Port Binding An toàn**: `-p 127.0.0.1:5432:5432` chỉ mở cổng nội bộ host, trong khi `-p 5432:5432` mở ra `0.0.0.0` (cả mạng công cộng).",
+        "**`host` vs `none` Driver**: Dùng `host` khi cần độ trễ cực thấp hoặc quét mạng host; dùng `none` cho batch job/sandbox không được phép truy cập Internet.",
+        "**`overlay` & `macvlan`**: `overlay` dùng VXLAN cho giao tiếp đa host (Swarm), còn `macvlan` gắn container trực tiếp vào VLAN/LAN vật lý (mặc định host không ping trực tiếp được container `macvlan` của chính nó)."
+      ],
+      "table": {
+        "headers": [
+          "Network Driver",
+          "Phạm vi",
+          "Embedded DNS",
+          "Hiệu năng / NAT",
+          "Trường hợp sử dụng chính"
+        ],
+        "rows": [
+          [
+            "Default `bridge` (`docker0`)",
+            "1 Host",
+            "Không (chỉ gọi bằng IP)",
+            "Có NAT qua bridge",
+            "Test nhanh đơn lẻ (không khuyến nghị cho app nhiều container)"
+          ],
+          [
+            "User-defined `bridge`",
+            "1 Host",
+            "Có (`127.0.0.11`)",
+            "Có NAT, cô lập tốt",
+            "Mặc định cho Docker Compose & ứng dụng multi-container trên 1 host"
+          ],
+          [
+            "`host`",
+            "1 Host",
+            "Dùng DNS của Host",
+            "Cao nhất (Zero NAT)",
+            "High-throughput proxy, monitoring agent (node_exporter) trên Linux"
+          ],
+          [
+            "`none`",
+            "Không có mạng",
+            "Không",
+            "Chỉ có `lo` (127.0.0.1)",
+            "Xử lý dữ liệu nhạy cảm ngoại tuyến, sandbox chạy mã không tin cậy"
+          ],
+          [
+            "`overlay`",
+            "Nhiều Host",
+            "Có (Service Discovery)",
+            "Đóng gói VXLAN (+IPsec)",
+            "Cluster Docker Swarm kết nối container giữa nhiều node"
+          ],
+          [
+            "`macvlan`",
+            "Mạng LAN vật lý",
+            "Dùng DNS mạng LAN",
+            "Rất cao (không NAT)",
+            "Ứng dụng legacy yêu cầu địa chỉ MAC/IP thật trực tiếp trên VLAN"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "bash",
+        "title": "Thiết lập User-defined Bridge Network, Network Alias và Kiểm tra DNS",
+        "snippet": "# Tạo mạng bridge riêng với subnet tùy chỉnh và một mạng internal (không có Internet)\ndocker network create --driver bridge --subnet 172.28.0.0/24 app-net\ndocker network create --driver bridge --internal db-internal-net\n\n# Chạy PostgreSQL chỉ gắn vào mạng nội bộ, không mở cổng ra host\ndocker run -d --name postgres-db \\\n  --network db-internal-net \\\n  --network-alias db \\\n  -e POSTGRES_PASSWORD=secret \\\n  postgres:16-alpine\n\n# Chạy API gắn cả 2 mạng và chỉ publish cổng về localhost (để Nginx reverse proxy)\ndocker run -d --name api \\\n  --network app-net \\\n  -p 127.0.0.1:8080:8080 \\\n  myorg/api:1.4.2\ndocker network connect db-internal-net api\n\n# Dùng netshoot gắn chung network namespace của container api để chẩn đoán DNS/TCP\ndocker run --rm -it --network container:api nicolaka/netshoot nslookup db"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Cẩn thận: Docker mặc định đi xuyên qua tường lửa UFW trên Linux!",
+        "text": "Khi bạn chạy `docker run -p 5432:5432 postgres` trên Ubuntu có bật UFW chặn port 5432, cổng đó **vẫn bị lộ ra Internet** vì Docker chèn luật NAT vào chuỗi `PREROUTING`/`DOCKER` của `iptables` được xử lý trước chuỗi `INPUT` của UFW. Cách phòng tránh chuẩn nhất là bind rõ `127.0.0.1:5432:5432` hoặc thiết lập luật lọc trong chuỗi `DOCKER-USER`."
+      }
+    },
+    {
+      "id": "docker-storage",
+      "title": "6. Docker Storage: Named Volumes, Bind Mounts & tmpfs",
+      "summary": "Quản lý dữ liệu bền vững (Data Persistence) ngoài vòng đời container, phân biệt hành vi của Named Volumes, Bind Mounts và tmpfs, cùng chiến lược sao lưu và xử lý quyền truy cập.",
+      "content": [
+        "Theo thiết kế, mọi dữ liệu ghi vào tầng writable layer của container đều mang tính tạm thời (ephemeral): chúng sẽ biến mất vĩnh viễn khi xóa container bằng `docker rm` và chịu hiệu năng I/O kém hơn do cơ chế Copy-on-Write của `overlay2`. Để lưu trữ dữ liệu bền vững cho cơ sở dữ liệu (PostgreSQL, MySQL, Redis, Elasticsearch) hoặc chia sẻ mã nguồn/cấu hình với máy chủ, Docker cung cấp 3 cơ chế gắn kết bộ nhớ ngoài: **Named Volumes**, **Bind Mounts** và **tmpfs Mounts**.",
+        "**Named Volumes** là phương án được khuyến nghị cho dữ liệu production. Docker tự quản lý hoàn toàn vòng đời và vị trí lưu trữ (mặc định tại `/var/lib/docker/volumes/<name>/_data` trên Linux), hỗ trợ nhiều volume driver (NFS, AWS EBS, GlusterFS), dễ sao lưu/di chuyển và không phụ thuộc cấu trúc thư mục của host. Một điểm rất đặc biệt của Named Volume là cơ chế **Pre-population**: khi gắn một Named Volume *trống* vào một thư mục đã có sẵn tệp trong container image, Docker tự động sao chép dữ liệu có sẵn từ image vào volume đó.",
+        "Ngược lại, **Bind Mounts** ánh xạ trực tiếp một tệp hoặc thư mục cụ thể trên máy chủ host vào container — cực kỳ hữu ích khi phát triển cục bộ (hot-reload mã nguồn) hoặc gắn tệp cấu hình chỉ đọc (`readonly`, ví dụ `/etc/nginx/nginx.conf`). Lưu ý rằng Bind Mount sẽ **che khuất (obscure)** toàn bộ tệp gốc của image tại đường dẫn đích chứ không tự copy dữ liệu ra ngoài. Cuối cùng, **tmpfs Mounts** lưu dữ liệu hoàn toàn trên **RAM của host** (không bao giờ ghi xuống đĩa), đạt tốc độ đọc ghi cực cao và tự xóa sạch khi container dừng — lý tưởng cho tệp phiên tạm, bộ đệm hoặc secrets ở runtime."
+      ],
+      "keyPoints": [
+        "**Ưu tiên cú pháp `--mount` thay vì `-v`**: Cờ `--mount` rõ ràng hơn và sẽ báo lỗi ngay lập tức nếu đường dẫn host của Bind Mount không tồn tại, trong khi `-v` âm thầm tạo một thư mục rỗng thuộc sở hữu `root` gây lỗi khó lường.",
+        "**Named Volume Pre-population**: Gắn một Named Volume mới (rỗng) vào thư mục có dữ liệu trong image sẽ tự động khởi tạo dữ liệu từ image sang volume; còn Bind Mount thì ghi đè/ẩn nội dung image.",
+        "**Read-Only Mounts**: Luôn thêm `,readonly` (hoặc `:ro`) khi gắn tệp cấu hình, chứng chỉ TLS hoặc mã nguồn không cần container sửa đổi để giảm rủi ro bảo mật.",
+        "**tmpfs cho dữ liệu nhạy cảm/tạm**: Kết hợp `--read-only` rootfs với `--tmpfs /tmp:rw,noexec,nosuid,size=64m` vừa đảm bảo ứng dụng ghi được tệp tạm, vừa ngăn thực thi mã độc trong `/tmp`.",
+        "**Quyền sở hữu UID/GID trên Bind Mount**: Quyền ghi trên Bind Mount tuân theo UID/GID số nguyên giữa tiến trình trong container và thư mục trên host; hãy đồng bộ UID hoặc dùng `chown` trên host thay vì `chmod 777`."
+      ],
+      "table": {
+        "headers": [
+          "Đặc điểm",
+          "Named Volumes",
+          "Bind Mounts",
+          "tmpfs Mounts"
+        ],
+        "rows": [
+          [
+            "Vị trí lưu trữ",
+            "`/var/lib/docker/volumes/` (hoặc Remote Driver)",
+            "Bất kỳ đường dẫn nào trên Host OS",
+            "Chỉ nằm trên RAM của Host (không ghi đĩa)"
+          ],
+          [
+            "Quản lý bởi",
+            "Docker CLI (`docker volume ...`)",
+            "Hệ điều hành / Người dùng trên Host",
+            "Nhân Linux (tự giải phóng khi dừng container)"
+          ],
+          [
+            "Tự copy dữ liệu từ image khi rỗng?",
+            "Có (Pre-populate nếu volume mới rỗng)",
+            "Không (che khuất dữ liệu sẵn có trong image)",
+            "Không"
+          ],
+          [
+            "Bền vững sau `docker rm`?",
+            "Có (tồn tại đến khi xóa volume rõ ràng)",
+            "Có (nằm trên filesystem của Host)",
+            "Không (mất ngay khi container stop/remove)"
+          ],
+          [
+            "Trường hợp sử dụng",
+            "Database, Stateful apps, Production persistence",
+            "Dev hot-reload, gắn file config host (`:ro`)",
+            "Runtime secrets, cache tốc độ cao, `/tmp` khi bật `--read-only`"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "bash",
+        "title": "Sử dụng cú pháp --mount hiện đại và Sao lưu Named Volume an toàn",
+        "snippet": "# 1. Tạo Named Volume và gắn vào PostgreSQL bằng --mount\ndocker volume create pg_prod_data\ndocker run -d --name pg-prod \\\n  --mount type=volume,source=pg_prod_data,target=/var/lib/postgresql/data \\\n  --mount type=tmpfs,destination=/tmp,tmpfs-size=134217728 \\\n  -e POSTGRES_PASSWORD=strongpass \\\n  postgres:16-alpine\n\n# 2. Gắn file cấu hình Nginx dạng Bind Mount chỉ đọc (readonly)\ndocker run -d --name edge-nginx \\\n  --mount type=bind,source=\"$(pwd)/nginx.conf\",target=/etc/nginx/nginx.conf,readonly \\\n  -p 80:80 nginx:1.27-alpine\n\n# 3. Backup Named Volume pg_prod_data ra tệp tar.gz bằng container Alpine tạm\ndocker run --rm \\\n  --mount type=volume,source=pg_prod_data,target=/data,readonly \\\n  --mount type=bind,source=\"$(pwd)/backups\",target=/backup \\\n  alpine:3.20 tar czf /backup/pg_prod_\"$(date +%F)\".tar.gz -C /data .\n\n# 4. Kiểm tra và dọn dẹp các volume không còn gắn vào container nào\ndocker volume ls -f dangling=true\ndocker volume prune"
+      },
+      "callout": {
+        "type": "tip",
+        "title": "Xử lý lỗi `Permission Denied` trên Bind Mount",
+        "text": "Khi container chạy dưới user non-root (ví dụ UID `1000`), nhưng thư mục Bind Mount trên host lại thuộc quyền `root:root` (`755`), tiến trình sẽ báo `Permission Denied`. Tránh dùng `chmod 777` mất an toàn; thay vào đó hãy gán đúng chủ sở hữu trên host (`chown -R 1000:1000 ./data`) hoặc chạy container với cờ `--user \"$(id -u):$(id -g)\"` ở môi trường dev."
+      }
+    },
+    {
+      "id": "docker-compose",
+      "title": "7. Docker Compose cho Ứng dụng Multi-Container",
+      "summary": "Điều phối ứng dụng nhiều container theo hướng khai báo (declarative) với Compose Specification (`docker compose` v2): thứ tự khởi động chuẩn cùng Healthcheck, Profiles, Secrets và Multi-file Overrides.",
+      "content": [
+        "**Docker Compose** cho phép mô tả toàn bộ kiến trúc ứng dụng nhiều dịch vụ (API, Database, Redis, Worker, Reverse Proxy) kèm mạng, volume, biến môi trường và giới hạn tài nguyên trong tệp **`compose.yaml`** duy nhất. Từ Docker Compose v2 (plugin viết bằng Go chạy qua lệnh `docker compose` không dấu gạch ngang, thay thế bản Python `docker-compose` v1 đã ngừng hỗ trợ), Compose tuân theo **Compose Specification** hiện đại, không còn cần khai báo trường `version:` ở đầu tệp và tích hợp sâu với BuildKit.",
+        "Một trong những lỗi phổ biến nhất khi viết `compose.yaml` là chỉ dùng `depends_on: [postgres]` ở dạng ngắn. Cách viết đó chỉ đảm bảo container `postgres` đã *khởi chạy tiến trình* (`service_started`), chứ không chờ database khởi tạo xong và sẵn sàng nhận kết nối TCP/SQL — khiến service `api` văng lỗi `Connection Refused`. Giải pháp chuẩn là khai báo **`healthcheck`** cho `postgres` và thiết lập **`depends_on`** với **`condition: service_healthy`** trên service phụ thuộc.",
+        "Để vận hành chuyên nghiệp qua nhiều môi trường (Local Dev, CI, Staging/Prod), Docker Compose cung cấp bộ công cụ mạnh mẽ: **`.env`** để nội suy biến cấu trúc YAML, **`env_file`** và **`environment`** (trong đó `environment` có độ ưu tiên cao hơn `env_file`), **`profiles`** để chỉ bật các dịch vụ tùy chọn như `adminer`/`prometheus` khi truyền `--profile debug`, **`secrets`** gắn thông tin mật vào `/run/secrets/<name>` thay vì lộ qua biến môi trường, và **gộp nhiều tệp Compose** (`docker compose -f compose.yaml -f compose.prod.yaml up -d`)."
+      ],
+      "keyPoints": [
+        "**`docker compose` v2 vs `docker-compose` v1**: Luôn dùng `docker compose` (Go CLI plugin); tệp chuẩn hiện nay là `compose.yaml` và không cần trường `version:`.",
+        "**Thứ tự khởi động tin cậy**: Kết hợp `healthcheck` với `depends_on: { db: { condition: service_healthy } }` để tránh race condition lúc khởi động.",
+        "**Tự động hóa Network & DNS**: Compose tạo sẵn một User-defined Bridge network cho project; mọi service gọi nhau trực tiếp qua tên service (ví dụ `postgres:5432`, `redis:6379`).",
+        "**Thứ tự ưu tiên biến môi trường**: Biến truyền trực tiếp lúc chạy / `environment:` trong YAML sẽ ghi đè giá trị trong `env_file:`.",
+        "**Profiles & Secrets**: Dùng `profiles` tách công cụ debug/monitoring khỏi stack mặc định; dùng `secrets` mount tệp chỉ đọc tại `/run/secrets/` thay vì lưu mật khẩu ở biến môi trường."
+      ],
+      "code": {
+        "lang": "yaml",
+        "title": "compose.yaml hoàn chỉnh chuẩn Production với Healthcheck, Profiles & Secrets",
+        "snippet": "services:\n  api:\n    build:\n      context: .\n      dockerfile: Dockerfile\n    image: myorg/orders-api:${APP_TAG:-1.0.0}\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:8080:8080\"\n    env_file: [.env.app]\n    environment:\n      DATABASE_HOST: postgres\n      DATABASE_PASSWORD_FILE: /run/secrets/db_password\n      REDIS_URL: redis://redis:6379/0\n    secrets: [db_password]\n    depends_on:\n      postgres:\n        condition: service_healthy\n      redis:\n        condition: service_healthy\n    networks: [frontend, backend]\n    deploy:\n      resources:\n        limits:\n          cpus: \"1.0\"\n          memory: 512M\n\n  postgres:\n    image: postgres:16-alpine\n    restart: unless-stopped\n    environment:\n      POSTGRES_DB: orders\n      POSTGRES_USER: appuser\n      POSTGRES_PASSWORD_FILE: /run/secrets/db_password\n    secrets: [db_password]\n    volumes:\n      - pg_data:/var/lib/postgresql/data\n    networks: [backend]\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U appuser -d orders\"]\n      interval: 5s\n      timeout: 3s\n      retries: 10\n      start_period: 10s\n\n  redis:\n    image: redis:7.4-alpine\n    command: [\"redis-server\", \"--appendonly\", \"yes\"]\n    networks: [backend]\n    healthcheck:\n      test: [\"CMD\", \"redis-cli\", \"ping\"]\n      interval: 5s\n      timeout: 3s\n      retries: 5\n\n  adminer:\n    image: adminer:4\n    profiles: [\"debug\"]\n    ports:\n      - \"127.0.0.1:8081:8080\"\n    networks: [backend]\n\nnetworks:\n  frontend:\n  backend:\n    internal: true\n\nvolumes:\n  pg_data:\n\nsecrets:\n  db_password:\n    file: ./secrets/db_password.txt"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Cực kỳ thận trọng với `docker compose down -v`",
+        "text": "Lệnh `docker compose down` chỉ dừng và xóa containers + networks, giữ nguyên Named Volumes. Nhưng khi thêm cờ **`-v` (`--volumes`)**, Compose sẽ **xóa sạch toàn bộ Named Volumes** khai báo trong file (như `pg_data`), gây mất trắng dữ liệu database! Ngoài ra, nhớ dùng `docker compose up -d --build` mỗi khi bạn sửa Dockerfile hoặc mã nguồn vì Compose mặc định tái sử dụng image cục bộ cũ."
+      }
+    },
+    {
+      "id": "security-troubleshooting",
+      "title": "8. Bảo mật Container (Hardening) & Troubleshooting Production",
+      "summary": "Áp dụng phòng thủ nhiều lớp (non-root, drop capabilities, read-only rootfs, seccomp, quét CVE) và làm chủ bộ công cụ chẩn đoán sự cố thực chiến (OOMKilled, Exit Codes 137/143, logs, inspect, stats).",
+      "content": [
+        "Vì mọi container chia sẻ chung nhân Linux của host, **bảo mật container (Container Hardening)** phải tuân theo nguyên tắc đặc quyền tối thiểu (*Least Privilege*) ở nhiều lớp: luôn chạy tiến trình dưới **user non-root** (ví dụ `USER 10001:10001`), bật **User Namespace Remapping** hoặc **Rootless Docker** khi có thể, **xóa toàn bộ Linux Capabilities** (`--cap-drop=ALL`) và chỉ cấp lại đúng quyền bắt buộc (ví dụ `NET_BIND_SERVICE` nếu cần mở port < 1024), bật `--security-opt=no-new-privileges:true` để chặn leo thang qua `setuid`, và gắn hệ thống tệp gốc chỉ đọc (`--read-only`) kèm `tmpfs` cho `/tmp`. Kết hợp với **Seccomp** (mặc định Docker chặn ~44 syscall nguy hiểm), **AppArmor/SELinux** và quét lỗ hổng image trong CI bằng **Trivy/Grype** kèm ký image bằng **Cosign** sẽ giảm thiểu tối đa rủi ro chuỗi cung ứng.",
+        "Một lỗi bảo mật nghiêm trọng thường gặp là gắn **`/var/run/docker.sock`** vào container không đáng tin cậy hoặc chạy cờ **`--privileged`**. Bất kỳ tiến trình nào có quyền truy cập vào Docker socket đều có thể gửi lệnh tạo một container mới mount toàn bộ thư mục `/` của host ở chế độ root — tương đương trao toàn quyền **root trên máy chủ vật lý**. Do đó tuyệt đối không chạy `--privileged` trên production và nếu công cụ CI/monitoring cần tương tác Docker API, hãy dùng socket proxy giới hạn quyền chỉ đọc.",
+        "Khi vận hành thực tế, kỹ sư DevOps/SRE cần đọc nhanh **Exit Codes** và khoanh vùng nguyên nhân bằng bộ công cụ chuẩn: Exit Code **`137`** (`128 + 9 = SIGKILL`) thường báo hiệu container bị **OOM Killer** tiêu diệt vì vượt giới hạn RAM (kiểm tra chắc chắn qua `docker inspect --format '{{.State.OOMKilled}}'`) hoặc bị giết cưỡng bức sau 10 giây timeout vì PID 1 không xử lý `SIGTERM`; Exit Code **`143`** (`128 + 15 = SIGTERM`) cho thấy dừng êm ái; Exit Code **`126`/`127`** báo lỗi thiếu quyền thực thi hoặc không tìm thấy binary. Kết hợp `docker logs --since --tail`, `docker stats`, `docker top`, `docker diff` và `docker events` giúp tìm nguyên nhân gốc chỉ trong vài phút."
+      ],
+      "keyPoints": [
+        "**Nguyên tắc Non-Root & Drop Capabilities**: Chạy `USER 10001`, `--cap-drop=ALL`, `--security-opt=no-new-privileges:true` và `--read-only` rootfs để vô hiệu hóa phần lớn kỹ thuật hậu khai thác.",
+        "**Tránh xa `--privileged` & `docker.sock` Mount**: Mount `/var/run/docker.sock` đồng nghĩa trao quyền root trên host; chỉ cấp qua proxy phân quyền chặt chẽ nếu bất khả kháng.",
+        "**Giải mã Exit Codes cốt lõi**: `0` (thành công), `1` (lỗi ứng dụng), `126/127` (không thực thi được / command not found), `137` (`SIGKILL` / **OOMKilled**), `143` (`SIGTERM` graceful stop).",
+        "**Bộ công cụ Debug Production**: `docker logs`, `docker inspect`, `docker stats --no-stream`, `docker diff` (xem file bị thêm/sửa/xóa trong writable layer), `docker events` (theo dõi sự kiện real-time như `oom`, `die`, `health_status`).",
+        "**Giới hạn chống DoS cục bộ**: Luôn đặt `--memory`, `--cpus`, `--pids-limit` (chống fork bomb) và cấu hình `log-opts` (`max-size`, `max-file`) để ngăn JSON logs làm đầy 100% ổ đĩa host."
+      ],
+      "code": {
+        "lang": "bash",
+        "title": "Chạy Container Hardened chuẩn Production & Bộ lệnh Troubleshooting thực chiến",
+        "snippet": "# 1. Chạy container áp dụng phòng thủ đa lớp (Defense-in-Depth)\ndocker run -d --name payment-api \\\n  --user 10001:10001 \\\n  --read-only \\\n  --tmpfs /tmp:rw,noexec,nosuid,size=64m \\\n  --cap-drop=ALL \\\n  --security-opt=no-new-privileges:true \\\n  --memory=512m --memory-swap=512m --cpus=1.0 --pids-limit=100 \\\n  --log-opt max-size=20m --log-opt max-file=5 \\\n  myorg/payment-api:2.1.0\n\n# 2. Xác minh container bị OOMKilled và xem Exit Code / thời điểm lỗi\ndocker inspect payment-api --format 'Status={{.State.Status}} ExitCode={{.State.ExitCode}} OOMKilled={{.State.OOMKilled}} Error={{.State.Error}}'\n\n# 3. Xem log trong 15 phút gần nhất kèm timestamp\ndocker logs --since 15m --timestamps --tail 200 payment-api\n\n# 4. Giám sát CPU/RAM tức thời, kiểm tra thay đổi file và sự kiện hệ thống\ndocker stats --no-stream\ndocker diff payment-api\ndocker events --since 30m --filter event=oom --filter event=die\n\n# 5. Quét lỗ hổng CVE mức HIGH/CRITICAL trước khi deploy (Trivy)\ntrivy image --severity HIGH,CRITICAL --exit-code 1 myorg/payment-api:2.1.0"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Nhớ cấu hình Log Rotation cho Docker Daemon",
+        "text": "Mặc định `json-file` logging driver của Docker **không giới hạn kích thước file log**. Một container bị vòng lặp lỗi ghi log liên tục có thể làm đầy 100% phân vùng `/var/lib/docker` chỉ sau vài giờ và làm sập toàn bộ máy chủ. Hãy luôn cấu hình `\"log-opts\": { \"max-size\": \"20m\", \"max-file\": \"5\" }` trong `/etc/docker/daemon.json`."
+      }
+    }
+  ],
+  "questions": [
+    {
+      "id": 1,
+      "question": "Sự khác biệt kiến trúc cốt lõi giữa Docker Container và Virtual Machine (VM) truyền thống là gì?",
+      "options": [
+        "Container chạy trên một Hypervisor riêng biệt cho từng ứng dụng",
+        "Container chia sẻ trực tiếp Linux Kernel của máy chủ host, trong khi mỗi VM chạy một Guest OS và kernel riêng",
+        "Container không thể chạy nhiều tiến trình cùng lúc còn VM thì có thể",
+        "VM không cần sử dụng CPU vật lý còn Container dùng trực tiếp GPU"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Container chia sẻ nhân (kernel) của hệ điều hành host và cô lập tiến trình ở mức OS, giúp nhẹ và khởi động chỉ trong tích tắc; ngược lại mỗi VM cần ảo hóa phần cứng qua Hypervisor và chạy một Guest OS hoàn chỉnh.",
+      "category": "Architecture & OCI"
+    },
+    {
+      "id": 2,
+      "question": "Tính năng nào của Linux Kernel chịu trách nhiệm cô lập cây tiến trình để ứng dụng trong container nhìn thấy mình là PID 1?",
+      "options": [
+        "PID Namespace",
+        "Control Groups (cgroups)",
+        "OverlayFS",
+        "Seccomp BPF"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "PID Namespace cô lập không gian định danh tiến trình (Process ID), giúp mỗi container có cây tiến trình độc lập bắt đầu từ PID 1 và không nhìn thấy các tiến trình khác trên host.",
+      "category": "Architecture & OCI"
+    },
+    {
+      "id": 3,
+      "question": "Tính năng nào của Linux Kernel dùng để giới hạn và đo lường tài nguyên CPU, RAM, và số tiến trình tối đa mà một container được phép sử dụng?",
+      "options": [
+        "Linux Namespaces",
+        "iptables NAT",
+        "Control Groups (cgroups)",
+        "UnionFS"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "Trong khi Namespaces cô lập những gì container có thể thấy, cgroups (Control Groups) chịu trách nhiệm giới hạn (limiting), hạch toán (accounting) và ưu tiên hóa tài nguyên phần cứng như CPU, RAM, I/O và PIDs.",
+      "category": "Architecture & OCI"
+    },
+    {
+      "id": 4,
+      "question": "Trong kiến trúc hiện đại của Docker Engine, thành phần `runc` đảm nhiệm vai trò gì?",
+      "options": [
+        "Lưu trữ và phân phối Docker Image trên mạng nội bộ",
+        "Cung cấp REST API để Docker CLI kết nối từ xa",
+        "Quản lý mạng VXLAN giữa nhiều máy chủ Docker Swarm",
+        "Low-level OCI container runtime chịu trách nhiệm tạo namespaces, cgroups và khởi chạy tiến trình container"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "`runc` là low-level container runtime tuân theo chuẩn OCI Runtime Spec, trực tiếp tương tác với Linux kernel để tạo namespaces, thiết lập cgroups và thực thi tiến trình container.",
+      "category": "Architecture & OCI"
+    },
+    {
+      "id": 5,
+      "question": "Vai trò chính của tiến trình trung gian `containerd-shim` trong chuỗi `dockerd → containerd → containerd-shim → runc` là gì?",
+      "options": [
+        "Giữ cho container vẫn tiếp tục chạy ngay cả khi `dockerd` hoặc `containerd` khởi động lại, đồng thời quản lý stdio và mã thoát",
+        "Biên dịch Dockerfile thành các tầng overlay2 trên ổ đĩa",
+        "Cấp phát địa chỉ IP cho container trên mạng bridge",
+        "Quét lỗ hổng bảo mật CVE trước khi pull image từ Docker Hub"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Sau khi `runc` khởi chạy container xong thì `runc` thoát ra; `containerd-shim` trở thành tiến trình cha giữ mở luồng stdin/stdout/stderr và báo cáo exit code, giúp đạt kiến trúc daemonless containers.",
+      "category": "Architecture & OCI"
+    },
+    {
+      "id": 6,
+      "question": "Tổ chức OCI (Open Container Initiative) ban hành ba bộ đặc tả chuẩn hóa nào cho hệ sinh thái container?",
+      "options": [
+        "Compose Spec, Swarm Spec và BuildKit Spec",
+        "Network Spec, Volume Spec và Registry Spec",
+        "Image Spec, Runtime Spec và Distribution Spec",
+        "Kernel Spec, Namespace Spec và Cgroup Spec"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "OCI chuẩn hóa 3 đặc tả mở: Image Specification (định dạng đóng gói image), Runtime Specification (cách tạo và chạy container) và Distribution Specification (giao thức push/pull với registry).",
+      "category": "Architecture & OCI"
+    },
+    {
+      "id": 7,
+      "question": "Linux Namespace nào giúp mỗi container có giao diện mạng (`eth0`, `lo`), địa chỉ IP, bảng định tuyến và bộ luật `iptables` riêng biệt?",
+      "options": [
+        "UTS Namespace",
+        "NET Namespace",
+        "IPC Namespace",
+        "MNT Namespace"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Network (NET) Namespace cô lập hoàn toàn ngăn xếp mạng bao gồm network interfaces, địa chỉ IP, routing tables, port numbers và firewall rules riêng cho từng container.",
+      "category": "Architecture & OCI"
+    },
+    {
+      "id": 8,
+      "question": "Linux Namespace nào cho phép mỗi container sở hữu một `hostname` và tên miền NIS độc lập với máy chủ host?",
+      "options": [
+        "IPC Namespace",
+        "MNT Namespace",
+        "USER Namespace",
+        "UTS Namespace"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "UTS (UNIX Timesharing System) Namespace cô lập `hostname` và `domainname`, nhờ đó container có thể mang hostname riêng (như Container ID hoặc cờ `--hostname`) mà không ảnh hưởng tới host.",
+      "category": "Architecture & OCI"
+    },
+    {
+      "id": 9,
+      "question": "Tại sao bạn không thể chạy trực tiếp một Windows container bản địa (native) trên máy chủ Linux mà không có máy ảo trung gian?",
+      "options": [
+        "Vì Docker CLI trên Linux không hỗ trợ định dạng tệp YAML",
+        "Vì storage driver `overlay2` chỉ đọc được tệp dưới 4 GB",
+        "Vì Linux không hỗ trợ giao thức TCP/IP của Windows Registry",
+        "Vì container chia sẻ trực tiếp OS kernel của host, còn Windows container yêu cầu các system call của nhân Windows"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Container không chứa nhân hệ điều hành riêng mà gọi trực tiếp system call lên nhân của máy host. Tiến trình Windows cần Windows Kernel nên không thể chạy trực tiếp trên Linux Kernel.",
+      "category": "Architecture & OCI"
+    },
+    {
+      "id": 10,
+      "question": "Khi chạy container với cờ `--cpus=\"1.5\"` trên Linux, cơ chế CFS (Completely Fair Scheduler) của cgroups thực thi giới hạn này như thế nào?",
+      "options": [
+        "Gán cứng tiến trình container chỉ chạy trên CPU core 0 và core 1 bằng CPU affinity",
+        "Chỉ đặt trọng số ưu tiên mềm; container vẫn dùng được 100% mọi core nếu host rảnh",
+        "Đặt hạn mức cứng `cpu.max` / `cfs_quota_us` là 150.000 micro-giây trong mỗi chu kỳ 100.000 micro-giây và throttle khi vượt ngưỡng",
+        "Tự động khởi động lại container nếu mức sử dụng CPU vượt quá 150%"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "Khác với `--cpu-shares` (ưu tiên tương đối khi tranh chấp), `--cpus=\"1.5\"` thiết lập CFS quota cứng = 150ms trên mỗi chu kỳ 100ms (tương đương tối đa 1.5 core), vượt quá sẽ bị kernel throttle đến chu kỳ kế tiếp.",
+      "category": "Architecture & OCI"
+    },
+    {
+      "id": 11,
+      "question": "Tính năng `User Namespace Remapping` (`userns-remap`) trong Docker tăng cường bảo mật bằng cơ chế nào?",
+      "options": [
+        "Ánh xạ UID 0 (root) bên trong container sang một UID không đặc quyền (ví dụ 100000+) ở ngoài máy chủ host",
+        "Mã hóa toàn bộ mật khẩu người dùng trong `/etc/shadow` bằng AES-256",
+        "Tự động vô hiệu hóa mọi kết nối mạng đi ra ngoài Internet",
+        "Bắt buộc mọi lệnh `docker exec` phải xác thực hai lớp (2FA)"
+      ],
+      "answer": 0,
+      "difficulty": "advanced",
+      "explanation": "User Namespace Remapping tách biệt bảng ánh xạ UID/GID: ngay cả khi tiến trình chạy là root (UID 0) bên trong container, trên hệ điều hành host nó chỉ là một tài khoản thường không có quyền root.",
+      "category": "Architecture & OCI"
+    },
+    {
+      "id": 12,
+      "question": "Ưu điểm nổi bật của `cgroups v2` so với `cgroups v1` khi vận hành container hiện đại là gì?",
+      "options": [
+        "Loại bỏ hoàn toàn nhu cầu sử dụng Linux Namespaces",
+        "Cho phép một container chạy đồng thời cả Linux kernel và Windows kernel",
+        "Thay thế hoàn toàn storage driver `overlay2` bằng bộ nhớ RAM",
+        "Cây phân cấp thống nhất (unified hierarchy), hỗ trợ an toàn cho Rootless containers và cung cấp PSI (Pressure Stall Information)"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "`cgroups v2` hợp nhất tất cả bộ điều khiển tài nguyên vào một cây phân cấp duy nhất, khắc phục sự hỗn loạn của v1, hỗ trợ ủy quyền an toàn cho Rootless Docker/Podman và cung cấp chỉ số PSI đo độ nghẽn tài nguyên.",
+      "category": "Architecture & OCI"
+    },
+    {
+      "id": 13,
+      "question": "Mối quan hệ chính xác giữa Docker Image và Docker Container là gì?",
+      "options": [
+        "Docker Image là bản mẫu bất biến gồm các tầng chỉ đọc; Container là thực thể đang chạy bổ sung thêm một tầng có thể ghi ở trên cùng",
+        "Docker Image chỉ chứa mã nguồn chưa biên dịch, còn Container là trình biên dịch",
+        "Mỗi Docker Image chỉ có thể tạo ra tối đa một Container duy nhất tại một thời điểm",
+        "Docker Image lưu trong RAM còn Container luôn lưu ở dạng tệp `.iso` trên đĩa"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Image là template read-only bất biến gồm nhiều layer; khi khởi chạy Container, Docker gắn thêm một thin writable layer lên trên để tiến trình có thể ghi dữ liệu tạm mà không ảnh hưởng image gốc.",
+      "category": "Images & Overlay2"
+    },
+    {
+      "id": 14,
+      "question": "Điều gì xảy ra với các tệp được ứng dụng ghi trực tiếp vào container writable layer (không gắn volume/bind mount) khi bạn xóa container bằng `docker rm`?",
+      "options": [
+        "Chúng tự động được hợp nhất ngược lại vào Docker Image gốc",
+        "Chúng được Docker lưu trữ dự phòng tại `/var/lib/docker/volumes/`",
+        "Chúng bị xóa vĩnh viễn cùng với tầng writable layer của container đó",
+        "Chúng tự động được chuyển sang container kế tiếp cùng image"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "Writable layer gắn chặt với vòng đời của container. Khi container bị xóa bằng `docker rm`, toàn bộ dữ liệu nằm trong writable layer cũng bị xóa hoàn toàn.",
+      "category": "Images & Overlay2"
+    },
+    {
+      "id": 15,
+      "question": "Storage driver nào là lựa chọn mặc định và được khuyến nghị cho hầu hết hệ thống Linux hiện đại chạy Docker?",
+      "options": [
+        "devicemapper",
+        "overlay2",
+        "aufs",
+        "vfs"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "`overlay2` là storage driver mặc định và tối ưu nhất trên Linux kernel hiện đại, cung cấp hiệu năng tốt, chia sẻ Page Cache hiệu quả và ổn định hơn hẳn `aufs`/`devicemapper` đã lỗi thời.",
+      "category": "Images & Overlay2"
+    },
+    {
+      "id": 16,
+      "question": "Trong kiến trúc storage driver `overlay2`, ba thư mục `lowerdir`, `upperdir` và `merged` đại diện cho thành phần nào?",
+      "options": [
+        "`lowerdir`: dữ liệu swap; `upperdir`: log hệ thống; `merged`: thư mục volume gắn ngoài",
+        "`lowerdir`: tầng ghi của container; `upperdir`: tầng image chỉ đọc; `merged`: bộ đệm mạng",
+        "`lowerdir`: bộ nhớ cache BuildKit; `upperdir`: thư mục `/tmp`; `merged`: ổ đĩa host",
+        "`lowerdir`: các tầng image chỉ đọc; `upperdir`: tầng ghi của container; `merged`: góc nhìn hợp nhất hiển thị trong container"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "`overlay2` hợp nhất các tầng read-only của image (`lowerdir`) với tầng writable riêng của container (`upperdir`) thành một cấu trúc thư mục duy nhất tại `merged`.",
+      "category": "Images & Overlay2"
+    },
+    {
+      "id": 17,
+      "question": "Theo cơ chế Copy-on-Write (CoW) của `overlay2`, điều gì xảy ra khi container sửa chỉ 1 KB bên trong một tệp kích thước 500 MB nằm ở tầng read-only `lowerdir`?",
+      "options": [
+        "Toàn bộ tệp 500 MB được sao chép lên `upperdir` (copy-up) trước khi chỉnh sửa, gây độ trễ ghi lần đầu và tốn thêm 500 MB đĩa",
+        "Chỉ đúng khối 1 KB bị thay đổi được ghi vào `upperdir` mà không cần copy phần còn lại",
+        "Kernel chỉnh sửa trực tiếp tệp trên `lowerdir` để tiết kiệm dung lượng đĩa",
+        "Thao tác ghi thất bại với lỗi `Read-only file system`"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "`overlay2` hoạt động ở mức tệp (file-level CoW). Do đó ở lần mở ghi đầu tiên vào tệp có sẵn ở `lowerdir`, toàn bộ tệp phải được `copy-up` lên `upperdir`, làm tăng độ trễ và dung lượng chiếm dụng.",
+      "category": "Images & Overlay2"
+    },
+    {
+      "id": 18,
+      "question": "Khi một tiến trình trong container xóa một tệp vốn tồn tại ở tầng image chỉ đọc (`lowerdir`), `overlay2` xử lý thao tác xóa này như thế nào?",
+      "options": [
+        "Xóa vật lý tệp đó khỏi `lowerdir` và cập nhật lại SHA-256 của image",
+        "Tạo một tệp `whiteout` (character device 0/0) trong `upperdir` để che khuất tệp đó khỏi góc nhìn `merged` mà không sửa `lowerdir`",
+        "Di chuyển tệp đó vào thư mục `/var/lib/docker/trash` của máy host",
+        "Khởi động lại container để xây dựng lại toàn bộ danh sách tầng"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "Vì `lowerdir` là bất biến (chia sẻ giữa nhiều container), `overlay2` tạo một tệp whiteout (character device số major/minor 0/0) trong `upperdir` để ẩn tệp khỏi `merged` view.",
+      "category": "Images & Overlay2"
+    },
+    {
+      "id": 19,
+      "question": "Vì sao không nên sử dụng tag `:latest` (ví dụ `nginx:latest`) trong tệp triển khai môi trường Production?",
+      "options": [
+        "Vì Docker Hub chặn tải xuống các image gắn tag `:latest` từ máy chủ Linux",
+        "Vì image mang tag `:latest` luôn có dung lượng lớn gấp đôi các tag có số phiên bản",
+        "Vì `:latest` là nhãn có thể bị ghi đè (mutable), làm mất tính nhất quán giữa các node và gây khó khăn khi rollback",
+        "Vì container chạy từ tag `:latest` không hỗ trợ gắn Named Volumes"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "Tag `:latest` có thể trỏ tới bản build mới bất cứ lúc nào khi có bản phát hành mới, dẫn đến sự không đồng nhất giữa các replica (drift) và không thể xác định chính xác phiên bản đang chạy.",
+      "category": "Images & Overlay2"
+    },
+    {
+      "id": 20,
+      "question": "Image Digest (dạng `myapp@sha256:9f86d0...`) vượt trội hơn Version Tag (dạng `myapp:1.2.3`) ở điểm nào?",
+      "options": [
+        "Digest là mã băm mật mã SHA-256 của image manifest, đảm bảo nội dung bất biến tuyệt đối và không thể bị ghi đè âm thầm",
+        "Digest giúp nén kích thước image nhỏ hơn 50% khi kéo qua mạng",
+        "Digest tự động cập nhật các bản vá bảo mật mới nhất mà không cần rebuild",
+        "Digest cho phép bỏ qua bước xác thực đăng nhập vào Private Registry"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Ngay cả tag số phiên bản như `:1.2.3` vẫn có thể bị push đè trên Registry. Image Digest là hàm băm mật mã nội dung nên bảo đảm chính xác 100% cùng một bộ layers bất biến.",
+      "category": "Images & Overlay2"
+    },
+    {
+      "id": 21,
+      "question": "Vai trò của Docker Manifest List (OCI Image Index) trên Container Registry là gì?",
+      "options": [
+        "Liệt kê toàn bộ mật khẩu và biến môi trường được phép truyền vào container",
+        "Ghi lại nhật ký lịch sử các lệnh `docker exec` đã từng chạy trên container",
+        "Lưu danh sách các quy tắc tường lửa áp dụng cho toàn bộ cluster",
+        "Cho phép một tên image và tag duy nhất trỏ tới nhiều bản build khác nhau theo hệ điều hành và kiến trúc CPU (`amd64`, `arm64`)"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Manifest List (OCI Image Index) ánh xạ một tham chiếu duy nhất (như `alpine:3.20`) tới các manifest con cho `linux/amd64`, `linux/arm64`, v.v., giúp Docker Engine tự động kéo đúng bản cho CPU hiện tại.",
+      "category": "Images & Overlay2"
+    },
+    {
+      "id": 22,
+      "question": "Lệnh nào dùng để xem danh sách các tầng (layers), câu lệnh tạo ra từng tầng và dung lượng của một Docker Image?",
+      "options": [
+        "docker ps --layers <image>",
+        "docker history <image>",
+        "docker stats <image>",
+        "docker top <image>"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "`docker history <image>` (có thể thêm `--no-trunc`) hiển thị từng tầng tạo nên image, thời điểm tạo, câu lệnh tương ứng và kích thước của mỗi tầng.",
+      "category": "Images & Overlay2"
+    },
+    {
+      "id": 23,
+      "question": "Một \"dangling image\" hiển thị là `<none>:<none>` trong lệnh `docker images` thường phát sinh trong tình huống nào?",
+      "options": [
+        "Khi bạn build một bản image mới trùng tên và trùng tag với image cũ, khiến image cũ mất tag và không còn image nào tham chiếu",
+        "Khi container đang chạy bị mất kết nối mạng với Docker Hub",
+        "Khi image được build từ base image `scratch` không có hệ điều hành",
+        "Khi container bị tắt đột ngột do OOM Killer"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Khi rebuild `myapp:1.0`, tag `1.0` được gán sang image ID mới, để lại image ID cũ không còn repository/tag (`<none>:<none>`). Có thể dọn sạch bằng `docker image prune`.",
+      "category": "Images & Overlay2"
+    },
+    {
+      "id": 24,
+      "question": "Tại sao khi bạn kéo (`docker pull`) image thứ hai cũng xây dựng từ cùng base image `node:20-alpine` đã có sẵn trên máy, quá trình tải diễn ra cực nhanh và tốn rất ít dung lượng đĩa mới?",
+      "options": [
+        "Vì Docker tự động nén tất cả các image vào một tệp ZIP duy nhất",
+        "Vì Docker chuyển image thứ hai sang chạy trực tiếp từ bộ nhớ RAM của image thứ nhất",
+        "Vì Registry bỏ qua bước tải thư viện Node.js ở lần pull thứ hai",
+        "Vì Docker dùng lưu trữ định địa chỉ theo nội dung (content-addressable), nhận diện các layer base có cùng SHA-256 đã tồn tại cục bộ và tái sử dụng chúng"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Nhờ Content-Addressable Storage, mỗi layer được định danh bằng SHA-256 digest. Docker chỉ tải và lưu các tầng mới chưa tồn tại cục bộ, còn các tầng nền trùng khớp được chia sẻ chung.",
+      "category": "Images & Overlay2"
+    },
+    {
+      "id": 25,
+      "question": "Sự khác biệt quan trọng giữa lệnh `docker save` và `docker export` là gì?",
+      "options": [
+        "`docker save` chỉ hoạt động trên Windows, còn `docker export` chỉ hoạt động trên Linux",
+        "`docker save` lưu dữ liệu Named Volumes, còn `docker export` lưu cấu hình Docker Network",
+        "`docker save` xuất một image kèm đầy đủ lịch sử layers, tags và metadata; `docker export` làm phẳng filesystem của một container thành một tệp tar duy nhất mất hết layers và metadata",
+        "Hai lệnh hoàn toàn giống hệt nhau, chỉ khác thuật toán nén gzip"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "`docker save` (khôi phục bằng `docker load`) đóng gói nguyên vẹn image gồm toàn bộ layers, tags, `ENTRYPOINT`/`ENV`. Còn `docker export` (nhập bằng `docker import`) xuất ảnh chụp phẳng filesystem của container và loại bỏ lịch sử tầng lẫn metadata cấu hình.",
+      "category": "Images & Overlay2"
+    },
+    {
+      "id": 26,
+      "question": "Điểm khác biệt chính giữa hai chỉ thị `COPY` và `ADD` trong Dockerfile là gì?",
+      "options": [
+        "`COPY` chỉ chạy được trên Linux, còn `ADD` chạy đa nền tảng",
+        "`COPY` chỉ sao chép tệp/thư mục cục bộ minh bạch, còn `ADD` có thêm tính năng tự giải nén tệp tar cục bộ và tải tệp từ URL từ xa",
+        "`ADD` luôn nén nhỏ dung lượng tệp hơn `COPY` tới 50%",
+        "`COPY` chỉ sao chép được 1 tệp đơn lẻ, còn `ADD` mới sao chép được thư mục"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "`COPY` chỉ thực hiện sao chép trực tiếp tệp/thư mục nên dễ đoán và là best practice mặc định. `ADD` bổ sung khả năng tự giải nén tar cục bộ và tải URL (nhưng tải URL không hỗ trợ xác thực/xóa cache sạch như `curl`).",
+      "category": "Dockerfile & Cache"
+    },
+    {
+      "id": 27,
+      "question": "Sự khác biệt giữa chỉ thị `ARG` và `ENV` trong Dockerfile là gì?",
+      "options": [
+        "`ARG` chỉ dùng để truyền cổng mạng, còn `ENV` dùng để truyền đường dẫn thư mục",
+        "`ENV` chỉ có hiệu lực trong giai đoạn `docker build`, còn `ARG` tồn tại khi container chạy",
+        "`ARG` chỉ tồn tại trong quá trình `docker build` (truyền qua `--build-arg`), còn `ENV` được lưu vào image và tồn tại ở cả lúc build lẫn runtime của container",
+        "Không có sự khác biệt; `ARG` chỉ là tên viết tắt cũ của `ENV`"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "`ARG` là biến thời điểm build và không xuất hiện trong `env` của container đang chạy; `ENV` thiết lập biến môi trường lưu bền vững trong metadata của image và sẵn sàng cho ứng dụng lúc runtime.",
+      "category": "Dockerfile & Cache"
+    },
+    {
+      "id": 28,
+      "question": "Điều gì xảy ra nếu đường dẫn khai báo trong chỉ thị `WORKDIR /app/backend` chưa tồn tại bên trong image?",
+      "options": [
+        "Docker tự động tạo thư mục `/app/backend` và đặt nó làm thư mục làm việc hiện tại cho các chỉ thị tiếp theo",
+        "Quá trình `docker build` lập tức thất bại với lỗi `No such file or directory`",
+        "Docker bỏ qua chỉ thị `WORKDIR` và giữ nguyên thư mục `/`",
+        "Docker tự động mount thư mục `/app/backend` từ máy chủ host vào"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "`WORKDIR` tự động tạo đường dẫn thư mục (kể cả thư mục cha) nếu chưa có, và tác động lên mọi chỉ thị `RUN`, `CMD`, `ENTRYPOINT`, `COPY`, `ADD` phía sau — sạch sẽ và an toàn hơn việc dùng `RUN cd ...`.",
+      "category": "Dockerfile & Cache"
+    },
+    {
+      "id": 29,
+      "question": "Tệp `.dockerignore` trong thư mục dự án có tác dụng chính là gì?",
+      "options": [
+        "Chặn container truy cập ra các tên miền bị cấm trong danh sách",
+        "Bỏ qua các lỗi cú pháp trong Dockerfile khi chạy `docker build`",
+        "Ẩn các container đã dừng khỏi kết quả lệnh `docker ps -a`",
+        "Loại trừ các tệp/thư mục không cần thiết (như `.git`, `node_modules`, `.env`) khỏi build context gửi lên Docker Daemon"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "Trước khi build, Docker CLI gửi toàn bộ thư mục build context cho Docker Daemon. `.dockerignore` lọc bỏ các tệp dư thừa hoặc nhạy cảm, giúp build nhanh hơn, tránh vỡ cache và không làm lộ file `.env` vào image.",
+      "category": "Dockerfile & Cache"
+    },
+    {
+      "id": 30,
+      "question": "Trong Dockerfile có khai báo `ENTRYPOINT [\"nginx\"]` và `CMD [\"-g\", \"daemon off;\"]`. Khi chạy `docker run my-nginx -t`, lệnh thực tế nào sẽ được thực thi?",
+      "options": [
+        "`-t` (ghi đè toàn bộ cả ENTRYPOINT và CMD)",
+        "`nginx -g daemon off; -t`",
+        "`nginx -t` (tham số `-t` thay thế phần `CMD` và được nối vào sau `ENTRYPOINT`)",
+        "`/bin/sh -c nginx -t`"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Khi kết hợp `ENTRYPOINT` và `CMD` ở dạng Exec form, `CMD` đóng vai trò tham số mặc định cho `ENTRYPOINT`. Các đối số truyền sau tên image trong `docker run` sẽ thay thế `CMD` nhưng vẫn giữ nguyên `ENTRYPOINT`.",
+      "category": "Dockerfile & Cache"
+    },
+    {
+      "id": 31,
+      "question": "Vì sao Exec form (`CMD [\"node\", \"server.js\"]`) được ưu tiên hơn Shell form (`CMD node server.js`) cho container trên production?",
+      "options": [
+        "Shell form không thể đọc được các biến `ENV` đã khai báo trước đó",
+        "Exec form chạy trực tiếp ứng dụng ở PID 1 để nhận tín hiệu `SIGTERM` cho graceful shutdown, còn Shell form bọc qua `/bin/sh -c` thường không chuyển tiếp tín hiệu",
+        "Exec form tự động giảm một nửa dung lượng RAM của tiến trình Node.js",
+        "Shell form bị cấm sử dụng trong Docker Compose v2"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "Với Shell form, `/bin/sh -c` chiếm PID 1 còn ứng dụng là tiến trình con. Khi `docker stop` gửi `SIGTERM` cho PID 1, shell không chuyển tiếp xuống ứng dụng, dẫn đến timeout 10s và bị giết bằng `SIGKILL`.",
+      "category": "Dockerfile & Cache"
+    },
+    {
+      "id": 32,
+      "question": "Trong cơ chế Docker Layer Caching, điều gì xảy ra nếu tệp được sao chép ở dòng thứ 4 (`COPY config.json .`) thay đổi nội dung so với lần build trước?",
+      "options": [
+        "Chỉ duy nhất dòng thứ 4 bị build lại; các dòng từ thứ 5 trở đi vẫn dùng lại cache cũ",
+        "Toàn bộ mọi dòng từ dòng 1 (`FROM`) trở đi đều bị xóa cache",
+        "Docker từ chối build và yêu cầu phải truyền cờ `--no-cache`",
+        "Cache bị vô hiệu hóa tại dòng thứ 4 và toàn bộ mọi chỉ thị từ dòng thứ 4 trở xuống đều phải thực thi lại"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Layer cache hoạt động theo chuỗi phụ thuộc từ trên xuống. Một khi layer thứ N bị cache miss (do đổi lệnh hoặc đổi checksum tệp copy), mọi layer N+1, N+2... phía sau đều không thể tái sử dụng cache cũ.",
+      "category": "Dockerfile & Cache"
+    },
+    {
+      "id": 33,
+      "question": "Tại sao trong Dockerfile của dự án Node.js, ta nên viết `COPY package*.json ./` và `RUN npm ci` TRƯỚC khi viết `COPY . .`?",
+      "options": [
+        "Vì `npm ci` sẽ báo lỗi nếu phát hiện có tệp mã nguồn `.js` trong cùng thư mục",
+        "Để khi chỉ chỉnh sửa mã nguồn ứng dụng, Docker tái sử dụng lại layer cache đã cài sẵn `node_modules` mà không cần tải lại toàn bộ thư viện",
+        "Để giảm quyền sở hữu của `node_modules` xuống chỉ đọc",
+        "Vì Docker yêu cầu các tệp JSON phải luôn nằm ở layer đầu tiên"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Mã nguồn thay đổi rất thường xuyên trong khi `package-lock.json` ít thay đổi hơn nhiều. Đặt bước cài đặt thư viện lên trước giúp giữ nguyên layer cache của `npm ci`, rút ngắn thời gian build từ vài phút xuống vài giây.",
+      "category": "Dockerfile & Cache"
+    },
+    {
+      "id": 34,
+      "question": "Vì sao cần gộp `apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*` vào CÙNG MỘT câu lệnh `RUN` thay vì tách thành 3 dòng `RUN` riêng biệt?",
+      "options": [
+        "Tránh việc `apt-get update` bị cache cũ gây lỗi 404 khi cài gói mới, đồng thời đảm bảo xóa sạch cache apt trước khi layer bị đóng băng",
+        "Vì mỗi Dockerfile chỉ được phép chứa tối đa 2 chỉ thị `RUN`",
+        "Vì chỉ thị `RUN` thứ hai không nhìn thấy các gói đã cài ở chỉ thị `RUN` thứ nhất",
+        "Để các gói cài bằng `apt-get` tự động chuyển sang dùng `musl libc`"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Nếu tách riêng `RUN apt-get update`, nó sẽ bị cache dài hạn dẫn đến danh sách gói lỗi thời; còn nếu tách riêng `RUN rm -rf ...` sang tầng sau, các tệp cache vẫn nằm nguyên trong tầng trước và không hề giảm dung lượng image.",
+      "category": "Dockerfile & Cache"
+    },
+    {
+      "id": 35,
+      "question": "Chỉ thị `EXPOSE 8080` trong Dockerfile có tự động mở cổng 8080 trên máy chủ host khi chạy `docker run myimage` không?",
+      "options": [
+        "Có, tự động ánh xạ cổng 8080 của host vào cổng 8080 của container",
+        "Có, nhưng chỉ khi chạy container ở chế độ `-d` (detached)",
+        "Không, `EXPOSE` chỉ là metadata mô tả cổng ứng dụng lắng nghe; cần dùng `-p` (hoặc `-P`) để thực sự xuất cổng ra host",
+        "Không, `EXPOSE` chỉ dùng để chặn tường lửa trên cổng 8080"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "`EXPOSE` đóng vai trò tài liệu hóa giữa người build image và người vận hành, đồng thời giúp cờ `-P` biết những cổng nào cần publish ngẫu nhiên. Nó không tự động mở cổng ra host.",
+      "category": "Dockerfile & Cache"
+    },
+    {
+      "id": 36,
+      "question": "Làm thế nào để tạm thời ghi đè `ENTRYPOINT` của một image (ví dụ muốn mở `/bin/sh` để kiểm tra bên trong thay vì chạy ứng dụng mặc định)?",
+      "options": [
+        "docker run -it --override-cmd /bin/sh myimage",
+        "docker exec -it --entrypoint /bin/sh myimage",
+        "docker run -it myimage --entrypoint /bin/sh",
+        "docker run -it --entrypoint /bin/sh myimage"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Cờ `--entrypoint` phải đặt trước tên image trong lệnh `docker run` (ví dụ `docker run -it --entrypoint /bin/sh myimage`) để thay thế tiến trình khởi chạy mặc định của image.",
+      "category": "Dockerfile & Cache"
+    },
+    {
+      "id": 37,
+      "question": "Chỉ thị `HEALTHCHECK` trong Dockerfile cung cấp chức năng gì cho Docker Engine?",
+      "options": [
+        "Tự động vá các lỗ hổng bảo mật của hệ điều hành định kỳ mỗi giờ",
+        "Kiểm tra cú pháp Dockerfile trước khi thực hiện build",
+        "Định nghĩa lệnh kiểm tra chạy định kỳ bên trong container để xác định trạng thái sức khỏe thực tế (`starting`, `healthy`, `unhealthy`)",
+        "Tự động tăng gấp đôi bộ nhớ RAM khi container gần chạm giới hạn"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "`HEALTHCHECK` cho phép Docker kiểm tra xem ứng dụng bên trong có thực sự phản hồi tốt không (ví dụ HTTP 200 tại `/healthz`), thay vì chỉ biết tiến trình PID 1 còn sống.",
+      "category": "Dockerfile & Cache"
+    },
+    {
+      "id": 38,
+      "question": "Tại sao tuyệt đối không nên truyền API key hoặc mật khẩu nhạy cảm thông qua `ARG SECRET_TOKEN` trong Dockerfile thông thường?",
+      "options": [
+        "Vì Docker chỉ cho phép `ARG` chứa giá trị kiểu số nguyên",
+        "Vì mọi giá trị `--build-arg` bị ghi công khai dạng văn bản thuần trong lịch sử build của image và ai cũng xem được bằng `docker history`",
+        "Vì `ARG` tự động đẩy mật khẩu lên trang công khai của Docker Hub",
+        "Vì `ARG` làm vô hiệu hóa tính năng `HEALTHCHECK` của container"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "Dù biến `ARG` không tồn tại ở runtime `ENV`, giá trị của nó vẫn xuất hiện trong metadata build history (`docker history --no-trunc`). Để dùng secrets lúc build an toàn, hãy dùng BuildKit `RUN --mount=type=secret`.",
+      "category": "Dockerfile & Cache"
+    },
+    {
+      "id": 39,
+      "question": "Trong Dockerfile có hai dòng liên tiếp: `RUN curl -o /tmp/sdk.tar.gz https://...` ở dòng 1 và `RUN rm -f /tmp/sdk.tar.gz` ở dòng 2. Kích thước image cuối cùng có giảm đi sau dòng 2 không?",
+      "options": [
+        "Không, vì tệp `sdk.tar.gz` vẫn tồn tại nguyên vẹn trong layer read-only của dòng 1; dòng 2 chỉ thêm dấu hiệu whiteout ẩn nó đi",
+        "Có, Docker tự động nén và xóa sạch tệp ở dòng 1 khỏi lịch sử layer",
+        "Có, nhưng chỉ khi chạy với storage driver `overlay2`",
+        "Không, vì lệnh `rm` không có quyền xóa tệp trong `/tmp`"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Mỗi lệnh `RUN` tạo một layer bất biến. Việc xóa tệp ở một lệnh `RUN` tách biệt phía sau không loại bỏ dữ liệu đã ghi vào layer trước đó. Phải tải, giải nén và xóa trong cùng một lệnh `RUN` hoặc dùng multi-stage build.",
+      "category": "Dockerfile & Cache"
+    },
+    {
+      "id": 40,
+      "question": "Khi chạy một container độc lập bằng `docker run --restart=always` (không dùng Docker Swarm hay công cụ ngoài), điều gì xảy ra nếu `HEALTHCHECK` thất bại liên tiếp vượt quá số lần `retries`?",
+      "options": [
+        "Docker Engine lập tức giết và khởi động lại container ngay khi nó chuyển sang `unhealthy`",
+        "Docker Engine xóa container và kéo lại bản image mới từ Registry",
+        "Docker Engine tự động mở rộng thêm một container dự phòng thứ hai",
+        "Docker Engine chuyển trạng thái container sang `unhealthy` và phát sự kiện `health_status`, nhưng KHÔNG tự động restart container"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Trong standalone `docker run`, `--restart` chỉ phản ứng khi tiến trình chính bị thoát (exit), không tự restart container đang `unhealthy`. Docker Swarm hoặc Kubernetes (Liveness Probe) mới tự động thay thế container không khỏe.",
+      "category": "Dockerfile & Cache"
+    },
+    {
+      "id": 41,
+      "question": "Lợi ích lớn nhất của kỹ thuật Multi-stage Builds trong Dockerfile là gì?",
+      "options": [
+        "Cho phép một container chạy đồng thời nhiều hệ điều hành khác nhau",
+        "Tạo ra image cuối cùng cực kỳ gọn nhẹ và bảo mật hơn bằng cách loại bỏ trình biên dịch, mã nguồn và công cụ build khỏi runtime stage",
+        "Tự động tạo các bản sao lưu volume sang Amazon S3",
+        "Thay thế hoàn toàn nhu cầu sử dụng Docker Compose cho ứng dụng nhiều service"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Multi-stage build tách biệt môi trường biên dịch (có compiler, SDK, dev dependencies) khỏi môi trường chạy thực tế, chỉ sao chép duy nhất artifact thành phẩm sang image cuối cùng.",
+      "category": "Multi-stage & BuildKit"
+    },
+    {
+      "id": 42,
+      "question": "Cú pháp nào trong Dockerfile dùng để sao chép tệp nhị phân `/out/app` từ một build stage trước đó có tên `builder` sang stage hiện tại?",
+      "options": [
+        "COPY --from=builder /out/app /usr/local/bin/app",
+        "IMPORT --stage=builder /out/app /usr/local/bin/app",
+        "ADD --source=builder /out/app /usr/local/bin/app",
+        "MOUNT --from=builder /out/app /usr/local/bin/app"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Chỉ thị `COPY --from=<stage_name_or_index>` (hoặc thậm chí `--from=<external_image>`) sao chép tệp trực tiếp từ hệ thống tệp của một stage khác mà không mang theo các tầng dư thừa của stage đó.",
+      "category": "Multi-stage & BuildKit"
+    },
+    {
+      "id": 43,
+      "question": "Đặc điểm cốt lõi làm nên tính bảo mật vượt trội của các base image `Distroless` (như `gcr.io/distroless/static-debian12`) là gì?",
+      "options": [
+        "Tích hợp sẵn tường lửa WAF và phần mềm diệt virus bên trong container",
+        "Tự động mã hóa toàn bộ lưu lượng HTTP sang HTTPS mà không cần chứng chỉ TLS",
+        "Chỉ chứa đúng ứng dụng và thư viện runtime tối thiểu, loại bỏ hoàn toàn shell (`/bin/sh`), package manager (`apt`/`apk`) và tiện ích OS để giảm tối đa bề mặt tấn công",
+        "Chạy trên một Hypervisor riêng thay vì chia sẻ nhân Linux của host"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Vì không có shell, `curl`, `wget`, hay `apt`, ngay cả khi kẻ tấn công khai thác được lỗ hổng trong ứng dụng, chúng cũng cực kỳ khó tải thêm mã độc hoặc thực hiện các lệnh hậu khai thác, đồng thời số lượng CVE của image giảm mạnh.",
+      "category": "Multi-stage & BuildKit"
+    },
+    {
+      "id": 44,
+      "question": "Base image rỗng `FROM scratch` phù hợp nhất cho loại ứng dụng nào sau đây?",
+      "options": [
+        "Ứng dụng PHP chạy kèm Apache HTTP Server",
+        "Ứng dụng Python phụ thuộc nhiều thư viện khoa học dữ liệu như NumPy/SciPy",
+        "Ứng dụng Java Spring Boot cần JVM",
+        "Tệp nhị phân biên dịch tĩnh hoàn toàn (như Go với `CGO_ENABLED=0` hoặc Rust musl) không phụ thuộc thư viện chia sẻ của OS"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "`scratch` hoàn toàn trống rỗng (0 MB, không có libc, không có shell, không có thư viện OS). Chỉ các static binary tự thân đầy đủ (kèm CA certificates nếu gọi HTTPS) mới chạy được trên `scratch`.",
+      "category": "Multi-stage & BuildKit"
+    },
+    {
+      "id": 45,
+      "question": "Alpine Linux sử dụng thư viện chuẩn C nào thay vì `glibc`, và nhược điểm thực tế thường gặp của lựa chọn này là gì?",
+      "options": [
+        "Sử dụng `musl libc`, có thể gây lỗi tương thích với binary biên dịch cho `glibc` hoặc buộc Python phải biên dịch C-extension từ mã nguồn rất chậm",
+        "Sử dụng `uClibc`, không hỗ trợ kết nối TCP/IP IPv4",
+        "Sử dụng `msvcrt`, chỉ chạy được trên máy chủ Windows Server",
+        "Không sử dụng bất kỳ thư viện C nào nên không thể chạy được Node.js hay Nginx"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Alpine siêu nhỏ nhờ dùng `musl libc` và BusyBox, nhưng nhiều gói precompiled (đặc biệt là Python wheels `manylinux`) biên dịch cho `glibc`, khiến `pip install` trên Alpine đôi khi phải cài `gcc` để build từ đầu.",
+      "category": "Multi-stage & BuildKit"
+    },
+    {
+      "id": 46,
+      "question": "Cú pháp BuildKit `RUN --mount=type=cache,target=/root/.cache/go-build go build ...` mang lại lợi ích gì?",
+      "options": [
+        "Ghi bộ đệm biên dịch trực tiếp vào image cuối để container chạy nhanh hơn",
+        "Lưu giữ bộ đệm trình biên dịch/package manager bền vững trên máy build giữa các lần build mà không làm tăng dung lượng image đầu ra",
+        "Biến đổi image sang chạy trên bộ nhớ RAM `tmpfs`",
+        "Cho phép chia sẻ tệp giữa các container đang chạy trên mạng `overlay`"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "BuildKit cache mount gắn một thư mục cache tồn tại xuyên suốt nhiều lần `docker build` để tái sử dụng gói tải về hoặc object file đã biên dịch, nhưng thư mục này hoàn toàn không được commit vào layer của image.",
+      "category": "Multi-stage & BuildKit"
+    },
+    {
+      "id": 47,
+      "question": "Làm thế nào để dùng tệp `.npmrc` chứa token truy cập Private Registry lúc `docker build` mà KHÔNG để lại bất kỳ dấu vết nào trong image layers hay `docker history`?",
+      "options": [
+        "Truyền token qua `ARG NPM_TOKEN` rồi chạy `unset NPM_TOKEN` ở cuối Dockerfile",
+        "Copy `.npmrc` vào image ở bước 1 và chạy `rm -f .npmrc` ở bước 2",
+        "Dùng BuildKit `RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm ci` kết hợp cờ `docker build --secret id=npmrc,src=.npmrc .`",
+        "Khai báo `ENV NPM_TOKEN=...` rồi đặt giá trị rỗng `ENV NPM_TOKEN=` ở dòng cuối"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "Chỉ có BuildKit `--mount=type=secret` mới gắn tệp bí mật tạm thời trong đúng lệnh `RUN` đó mà không bao giờ ghi vào bất kỳ image layer hay metadata lịch sử nào.",
+      "category": "Multi-stage & BuildKit"
+    },
+    {
+      "id": 48,
+      "question": "Lệnh `docker build --target test -t myapp:test .` thực hiện điều gì với một Multi-stage Dockerfile?",
+      "options": [
+        "Chạy toàn bộ các stage rồi tự động thực thi `docker run myapp:test`",
+        "Dừng quá trình build ngay sau khi hoàn tất stage có tên `test`, bỏ qua các stage phía sau",
+        "Chỉ build các dòng chứa từ khóa `test` trong mọi stage",
+        "Đẩy trực tiếp image lên môi trường tên là `test` trên Docker Hub"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Cờ `--target <stage>` rất phổ biến trong CI/CD để build riêng stage `dev` hoặc `test` phục vụ chạy unit test/lint mà không cần chạy tới stage đóng gói production.",
+      "category": "Multi-stage & BuildKit"
+    },
+    {
+      "id": 49,
+      "question": "Ưu điểm về hiệu năng thực thi của Docker BuildKit so với bộ builder cũ (legacy builder) là gì?",
+      "options": [
+        "Tự động biên dịch lại mã nguồn Python sang ngôn ngữ C",
+        "Không cần gửi build context cho Docker Daemon ngay cả khi dùng `COPY`",
+        "Bỏ qua việc kiểm tra checksum tệp để luôn dùng cache cũ",
+        "Phân tích đồ thị phụ thuộc (LLB) để chạy song song các build stage độc lập và tự động bỏ qua những stage không được stage cuối sử dụng"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "BuildKit xây dựng đồ thị phụ thuộc DAG (LLB), nhờ đó có thể thực thi đồng thời các stage độc lập (như build frontend và build backend cùng lúc) và loại bỏ các stage dư thừa.",
+      "category": "Multi-stage & BuildKit"
+    },
+    {
+      "id": 50,
+      "question": "Lệnh nào dùng để build và đẩy (push) một Multi-architecture Image hỗ trợ cả CPU Intel/AMD (`amd64`) và ARM (`arm64`) lên Registry?",
+      "options": [
+        "docker buildx build --platform linux/amd64,linux/arm64 -t myorg/app:1.0 --push .",
+        "docker build --multi-arch amd64+arm64 -t myorg/app:1.0 .",
+        "docker compose build --arch all --push",
+        "docker manifest build --os linux --arch amd64,arm64 myorg/app:1.0"
+      ],
+      "answer": 0,
+      "difficulty": "advanced",
+      "explanation": "`docker buildx build --platform linux/amd64,linux/arm64 --push` sử dụng BuildKit/QEMU (hoặc remote builders) để biên dịch cho cả hai kiến trúc và tự động tạo OCI Manifest List đẩy lên Registry.",
+      "category": "Multi-stage & BuildKit"
+    },
+    {
+      "id": 51,
+      "question": "Container production chạy trên `gcr.io/distroless/base` đang gặp sự cố nhưng `docker exec -it app sh` báo lỗi không tìm thấy `sh`. Đâu là nguyên nhân và cách chẩn đoán đúng?",
+      "options": [
+        "Do container đang bị tắt; cần chạy `docker start app` trước khi `exec`",
+        "Do thiếu quyền root trên host; cần thêm `sudo` trước `docker exec`",
+        "Do image Distroless cố tình không chứa shell `/bin/sh`; có thể dùng `docker debug`, dùng biến thể `:debug` ở staging, hoặc gắn container chẩn đoán chia sẻ `--pid=container:app --net=container:app`",
+        "Do `overlay2` không cho phép chạy lệnh tương tác trên container chạy quá 24 giờ"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "Distroless loại bỏ shell để tăng bảo mật. Để troubleshoot mà vẫn giữ image gọn sạch, kỹ sư thường dùng `docker debug`, ephemeral debug containers, hoặc chạy sidecar (`netshoot`/`busybox`) chia sẻ chung network/PID namespace.",
+      "category": "Multi-stage & BuildKit"
+    },
+    {
+      "id": 52,
+      "question": "Khi biên dịch ứng dụng Go trong stage `builder` (`golang:1.23-bookworm`) rồi copy binary sang `FROM scratch`, vì sao chạy container thường gặp lỗi khó hiểu `exec /server: no such file or directory` nếu quên đặt `CGO_ENABLED=0`?",
+      "options": [
+        "Vì `FROM scratch` không hỗ trợ đường dẫn tuyệt đối bắt đầu bằng dấu `/`",
+        "Vì quyền tệp trên `scratch` bị đặt mặc định là không thể đọc",
+        "Vì Go không hỗ trợ chạy trên hệ điều hành Linux 64-bit",
+        "Vì binary biên dịch mặc định có liên kết động tới `glibc` (dynamic linker `/lib64/ld-linux-x86-64.so.2`), vốn hoàn toàn không tồn tại trong `scratch`"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Khi `CGO_ENABLED=1`, tệp binary phụ thuộc vào dynamic linker của `glibc`. Vì `scratch` không có dynamic linker đó, nhân Linux trả về lỗi `ENOENT` (`no such file or directory`). Đặt `CGO_ENABLED=0` tạo static binary chạy độc lập hoàn toàn.",
+      "category": "Multi-stage & BuildKit"
+    },
+    {
+      "id": 53,
+      "question": "Khi chạy `docker run -d nginx` mà không truyền cờ `--network`, container sẽ tự động được gắn vào mạng nào?",
+      "options": [
+        "Mạng `host` của máy chủ",
+        "Mạng `none` không kết nối",
+        "Mạng `overlay` mặc định",
+        "Mạng `bridge` mặc định (`docker0`)"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "Mặc định mọi container mới được kết nối vào mạng `bridge` mặc định (`docker0`), nhận một địa chỉ IP riêng trong dải RFC1918 (thường là `172.17.0.0/16`) và đi ra ngoài qua NAT.",
+      "category": "Docker Networking"
+    },
+    {
+      "id": 54,
+      "question": "Ưu điểm quan trọng nhất của User-defined Bridge Network (`docker network create`) so với Default Bridge Network (`docker0`) là gì?",
+      "options": [
+        "Tự động cung cấp phân giải DNS giữa các container theo tên container/alias, cô lập tốt hơn và hỗ trợ kết nối nóng không cần restart",
+        "Loại bỏ hoàn toàn lớp NAT nên đạt tốc độ ngang ngửa mạng `host`",
+        "Cho phép kết nối container chạy trên nhiều máy chủ vật lý khác nhau mà không cần Swarm",
+        "Tự động cấp chứng chỉ SSL Let's Encrypt cho mọi container"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Trên Default Bridge, container chỉ giao tiếp được qua IP (hoặc cờ `--link` đã lỗi thời). User-defined Bridge tích hợp Embedded DNS (`127.0.0.11`) giúp container gọi nhau bằng tên trực tiếp và tách biệt môi trường giữa các stack.",
+      "category": "Docker Networking"
+    },
+    {
+      "id": 55,
+      "question": "Khi chạy container trên Linux với cờ `--network host`, hành vi mạng của container sẽ như thế nào?",
+      "options": [
+        "Container được cấp một IP mới trên card mạng ảo `docker0`",
+        "Container chia sẻ trực tiếp network namespace của máy chủ host, lắng nghe trực tiếp trên cổng của host mà không qua NAT",
+        "Container bị chặn hoàn toàn mọi kết nối ra ngoài Internet",
+        "Container chỉ kết nối được với các container khác dùng chung cờ `--network host`"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Driver `host` loại bỏ lớp cách ly NET namespace: ứng dụng lắng nghe port 8080 trong container sẽ chiếm trực tiếp port 8080 của máy chủ (các cờ `-p` bị bỏ qua), giúp loại bỏ chi phí NAT.",
+      "category": "Docker Networking"
+    },
+    {
+      "id": 56,
+      "question": "Trong kịch bản nào bạn nên chạy container với cờ `--network none`?",
+      "options": [
+        "Khi muốn công khai ứng dụng web ra toàn bộ mạng Internet",
+        "Khi muốn kết nối container vào Docker Swarm cluster nhiều node",
+        "Khi chạy tác vụ xử lý ngoại tuyến (batch job, sandbox phân tích tệp độc hại) đòi hỏi cách ly mạng tuyệt đối, chỉ giữ giao diện loopback `lo`",
+        "Khi cần tăng tốc độ phân giải DNS nội bộ giữa API và Database"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "`--network none` không tạo card `eth0` hay tuyến đường ra ngoài nào; container chỉ có duy nhất giao diện loopback `127.0.0.1`, đảm bảo không thể rò rỉ dữ liệu qua mạng.",
+      "category": "Docker Networking"
+    },
+    {
+      "id": 57,
+      "question": "Sự khác biệt giữa `-p 8080:80` và `-p 127.0.0.1:8080:80` khi chạy `docker run` là gì?",
+      "options": [
+        "`-p 8080:80` dùng giao thức UDP còn `-p 127.0.0.1:8080:80` dùng giao thức TCP",
+        "`-p 8080:80` mở cổng 8080 trên mọi giao diện mạng của host (`0.0.0.0`), còn `-p 127.0.0.1:8080:80` chỉ cho phép truy cập từ chính máy host (localhost)",
+        "`-p 127.0.0.1:8080:80` chỉ chạy được với mạng `overlay`",
+        "Hai cú pháp có tác dụng hoàn toàn giống hệt nhau"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Không ghi địa chỉ IP host nghĩa là bind lên `0.0.0.0`, khiến cổng có thể truy cập từ mạng ngoài. Ghi rõ `127.0.0.1` giới hạn truy cập cục bộ (rất an toàn khi đứng sau Reverse Proxy trên cùng host).",
+      "category": "Docker Networking"
+    },
+    {
+      "id": 58,
+      "question": "Địa chỉ IP nào đóng vai trò là máy chủ Embedded DNS nội bộ của Docker bên trong các container gắn vào User-defined Bridge Network?",
+      "options": [
+        "8.8.8.8",
+        "172.17.0.1",
+        "127.0.0.11",
+        "169.254.169.254"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Docker cấu hình `nameserver 127.0.0.11` trong `/etc/resolv.conf` của container thuộc user-defined network để phân giải tên container/service nội bộ và chuyển tiếp các truy vấn bên ngoài lên upstream DNS.",
+      "category": "Docker Networking"
+    },
+    {
+      "id": 59,
+      "question": "Docker Network Driver nào cho phép các container nằm trên NHIỀU máy chủ Docker khác nhau giao tiếp an toàn qua một mạng ảo tầng L2 (VXLAN)?",
+      "options": [
+        "overlay",
+        "bridge",
+        "host",
+        "null"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Driver `overlay` tạo mạng phân tán đa host sử dụng đóng gói VXLAN (và tùy chọn mã hóa IPsec với `--opt encrypted`), là nền tảng mạng của Docker Swarm.",
+      "category": "Docker Networking"
+    },
+    {
+      "id": 60,
+      "question": "Mục đích chính của Docker Network Driver `macvlan` là gì?",
+      "options": [
+        "Tạo mạng VPN mã hóa giữa máy laptop lập trình viên và AWS VPC",
+        "Gán trực tiếp một địa chỉ MAC riêng và IP trên mạng LAN vật lý cho container để nó hiện diện như một thiết bị vật lý thật trên mạng",
+        "Chặn mọi gói tin đi ra ngoài máy chủ vật lý",
+        "Tự động cân bằng tải HTTP tầng 7 cho các container backend"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "`macvlan` gán MAC address và IP cùng subnet LAN vật lý cho container (không đi qua NAT/bridge), phù hợp với các ứng dụng mạng legacy hoặc hệ thống giám sát cần nhìn thấy lưu lượng tầng L2.",
+      "category": "Docker Networking"
+    },
+    {
+      "id": 61,
+      "question": "Trên máy chủ Ubuntu đã bật tường lửa UFW chặn cổng 5432, bạn chạy `docker run -p 5432:5432 postgres`. Vì sao máy bên ngoài Internet vẫn kết nối được vào cổng 5432 đó?",
+      "options": [
+        "Vì UFW chỉ có tác dụng với giao thức UDP, không chặn TCP",
+        "Vì PostgreSQL tự động tắt dịch vụ UFW khi khởi động",
+        "Vì các cổng lớn hơn 1024 luôn được Linux kernel cho phép đi qua mặc định",
+        "Vì Docker chèn luật NAT/DNAT trực tiếp vào các chuỗi `PREROUTING`/`DOCKER` của `iptables` được xử lý trước chuỗi `INPUT` của UFW"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Các gói tin gửi đến cổng publish của Docker được DNAT tại `PREROUTING` rồi đi qua chuỗi `FORWARD` (`DOCKER` chain), bỏ qua hoàn toàn chuỗi `INPUT` mà UFW quản lý. Cần bind `127.0.0.1:5432:5432` hoặc đặt luật chặn ở `DOCKER-USER`.",
+      "category": "Docker Networking"
+    },
+    {
+      "id": 62,
+      "question": "Làm thế nào để gắn một container đang chạy tên là `api` vào thêm một mạng thứ hai tên là `backend-net` mà không cần dừng hay tạo lại container?",
+      "options": [
+        "docker network connect backend-net api",
+        "docker container attach backend-net api",
+        "docker network join api backend-net",
+        "docker exec api ip link add backend-net"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "`docker network connect <network> <container>` gắn thêm card mạng ảo mới vào container đang chạy (hot-attach) và có thể tháo ra bằng `docker network disconnect`.",
+      "category": "Docker Networking"
+    },
+    {
+      "id": 63,
+      "question": "Khi chạy `docker run --rm -it --network container:app1 nicolaka/netshoot`, container `netshoot` sẽ có đặc điểm mạng gì?",
+      "options": [
+        "Tạo một mạng bridge mới chỉ chứa hai container `app1` và `netshoot`",
+        "Chia sẻ chung network namespace với `app1` (dùng chung IP, card mạng và `localhost`), giúp bắt gói tin `tcpdump` hoặc gọi `curl localhost` của `app1`",
+        "Chặn toàn bộ lưu lượng mạng đi vào `app1` để bảo trì",
+        "Chuyển tiếp toàn bộ cổng của `app1` ra card mạng của máy chủ host"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Chế độ `--network container:<name>` gắn container chẩn đoán vào đúng NET namespace của container mục tiêu — cực kỳ hữu ích khi debug các container tối giản (Alpine/Distroless) không có `curl`, `ss` hay `tcpdump`.",
+      "category": "Docker Networking"
+    },
+    {
+      "id": 64,
+      "question": "Vì sao một container sử dụng mạng `macvlan` mặc định KHÔNG thể ping trực tiếp tới địa chỉ IP của chính máy chủ Docker host đang chạy nó?",
+      "options": [
+        "Vì `macvlan` tự động chặn giao thức ICMP trên mọi địa chỉ IP",
+        "Vì `macvlan` chỉ hỗ trợ IPv6 còn máy chủ host dùng IPv4",
+        "Do thiết kế bảo mật của Linux kernel chặn giao tiếp trực tiếp giữa parent interface và macvlan sub-interface trên cùng một card mạng vật lý",
+        "Vì Docker Daemon không hỗ trợ định tuyến cho driver `macvlan`"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "Linux kernel ngăn luồng giao tiếp thẳng giữa giao diện cha (`eth0`) và giao diện con `macvlan` gắn trên nó. Nếu host cần giao tiếp với container `macvlan`, phải tạo thêm một giao diện `macvlan` phụ trên host và thêm static route.",
+      "category": "Docker Networking"
+    },
+    {
+      "id": 65,
+      "question": "Cờ `-P` (chữ P viết hoa) trong lệnh `docker run -d -P nginx` thực hiện hành động nào?",
+      "options": [
+        "Chạy container ở chế độ đặc quyền `--privileged`",
+        "Gắn container vào cổng 80 cố định của máy chủ",
+        "Tự động bảo vệ mọi cổng của container bằng mật khẩu",
+        "Tự động ánh xạ mọi cổng được khai báo qua `EXPOSE` trong image sang các cổng ngẫu nhiên còn trống (ephemeral ports) trên máy chủ"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "`-P` (`--publish-all`) đọc metadata `EXPOSE` của image và publish tất cả các cổng đó sang các cổng ngẫu nhiên (ví dụ 32768+) trên host, giúp tránh xung đột cổng khi chạy nhiều bản sao.",
+      "category": "Docker Networking"
+    },
+    {
+      "id": 66,
+      "question": "Cơ chế lưu trữ nào được Docker khuyến nghị sử dụng cho dữ liệu bền vững của cơ sở dữ liệu (PostgreSQL, MySQL) trên môi trường Production?",
+      "options": [
+        "Named Volumes",
+        "Container Writable Layer (`overlay2`)",
+        "tmpfs Mounts",
+        "Biến môi trường `ENV`"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Named Volumes được Docker quản lý hoàn toàn, tách biệt khỏi vòng đời container, đạt hiệu năng native vượt qua CoW của `overlay2`, dễ sao lưu và hỗ trợ các remote storage driver.",
+      "category": "Storage & Volumes"
+    },
+    {
+      "id": 67,
+      "question": "Trên máy chủ Linux cấu hình mặc định, Docker lưu trữ dữ liệu thực tế của các Named Volumes tại đường dẫn nào?",
+      "options": [
+        "/etc/docker/volumes/",
+        "/tmp/docker-volumes/",
+        "/usr/local/docker/data/",
+        "/var/lib/docker/volumes/"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "Mặc định trên Linux, mỗi Named Volume có thư mục dữ liệu nằm tại `/var/lib/docker/volumes/<volume_name>/_data` (có thể kiểm tra bằng `docker volume inspect`).",
+      "category": "Storage & Volumes"
+    },
+    {
+      "id": 68,
+      "question": "Điểm khác biệt cơ bản giữa Named Volume và Bind Mount là gì?",
+      "options": [
+        "Named Volume chỉ lưu trên RAM, còn Bind Mount lưu trên ổ đĩa SSD",
+        "Named Volume chỉ gắn được ở chế độ chỉ đọc, còn Bind Mount cho phép đọc/ghi",
+        "Named Volume do Docker quản lý trong vùng lưu trữ riêng độc lập cấu trúc thư mục host, còn Bind Mount ánh xạ trực tiếp một đường dẫn cụ thể trên host vào container",
+        "Bind Mount chỉ dùng được cho Windows còn Named Volume chỉ dùng được cho Linux"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "Named Volume trừu tượng hóa vị trí lưu trên host và quản lý qua `docker volume`; Bind Mount phụ thuộc trực tiếp vào đường dẫn tệp/thư mục cụ thể có sẵn trên filesystem của máy chủ.",
+      "category": "Storage & Volumes"
+    },
+    {
+      "id": 69,
+      "question": "Điều gì xảy ra với dữ liệu nằm trong một `tmpfs` mount khi container bị dừng (`docker stop`)?",
+      "options": [
+        "Dữ liệu được tự động đồng bộ xuống `/var/lib/docker/volumes/`",
+        "Dữ liệu được giữ lại trong image để dùng cho lần chạy kế tiếp",
+        "Dữ liệu được ghi sang phân vùng swap của ổ đĩa host",
+        "Dữ liệu bị xóa sạch ngay lập tức vì `tmpfs` chỉ lưu trữ tạm thời trong bộ nhớ RAM của host"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "`tmpfs` mount tồn tại thuần túy trong bộ nhớ RAM (không bao giờ ghi xuống đĩa) và bị hủy hoàn toàn ngay khi container dừng lại.",
+      "category": "Storage & Volumes"
+    },
+    {
+      "id": 70,
+      "question": "Điều gì xảy ra khi bạn gắn một Named Volume MỚI (đang rỗng) vào thư mục `/usr/share/nginx/html` vốn đã có sẵn tệp `index.html` bên trong image?",
+      "options": [
+        "Docker tự động sao chép toàn bộ tệp sẵn có từ `/usr/share/nginx/html` của image vào Named Volume rỗng đó (pre-population)",
+        "Thư mục `/usr/share/nginx/html` bên trong container trở nên trống rỗng hoàn toàn",
+        "Container bị lỗi khởi động vì xung đột tệp tồn tại sẵn",
+        "Docker xóa tệp `index.html` khỏi image gốc"
+      ],
+      "answer": 0,
+      "difficulty": "advanced",
+      "explanation": "Một tính năng quan trọng của Named Volume là tự động pre-populate dữ liệu từ image nếu volume hoàn toàn rỗng (chỉ áp dụng cho Named Volume, không áp dụng cho Bind Mount).",
+      "category": "Storage & Volumes"
+    },
+    {
+      "id": 71,
+      "question": "Ngược lại với Named Volume, điều gì xảy ra khi bạn gắn một thư mục host ĐANG RỖNG qua Bind Mount vào `/app/config` vốn đã có tệp cấu hình sẵn trong image?",
+      "options": [
+        "Docker tự động sao chép tệp cấu hình từ image ra thư mục rỗng trên host",
+        "Thư mục rỗng từ host che khuất (obscure) toàn bộ tệp gốc trong image, khiến container thấy `/app/config` trống rỗng",
+        "Docker hợp nhất cả tệp trên host và tệp trong image lại với nhau",
+        "Docker tự động chuyển Bind Mount đó thành Named Volume"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Bind Mount hoạt động tương tự `mount --bind` trên Linux: nội dung thư mục nguồn trên host sẽ che phủ hoàn toàn đường dẫn đích bên trong container mà không copy ngược dữ liệu từ image ra ngoài.",
+      "category": "Storage & Volumes"
+    },
+    {
+      "id": 72,
+      "question": "Vì sao cú pháp `--mount type=bind,source=/etc/app.conf,target=/app/app.conf,readonly` được đánh giá an toàn hơn `-v /etc/app.conf:/app/app.conf:ro`?",
+      "options": [
+        "Vì `--mount` mã hóa dữ liệu trước khi đưa vào container",
+        "Vì cờ `-v` không hỗ trợ chế độ chỉ đọc (`ro`)",
+        "Vì nếu tệp `/etc/app.conf` không tồn tại trên host, `--mount` báo lỗi rõ ràng ngay lập tức, trong khi `-v` âm thầm tạo một thư mục rỗng thuộc quyền `root` trên host",
+        "Vì `--mount` tăng tốc độ đọc đĩa lên gấp 3 lần so với `-v`"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Lỗi kinh điển khi dùng `-v` với tệp cấu hình bị sai đường dẫn là Docker tự động tạo ra một *thư mục* rỗng trên host trùng tên tệp, gây lỗi ứng dụng khó hiểu. `--mount` thất bại rõ ràng (fail-fast) nếu source không tồn tại.",
+      "category": "Storage & Volumes"
+    },
+    {
+      "id": 73,
+      "question": "Loại mount nào phù hợp nhất để chứa tệp chứng chỉ tạm, session nhạy cảm hoặc khóa giải mã ở runtime mà yêu cầu tuyệt đối không được ghi xuống ổ cứng máy chủ?",
+      "options": [
+        "Named Volume mặc định",
+        "Bind Mount chế độ đọc-ghi",
+        "Anonymous Volume",
+        "tmpfs Mount"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Vì `tmpfs` chỉ lưu trên RAM của host và không bao giờ ghi xuống filesystem đĩa cứng hay writable layer, nó là lựa chọn chuẩn cho các tệp tạm chứa thông tin nhạy cảm.",
+      "category": "Storage & Volumes"
+    },
+    {
+      "id": 74,
+      "question": "Lệnh nào giúp xóa toàn bộ các Docker volumes không còn được gắn với bất kỳ container nào (unused local volumes) để giải phóng dung lượng đĩa?",
+      "options": [
+        "docker volume prune",
+        "docker volume clean --all",
+        "docker rm -v *",
+        "docker system erase-volumes"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "`docker volume prune` xóa các anonymous/unused volumes không còn container nào tham chiếu (từ Docker 23+, cần thêm `--all` nếu muốn xóa cả named volumes không dùng tới).",
+      "category": "Storage & Volumes"
+    },
+    {
+      "id": 75,
+      "question": "Cách làm phổ biến và chuẩn mực nhất để sao lưu một Named Volume `pgdata` thành tệp `.tar.gz` trên máy chủ host là gì?",
+      "options": [
+        "Dùng `docker commit` trên volume `pgdata`",
+        "Chạy một container tạm (như `alpine`) gắn `pgdata` ở chế độ `readonly` cùng một Bind Mount tới thư mục backup trên host rồi nén bằng `tar czf`",
+        "Sao chép trực tiếp tệp `/var/run/docker.sock` sang thư mục backup",
+        "Dùng lệnh `docker export pgdata > backup.tar.gz`"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Khởi chạy một container Alpine ngắn hạn (`docker run --rm`) gắn cả Named Volume (chế độ `ro`) và thư mục đích trên host để chạy `tar czf` là mẫu chuẩn an toàn, không phụ thuộc quyền root trực tiếp vào `/var/lib/docker/`.",
+      "category": "Storage & Volumes"
+    },
+    {
+      "id": 76,
+      "question": "Một container chạy dưới user non-root (UID 1000) ghi dữ liệu vào một Bind Mount trỏ tới thư mục `./uploads` trên host thuộc quyền `root:root` (`755`) và bị lỗi `Permission Denied`. Nguyên nhân và hướng xử lý sạch sẽ nhất là gì?",
+      "options": [
+        "Chuyển container sang chạy `USER root` và bật `--privileged` để có mọi quyền",
+        "Đổi quyền thư mục `./uploads` trên host thành `chmod 777`",
+        "Quyền Unix trên Bind Mount kiểm tra theo UID/GID số nguyên giữa container và host; cần đồng bộ quyền sở hữu thư mục host (`chown 1000:1000 ./uploads`) hoặc chỉnh `--user` khớp UID sở hữu",
+        "Đổi đuôi thư mục thành `.volume` để Docker tự bỏ qua kiểm tra quyền"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "Linux kernel đối chiếu UID số nguyên của tiến trình container trực tiếp với quyền sở hữu tệp trên host. Dùng `chown` khớp đúng UID (hoặc chạy `--user`) vừa giải quyết lỗi vừa giữ nguyên nguyên tắc bảo mật non-root, tránh `chmod 777`.",
+      "category": "Storage & Volumes"
+    },
+    {
+      "id": 77,
+      "question": "Mục đích chính của Docker Compose là gì?",
+      "options": [
+        "Quản lý tự động hàng nghìn máy chủ vật lý trên nhiều vùng địa lý Cloud",
+        "Định nghĩa, cấu hình và vận hành các ứng dụng nhiều container (multi-container) theo hướng khai báo bằng tệp YAML",
+        "Thay thế Linux Kernel khi chạy container trên hệ điều hành macOS",
+        "Biên dịch mã nguồn Java và Go thành tệp thực thi không cần Dockerfile"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Docker Compose cho phép mô tả toàn bộ services, networks, volumes, secrets của ứng dụng trong `compose.yaml` và khởi chạy/dừng cả hệ thống chỉ với một lệnh.",
+      "category": "Docker Compose"
+    },
+    {
+      "id": 78,
+      "question": "Sự khác biệt giữa lệnh `docker compose` (v2) và `docker-compose` (v1) là gì?",
+      "options": [
+        "`docker compose` v2 là CLI plugin chính thức viết bằng Go tuân theo Compose Specification, thay thế cho `docker-compose` v1 viết bằng Python đã ngừng phát triển",
+        "`docker compose` v2 chỉ chạy được trên Docker Desktop trả phí",
+        "`docker-compose` v1 hỗ trợ nhiều container hơn `docker compose` v2",
+        "`docker compose` v2 chỉ dùng định dạng JSON, không còn đọc tệp YAML"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Compose v1 (`docker-compose` bằng Python) đã EOL từ 2023. Compose v2 (`docker compose`) được tích hợp sẵn như subcommand của Docker CLI, viết bằng Go, nhanh hơn và hỗ trợ đầy đủ Compose Spec mới.",
+      "category": "Docker Compose"
+    },
+    {
+      "id": 79,
+      "question": "Trong `compose.yaml`, khi service `api` chỉ khai báo `depends_on: [postgres]` (không kèm `condition`), Docker Compose đảm bảo điều gì?",
+      "options": [
+        "Chờ cho đến khi PostgreSQL chạy xong toàn bộ database migrations mới bật `api`",
+        "Chờ cho đến khi PostgreSQL chấp nhận kết nối TCP trên cổng 5432 mới bật `api`",
+        "Chỉ đảm bảo container `postgres` đã được khởi chạy (`service_started`), KHÔNG đảm bảo dịch vụ database bên trong đã sẵn sàng nhận kết nối",
+        "Tự động khởi động lại `api` mỗi khi `postgres` khởi động lại"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Mặc định `depends_on` chỉ kiểm tra trạng thái container đã start. Cơ sở dữ liệu thường mất thêm vài giây để khởi tạo, nên `api` rất dễ gặp lỗi `Connection Refused` nếu không kết hợp `healthcheck`.",
+      "category": "Docker Compose"
+    },
+    {
+      "id": 80,
+      "question": "Cách cấu hình chuẩn nhất trong `compose.yaml` để service `api` chỉ khởi chạy sau khi `postgres` đã thực sự sẵn sàng nhận truy vấn là gì?",
+      "options": [
+        "Đặt thêm biến môi trường `WAIT_DB=true` trong service `api`",
+        "Khai báo `healthcheck` (ví dụ `pg_isready`) trên `postgres` và thiết lập `depends_on: postgres: condition: service_healthy` trên `api`",
+        "Đặt tên service `postgres` nằm ở dòng trên cùng trước `api` trong tệp YAML",
+        "Đặt `restart: always` cho `postgres` và tăng số lượng replicas lên 2"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Kết hợp `healthcheck` trên dịch vụ phụ thuộc cùng `condition: service_healthy` trong `depends_on` là cơ chế native, chuẩn mực của Docker Compose v2 để chờ dịch vụ thực sự sẵn sàng.",
+      "category": "Docker Compose"
+    },
+    {
+      "id": 81,
+      "question": "Hậu quả nguy hiểm cần đặc biệt lưu ý khi chạy `docker compose down -v` so với `docker compose down` là gì?",
+      "options": [
+        "Nó xóa toàn bộ Docker Images đang lưu trên máy chủ",
+        "Nó tắt luôn dịch vụ `dockerd` trên toàn hệ thống",
+        "Nó xóa toàn bộ mã nguồn đang gắn qua Bind Mount trên ổ cứng host",
+        "Cờ `-v` xóa sạch toàn bộ Named Volumes khai báo trong phần `volumes:` của tệp Compose, làm mất vĩnh viễn dữ liệu database"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "`docker compose down` giữ nguyên Named Volumes để bảo toàn dữ liệu; thêm `-v` (`--volumes`) sẽ xóa luôn các named volumes khai báo trong file (ngoại trừ external volumes).",
+      "category": "Docker Compose"
+    },
+    {
+      "id": 82,
+      "question": "Trong một tệp `compose.yaml` có hai service là `web` và `redis` (không cấu hình mạng tùy chỉnh), ứng dụng bên trong `web` nên dùng địa chỉ nào để kết nối tới `redis`?",
+      "options": [
+        "`redis:6379` (sử dụng trực tiếp tên service làm hostname qua mạng bridge mặc định do Compose tạo)",
+        "`localhost:6379`",
+        "`127.0.0.1:6379`",
+        "`docker0.redis:6379`"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Compose tự động tạo một User-defined Bridge network chung cho toàn bộ project và đăng ký tên từng service vào Embedded DNS, nên `web` chỉ cần kết nối tới `redis:6379`.",
+      "category": "Docker Compose"
+    },
+    {
+      "id": 83,
+      "question": "Tính năng `profiles` trong Docker Compose dùng để giải quyết bài toán nào?",
+      "options": [
+        "Giới hạn lượng CPU và RAM cho từng tài khoản người dùng trên máy chủ",
+        "Quét hiệu năng CPU (profiling) của ứng dụng chạy trong container",
+        "Chuyển đổi tự động giữa chế độ Linux container và Windows container",
+        "Phân nhóm các dịch vụ tùy chọn (như `adminer`, `mailhog`, `prometheus`) để chúng chỉ khởi chạy khi truyền cờ `--profile <tên>`"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "`profiles` giúp giữ gọn một tệp `compose.yaml` chung cho cả nhóm: các dịch vụ cốt lõi luôn chạy mặc định, còn các công cụ debug/monitoring chỉ được kích hoạt khi chạy `docker compose --profile debug up -d`.",
+      "category": "Docker Compose"
+    },
+    {
+      "id": 84,
+      "question": "Khi một service trong `compose.yaml` định nghĩa biến `LOG_LEVEL=info` trong tệp `env_file` VÀ đồng thời định nghĩa `LOG_LEVEL=debug` trong mục `environment`, giá trị nào sẽ được áp dụng trong container?",
+      "options": [
+        "`info` vì `env_file` luôn được nạp sau cùng",
+        "Docker Compose báo lỗi xung đột và từ chối khởi chạy",
+        "`debug` vì các biến khai báo trong mục `environment` có độ ưu tiên cao hơn và ghi đè `env_file`",
+        "Biến sẽ nhận cả hai giá trị ghép lại là `info,debug`"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Theo quy tắc ưu tiên của Compose Specification, giá trị trong `environment:` ghi đè giá trị cùng tên trong `env_file:`, giúp dễ dàng đặt mặc định chung trong file và tùy biến cục bộ theo từng service.",
+      "category": "Docker Compose"
+    },
+    {
+      "id": 85,
+      "question": "Lệnh nào dùng để tăng số lượng bản sao của một service stateless tên là `worker` lên 4 container trong Docker Compose?",
+      "options": [
+        "docker compose replicate worker=4",
+        "docker compose up -d --scale worker=4",
+        "docker compose run --count 4 worker",
+        "docker compose ps --replicas 4 worker"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "`docker compose up -d --scale worker=4` khởi tạo 4 container cho service `worker` (lưu ý service được scale không được gắn cố định một host port duy nhất để tránh đụng độ cổng).",
+      "category": "Docker Compose"
+    },
+    {
+      "id": 86,
+      "question": "Cách kết hợp tệp cấu hình gốc `compose.yaml` với tệp ghi đè riêng cho production `compose.prod.yaml` bằng lệnh CLI là gì?",
+      "options": [
+        "docker compose merge compose.yaml compose.prod.yaml",
+        "docker compose up -d --override compose.prod.yaml",
+        "docker compose -f compose.yaml -f compose.prod.yaml up -d",
+        "docker compose up -d compose.yaml+compose.prod.yaml"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Có thể truyền nhiều cờ `-f` theo thứ tự từ gốc tới ghi đè; tệp đứng sau (`compose.prod.yaml`) sẽ bổ sung hoặc ghi đè các thuộc tính trùng khớp của tệp đứng trước.",
+      "category": "Docker Compose"
+    },
+    {
+      "id": 87,
+      "question": "Khi sử dụng mục `secrets` trong Docker Compose cho một secret tên là `db_password`, dữ liệu bí mật đó được đưa vào container bằng cơ chế nào mặc định?",
+      "options": [
+        "Gắn thành một tệp chỉ đọc tại đường dẫn `/run/secrets/db_password` bên trong container",
+        "Tự động nạp thành biến môi trường `$DB_PASSWORD`",
+        "Ghi vào tệp `/etc/environment` ở chế độ đọc-ghi",
+        "Đóng gói trực tiếp vào tầng cuối của Docker Image"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Docker Compose gắn mỗi secret thành tệp tại `/run/secrets/<secret_name>`, an toàn hơn biến môi trường (vì biến môi trường dễ bị lộ qua `docker inspect`, crash dump hoặc tiến trình con).",
+      "category": "Docker Compose"
+    },
+    {
+      "id": 88,
+      "question": "Sau khi sửa mã nguồn và Dockerfile, bạn chạy `docker compose up -d` nhưng thấy container vẫn chạy bản code cũ. Nguyên nhân và cách khắc phục là gì?",
+      "options": [
+        "Do trình duyệt web luôn cache Docker container; cần xóa cookie trình duyệt",
+        "Do Compose chỉ đọc Dockerfile vào lần cài đặt Docker đầu tiên",
+        "Do mạng bridge của Compose lưu bộ nhớ đệm bản binary cũ",
+        "Do `docker compose up` mặc định tái sử dụng image đã có sẵn cục bộ nếu trùng tên; cần chạy `docker compose up -d --build` để ép build lại image"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Docker Compose không tự động rebuild image mỗi lần gọi `up` nếu image cục bộ đã tồn tại. Thêm cờ `--build` buộc Compose chạy lại quá trình build rồi tạo lại các container có image mới.",
+      "category": "Docker Compose"
+    },
+    {
+      "id": 89,
+      "question": "Vì sao việc chạy tiến trình ứng dụng bên trong container dưới quyền `root` (UID 0) là một rủi ro bảo mật lớn trên production?",
+      "options": [
+        "Vì tiến trình chạy bằng `root` sẽ tiêu tốn gấp đôi dung lượng RAM",
+        "Vì nếu kẻ tấn công khai thác được lỗ hổng thoát container (container escape) hoặc cấu hình mount sai, UID 0 bên trong mặc định tương ứng thẳng với quyền `root` trên máy chủ host",
+        "Vì các ứng dụng chạy bằng `root` không thể mở cổng mạng lớn hơn 1024",
+        "Vì Docker Engine tự động tắt logging đối với mọi container chạy quyền `root`"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Khi không bật User Namespace Remapping, UID 0 trong container chính là UID 0 trên nhân Linux host. Do đó luôn tạo và chuyển sang một user non-root (`USER 10001`) trong Dockerfile.",
+      "category": "Security & Troubleshooting"
+    },
+    {
+      "id": 90,
+      "question": "Việc chạy container với cặp cờ `--cap-drop=ALL --cap-add=NET_BIND_SERVICE` thực hiện nguyên tắc bảo mật nào?",
+      "options": [
+        "Giới hạn băng thông mạng tối đa xuống 100 Mbps",
+        "Xóa toàn bộ các biến môi trường và chỉ giữ lại biến `NET_BIND_SERVICE`",
+        "Gỡ bỏ toàn bộ Linux Kernel Capabilities mặc định theo nguyên tắc đặc quyền tối thiểu, chỉ cấp lại duy nhất quyền mở cổng đặc quyền (< 1024)",
+        "Tự động cài đặt tường lửa iptables bên trong container"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Thay vì giữ bộ Linux Capabilities mặc định của Docker (như `CHOWN`, `NET_RAW`, `SETUID`...), việc drop toàn bộ rồi chỉ add đúng quyền tối thiểu thu hẹp triệt để khả năng tấn công nhân hệ điều hành.",
+      "category": "Security & Troubleshooting"
+    },
+    {
+      "id": 91,
+      "question": "Cờ `--read-only` khi chạy `docker run` tăng cường bảo mật cho container bằng cách nào?",
+      "options": [
+        "Chỉ cho phép người dùng chạy lệnh `docker logs`, cấm chạy `docker exec`",
+        "Gắn toàn bộ root filesystem của container ở chế độ chỉ đọc, ngăn kẻ tấn công sửa đổi tệp nhị phân hoặc tải mã độc ghi lên đĩa (chỉ cho phép ghi ở các vùng `tmpfs`/volume được chỉ định rõ)",
+        "Khóa không cho ứng dụng đọc các tệp cấu hình trong `/etc`",
+        "Ngăn không cho push image đó lên bất kỳ Registry nào"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "`--read-only` biến tầng writable layer của container thành bất biến; mọi hành vi drop payload, sửa mã nguồn hoặc thay đổi binary trên rootfs đều bị kernel chặn ngay lập tức.",
+      "category": "Security & Troubleshooting"
+    },
+    {
+      "id": 92,
+      "question": "Cờ bảo mật `--security-opt=no-new-privileges:true` ngăn chặn kỹ thuật tấn công nào bên trong container?",
+      "options": [
+        "Ngăn tiến trình và các tiến trình con leo thang thêm đặc quyền thông qua các tệp thực thi có bit `setuid`/`setgid` hoặc file capabilities",
+        "Ngăn người quản trị tạo thêm user mới trong Dockerfile",
+        "Ngăn container kết nối tới các dịch vụ Cloud bên ngoài",
+        "Ngăn container sử dụng nhiều hơn 1 nhân CPU"
+      ],
+      "answer": 0,
+      "difficulty": "advanced",
+      "explanation": "Cờ này bật bit `PR_SET_NO_NEW_PRIVS` ở Linux kernel, đảm bảo lệnh `execve` không bao giờ cấp thêm đặc quyền mới vượt quá đặc quyền hiện có của tiến trình (vô hiệu hóa khai thác binary `setuid`).",
+      "category": "Security & Troubleshooting"
+    },
+    {
+      "id": 93,
+      "question": "Tại sao gắn `/var/run/docker.sock:/var/run/docker.sock` vào một container không đáng tin cậy được coi là tương đương trao toàn quyền `root` trên máy chủ host?",
+      "options": [
+        "Vì tệp `docker.sock` chứa toàn bộ mật khẩu SSH của máy chủ host dạng văn bản thuần",
+        "Vì gắn socket sẽ tự động tắt tường lửa và mở cổng 22 trên máy chủ",
+        "Vì bất kỳ tiến trình nào gọi được API qua Docker socket đều có thể tạo một container mới ở chế độ root, mount thư mục `/` của host vào và chỉnh sửa toàn bộ hệ thống host",
+        "Vì `docker.sock` làm container đó chiếm dụng 100% CPU của máy chủ"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "Docker Daemon chạy với đặc quyền root trên host và không kiểm tra phân quyền chi tiết qua Unix socket mặc định. Có quyền ghi vào `docker.sock` đồng nghĩa toàn quyền kiểm soát host thông qua việc chạy `docker run -v /:/host ...`.",
+      "category": "Security & Troubleshooting"
+    },
+    {
+      "id": 94,
+      "question": "Một container trên production đột ngột dừng với mã thoát **Exit Code `137`**. Đâu là nguyên nhân phổ biến nhất?",
+      "options": [
+        "Ứng dụng hoàn tất công việc bình thường và tự thoát êm ái",
+        "Không tìm thấy tệp thực thi khai báo trong `ENTRYPOINT`",
+        "Lỗi cú pháp tệp YAML trong Docker Compose",
+        "Container bị giết cưỡng bức bằng tín hiệu `SIGKILL` (`128 + 9`), phổ biến nhất là do Linux OOM Killer kích hoạt khi vượt giới hạn RAM hoặc `docker stop` hết timeout"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "Trong Unix/Linux, Exit Code `128 + signal_number` cho biết tiến trình bị dừng bởi tín hiệu nào. `137 = 128 + 9 (SIGKILL)`, rất hay xảy ra khi container bị **OOMKilled** hoặc không kịp phản hồi `SIGTERM`.",
+      "category": "Security & Troubleshooting"
+    },
+    {
+      "id": 95,
+      "question": "Lệnh nào giúp xác minh CHẮC CHẮN một container đã dừng có phải bị Linux OOM Killer chấm dứt vì hết RAM hay không?",
+      "options": [
+        "docker inspect <container> --format '{{.State.OOMKilled}}'",
+        "docker stats --oom <container>",
+        "docker ps --filter oom=true",
+        "docker history <container> | grep OOM"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Trường `.State.OOMKilled` trong kết quả `docker inspect` trả về `true` nếu nhân Linux đã gửi tín hiệu `SIGKILL` tiêu diệt container vì chạm giới hạn bộ nhớ cgroups.",
+      "category": "Security & Troubleshooting"
+    },
+    {
+      "id": 96,
+      "question": "Mã thoát **Exit Code `143`** của một container cho biết điều gì?",
+      "options": [
+        "Container bị lỗi phân đoạn bộ nhớ (Segmentation Fault - `SIGSEGV`)",
+        "Container đã nhận tín hiệu `SIGTERM` (`128 + 15`) và dừng lại một cách có kiểm soát (ví dụ từ lệnh `docker stop`)",
+        "Container bị thiếu dung lượng ổ đĩa trên `/var/lib/docker`",
+        "Container gặp lỗi không phân giải được tên miền DNS"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "`143 = 128 + 15 (SIGTERM)`. Đây là dấu hiệu tiến trình trong container đã tiếp nhận tín hiệu yêu cầu dừng êm ái (`docker stop` hoặc Kubernetes termination) thay vì bị giết thô bạo bằng `SIGKILL`.",
+      "category": "Security & Troubleshooting"
+    },
+    {
+      "id": 97,
+      "question": "Lệnh nào dùng để theo dõi thời gian thực mức tiêu thụ CPU, RAM, Network I/O và Block I/O của tất cả các container đang chạy?",
+      "options": [
+        "docker inspect --metrics",
+        "docker top --all",
+        "docker stats",
+        "docker events --usage"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "`docker stats` (có thể thêm `--no-stream` để lấy ảnh chụp tức thời) hiển thị luồng trực tiếp các chỉ số tài nguyên cgroups của mọi container đang hoạt động.",
+      "category": "Security & Troubleshooting"
+    },
+    {
+      "id": 98,
+      "question": "Lệnh nào liệt kê các tệp đã bị thêm mới (`A`), thay đổi (`C`) hoặc xóa (`D`) trong tầng writable layer của một container so với image gốc của nó?",
+      "options": [
+        "docker diff <container>",
+        "docker status <container>",
+        "docker compare <container>",
+        "docker layers <container>"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "`docker diff <container>` kiểm tra trực tiếp các thay đổi trong `upperdir` của container — rất hữu ích để phát hiện container đang ghi nhầm tệp log/dữ liệu phình to vào writable layer hoặc dấu hiệu bị tấn công sửa tệp hệ thống.",
+      "category": "Security & Troubleshooting"
+    },
+    {
+      "id": 99,
+      "question": "Thiết lập cờ `--pids-limit 100` khi chạy container trên production nhằm phòng chống sự cố nào?",
+      "options": [
+        "Ngăn container mở quá 100 kết nối TCP đồng thời ra Internet",
+        "Ngăn container sử dụng quá 100 MB bộ nhớ RAM",
+        "Giới hạn số lượng Docker Image được phép tải về trên máy chủ",
+        "Ngăn tấn công Fork Bomb hoặc lỗi rò rỉ luồng/tiến trình bên trong container làm cạn kiệt bảng PID của toàn bộ Linux kernel máy chủ"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Vì mọi container chia sẻ chung giới hạn tổng số PID của kernel host, một fork bomb không bị giới hạn có thể làm treo cả máy chủ vật lý. `--pids-limit` sử dụng bộ điều khiển cgroups `pids` để khoanh vùng rủi ro này.",
+      "category": "Security & Troubleshooting"
+    },
+    {
+      "id": 100,
+      "question": "Mỗi khi bạn chạy `docker stop myapp`, lệnh luôn bị treo đúng 10 giây rồi container mới thoát với Exit Code `137`. Nguyên nhân gốc rễ phổ biến nhất và cách sửa chuẩn là gì?",
+      "options": [
+        "Do ổ đĩa host quá chậm khi lưu log; cần tắt hoàn toàn logging driver của Docker",
+        "Do tiến trình PID 1 không xử lý hoặc không chuyển tiếp tín hiệu `SIGTERM` (thường gặp khi dùng Shell form `CMD` hoặc ứng dụng bỏ qua `SIGTERM`), khiến Docker chờ hết 10s rồi gửi `SIGKILL`; sửa bằng Exec form và xử lý `SIGTERM` (hoặc dùng `--init`/`tini`)",
+        "Do mạng `bridge` giữ kết nối TCP trong đúng 10 giây; cần chuyển sang `--network host`",
+        "Do bộ nhớ `tmpfs` luôn cần 10 giây để xóa sạch dữ liệu trên RAM"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "`docker stop` gửi `SIGTERM` cho PID 1 và đợi mặc định 10 giây; nếu container không tự thoát, Docker gửi `SIGKILL` (Exit Code 137). Dùng Exec form để ứng dụng làm PID 1, cài đặt signal handler cho `SIGTERM` và dùng `--init` (tini) nếu ứng dụng tạo zombie processes.",
+      "category": "Security & Troubleshooting"
+    }
+  ]
+}

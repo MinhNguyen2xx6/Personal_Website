@@ -1,0 +1,134 @@
+---
+permalink: /learn/
+title: DevOps Learning Hub | MinhNG
+---
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ page.title }}</title>
+  <meta name="description" content="Web app học DevOps theo lộ trình roadmap.sh, mô hình kiến trúc hệ thống production và 1,100+ câu hỏi trắc nghiệm chuyên sâu.">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="{{ site.baseurl }}/learn/css/learn.css">
+  <script>
+    window.LEARN_BASE_URL = "{{ site.baseurl }}";
+  </script>
+</head>
+<body>
+  <div class="notion-app">
+    <!-- Left Notion Sidebar -->
+    <aside class="notion-sidebar" id="notion-sidebar-mount" aria-label="Điều hướng chủ đề DevOps"></aside>
+    <div class="sidebar-backdrop"></div>
+
+    <!-- Main Workspace -->
+    <div class="notion-main">
+      <header class="notion-topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" type="button" data-sidebar-toggle title="Đóng/mở thanh bên" aria-label="Đóng/mở thanh bên">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <nav class="breadcrumbs" aria-label="Breadcrumb">
+            <a href="{{ site.baseurl }}/">minhng.id.vn</a>
+            <span class="sep">/</span>
+            <span class="current">DevOps Learn</span>
+          </nav>
+        </div>
+
+        <div class="topbar-right">
+          <button class="pill-btn" type="button" onclick="window.openQuickSearch && window.openQuickSearch()">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <span>Tìm nhanh</span>
+            <span class="kbd-hint">Ctrl K</span>
+          </button>
+          <button class="icon-btn" type="button" data-theme-toggle title="Đổi giao diện Sáng/Tối" aria-label="Đổi giao diện Sáng/Tối">
+            <i class="fa-regular fa-moon"></i>
+          </button>
+        </div>
+      </header>
+
+      <main class="notion-page">
+        <!-- Notion-style Page Hero -->
+        <section class="page-hero">
+          <div class="page-emoji-row">
+            <span class="page-emoji">🧭</span>
+            <span class="notion-tag blue">DevOps Roadmap</span>
+            <span class="notion-tag green">1,100 Câu Trắc Nghiệm</span>
+            <span class="notion-tag purple">System Architecture</span>
+          </div>
+          <h1 class="page-title">DevOps Learning Workspace</h1>
+          <p class="page-subtitle">
+            Lộ trình học DevOps tương tác theo chuẩn <strong>roadmap.sh</strong> kết hợp mô hình kiến trúc hệ thống Production thực tế. Bấm vào bất kỳ công cụ nào để đọc lí thuyết chi tiết và luyện tập bộ 100 câu trắc nghiệm chuyên sâu.
+          </p>
+          <div class="notion-properties" id="hub-properties"></div>
+        </section>
+
+        <!-- View Switcher Tabs -->
+        <div class="view-tabs" role="tablist" aria-label="Chế độ hiển thị">
+          <button class="view-tab active" type="button" data-view-tab="all" role="tab">✨ Tổng quan</button>
+          <button class="view-tab" type="button" data-view-tab="roadmap" role="tab">🗺️ DevOps Roadmap</button>
+          <button class="view-tab" type="button" data-view-tab="architecture" role="tab">🏗️ Mô hình hệ thống</button>
+          <button class="view-tab" type="button" data-view-tab="topics" role="tab">📚 Tất cả chủ đề (11)</button>
+        </div>
+
+        <!-- Section 1: DevOps Roadmap (roadmap.sh style) -->
+        <section class="hub-section" id="section-roadmap">
+          <div class="section-header">
+            <div>
+              <h2 class="section-heading">🗺️ DevOps Engineer Roadmap</h2>
+              <p class="section-desc">Đi theo từng giai đoạn từ Linux &amp; Networking đến Cloud, Kubernetes, Kafka và Observability. Bấm vào từng thẻ để học &amp; làm trắc nghiệm.</p>
+            </div>
+            <span class="notion-tag">Click vào công cụ để mở bài học →</span>
+          </div>
+
+          <div class="roadmap-canvas" id="roadmap-mount"></div>
+        </section>
+
+        <!-- Section 2: Interactive Production System Architecture -->
+        <section class="hub-section" id="section-architecture">
+          <div class="section-header">
+            <div>
+              <h2 class="section-heading" id="architecture">🏗️ Mô hình hoạt động của hệ thống Production</h2>
+              <p class="section-desc">Trực quan hóa cách Client, CDN, Ingress, Kubernetes, Docker, Backend, Kafka, Database, CI/CD, Terraform và Monitoring phối hợp với nhau. Chọn luồng hoặc bấm vào từng thành phần để khám phá.</p>
+            </div>
+          </div>
+
+          <div class="arch-toolbar">
+            <div class="flow-pills" role="group" aria-label="Chọn luồng dữ liệu">
+              <button class="flow-pill active" type="button" data-flow="all">⚡ Tất cả luồng</button>
+              <button class="flow-pill" type="button" data-flow="request">🌐 User Request</button>
+              <button class="flow-pill" type="button" data-flow="event">📨 Event-Driven (Kafka)</button>
+              <button class="flow-pill" type="button" data-flow="cicd">🚀 CI/CD &amp; Terraform</button>
+              <button class="flow-pill" type="button" data-flow="monitor">📊 Monitoring &amp; Logs</button>
+            </div>
+            <span style="font-size:0.78rem;color:var(--text-muted);">Click để xem vai trò · Double-click để mở bài học</span>
+          </div>
+
+          <div class="arch-flow-caption" id="arch-flow-caption"></div>
+
+          <div class="arch-diagram-wrapper" id="arch-diagram-mount"></div>
+
+          <div class="arch-inspector" id="arch-inspector-mount"></div>
+        </section>
+
+        <!-- Section 3: All Topics Gallery -->
+        <section class="hub-section" id="section-topics">
+          <div class="section-header">
+            <div>
+              <h2 class="section-heading">📚 Danh mục toàn bộ chủ đề</h2>
+              <p class="section-desc">Mỗi chủ đề bao gồm 8 chương lí thuyết hệ thống hóa và 100 câu hỏi trắc nghiệm có giải thích chi tiết.</p>
+            </div>
+          </div>
+
+          <div class="topics-grid" id="topics-grid-mount"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="{{ site.baseurl }}/learn/js/topics-meta.js"></script>
+  <script src="{{ site.baseurl }}/learn/js/storage.js"></script>
+  <script src="{{ site.baseurl }}/learn/js/shell.js"></script>
+  <script src="{{ site.baseurl }}/learn/js/hub.js"></script>
+</body>
+</html>

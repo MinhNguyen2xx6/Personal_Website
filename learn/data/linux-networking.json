@@ -1,0 +1,1809 @@
+{
+  "id": "linux-networking",
+  "title": "Linux & Networking Foundations",
+  "shortTitle": "Linux & Network",
+  "icon": "🐧",
+  "category": "Foundations",
+  "description": "Nền tảng cốt lõi của mọi DevOps Engineer: Linux OS, Processes, Systemd, Shell Scripting, TCP/IP, DNS, HTTP/HTTPS, TLS, Firewall và kỹ năng debug hệ thống thực chiến.",
+  "theory": [
+    {
+      "id": "filesystem-permissions",
+      "title": "Linux Filesystem, Permissions & Users",
+      "summary": "Hiểu cấu trúc phân cấp thư mục FHS, cơ chế inode, hard/soft link và mô hình phân quyền Linux từ cơ bản đến Special Bits và ACL.",
+      "content": [
+        "Trong Linux, mọi thứ đều được trừu tượng hóa như một tệp tin (\"Everything is a file\"), từ tệp văn bản thông thường, thư mục, ổ đĩa (`/dev/sda`) cho tới socket mạng và thông tin kernel (`/proc`). Hệ thống tệp tuân theo chuẩn **FHS (Filesystem Hierarchy Standard)** bắt đầu từ thư mục gốc `/`. Việc nắm vững vai trò từng thư mục giúp DevOps Engineer nhanh chóng tìm file cấu hình (`/etc`), đọc log hệ thống (`/var/log`), kiểm tra thông số runtime của process và kernel (`/proc`, `/sys`) hay xử lý sự cố đầy ổ đĩa tạm (`/tmp`).",
+        "Bên dưới tên tệp tin là **inode** (index node) — cấu trúc dữ liệu lưu toàn bộ metadata của tệp (quyền truy cập, chủ sở hữu, kích thước, timestamp và con trỏ tới các data block), ngoại trừ chính tên tệp tin. Thư mục thực chất chỉ là bảng ánh xạ giữa tên tệp và số inode. Vì thế, một **Hard Link** tạo thêm tên mới trỏ tới cùng một inode (xóa file gốc dữ liệu vẫn còn cho tới khi link count về 0 và không còn process nào mở file), trong khi **Symbolic Link (Soft Link)** là một tệp riêng có inode riêng chứa đường dẫn tới file đích (có thể trỏ xuyên filesystem và trỏ tới thư mục, nhưng sẽ bị \"dangling/broken\" nếu file đích bị xóa).",
+        "Mô hình phân quyền chuẩn của Linux chia làm 3 đối tượng: **User (u)**, **Group (g)** và **Others (o)** với 3 quyền cơ bản Read (`r=4`), Write (`w=2`), Execute (`x=1`). Đối với thư mục, quyền `x` cực kỳ quan trọng vì nó quyết định khả năng đi vào (`cd`) và truy cập inode bên trong. Ngoài 9 bit cơ bản, Linux còn có 3 **Special Permission Bits** (`SUID`, `SGID`, `Sticky Bit`), cơ chế `umask` để quyết định quyền mặc định khi tạo file mới, và **POSIX ACL** (`setfacl`/`getfacl`) khi cần cấp quyền chi tiết cho nhiều user/group cụ thể mà không thay đổi nhóm sở hữu chính."
+      ],
+      "keyPoints": [
+        "**FHS cốt lõi**: `/etc` (cấu hình hệ thống), `/var` (dữ liệu biến động như log, cache, DB), `/proc` & `/sys` (virtual filesystem phản ánh trạng thái kernel/process trực tiếp từ RAM), `/tmp` (tệp tạm có Sticky Bit `1777`).",
+        "**Inode & Links**: Dùng `ls -li` để xem inode. Hard link (`ln`) chia sẻ cùng inode và không thể vượt qua ranh giới partition/filesystem; Soft link (`ln -s`) có inode riêng và trỏ theo đường dẫn.",
+        "**Chmod & Umask**: `chmod 640 file` gán `rw-r-----`. Giá trị `umask 022` tạo file mặc định `644` (`666 - 022`) và thư mục `755` (`777 - 022`); môi trường bảo mật cao thường dùng `umask 027`.",
+        "**Special Bits**: `SUID (4000)` chạy binary với quyền của owner (ví dụ `/usr/bin/passwd`); `SGID (2000)` trên thư mục giúp mọi file mới kế thừa group của thư mục cha; `Sticky Bit (1000)` trên `/tmp` chỉ cho phép owner hoặc root xóa file của chính mình.",
+        "**User & Sudo**: Thông tin tài khoản nằm ở `/etc/passwd`, mật khẩu đã hash nằm ở `/etc/shadow` (chỉ root đọc được). Luôn chỉnh sửa file `/etc/sudoers` bằng lệnh `visudo` để kiểm tra cú pháp trước khi lưu."
+      ],
+      "code": {
+        "lang": "bash",
+        "title": "Quản lý phân quyền, SGID thư mục dùng chung và POSIX ACL",
+        "snippet": "# Tạo thư mục dùng chung cho team deploy với SGID (2770)\nsudo mkdir -p /srv/deploy/releases\nsudo chown root:devops /srv/deploy/releases\nsudo chmod 2770 /srv/deploy/releases\n\n# Cấp quyền đọc-ghi riêng cho user 'ci-runner' bằng POSIX ACL\nsudo setfacl -m u:ci-runner:rwx /srv/deploy/releases\nsudo setfacl -d -m u:ci-runner:rwx /srv/deploy/releases   # Default ACL cho file tạo mới\ngetfacl /srv/deploy/releases\n\n# Kiểm tra inode của Hard Link vs Soft Link\necho \"prod-v1\" > app.conf\nln app.conf app.conf.hard\nln -s app.conf app.conf.sym\nls -li app.conf*"
+      },
+      "table": {
+        "headers": [
+          "Đặc tính",
+          "Hard Link (`ln`)",
+          "Symbolic Link (`ln -s`)"
+        ],
+        "rows": [
+          [
+            "Số Inode",
+            "Giống hệt file gốc",
+            "Inode riêng biệt"
+          ],
+          [
+            "Trỏ tới thư mục",
+            "Không được phép (tránh vòng lặp)",
+            "Được phép"
+          ],
+          [
+            "Xuyên Filesystem / Partition",
+            "Không (inode chỉ duy nhất trong 1 FS)",
+            "Có"
+          ],
+          [
+            "Khi xóa file gốc",
+            "Dữ liệu vẫn tồn tại nếu link count > 0",
+            "Trở thành broken/dangling link"
+          ],
+          [
+            "Quyền hiển thị (`ls -l`)",
+            "Giống hệt file gốc",
+            "Luôn là `lrwxrwxrwx` (quyền thật theo file đích)"
+          ]
+        ]
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Cẩn trọng với quyền `chmod 777` và SUID trên Production",
+        "text": "Tuyệt đối không dùng `chmod -R 777` để \"chữa cháy\" lỗi permission vì nó mở toàn quyền sửa/xóa cho mọi user và bị nhiều daemon như `sshd` từ chối hoạt động. Đồng thời nên định kỳ audit các binary có SUID bằng `find / -perm -4000 -type f 2>/dev/null` để phòng chống leo thang đặc quyền (privilege escalation)."
+      }
+    },
+    {
+      "id": "processes-systemd",
+      "title": "Processes, Signals & Systemd",
+      "summary": "Làm chủ vòng đời tiến trình, phân tích Load Average, cơ chế gửi Signal, quản trị dịch vụ bằng Systemd, đọc log với Journalctl và lập lịch bằng Cron/Timer.",
+      "content": [
+        "Mỗi chương trình đang chạy trong Linux là một **Process** với mã định danh duy nhất `PID` và tiến trình cha `PPID`. Process mới được tạo thông qua lời gọi hệ thống `fork()` và `exec()`. Trong quá trình sống, tiến trình chuyển qua các trạng thái chính: `R` (Running/Runnable), `S` (Interruptible Sleep — chờ sự kiện), `D` (Uninterruptible Sleep — thường chờ Disk/NFS I/O và không thể bị kill kể cả bằng `SIGKILL`), `T` (Stopped) và `Z` (Zombie). Một **Zombie process** là tiến trình đã kết thúc nhưng tiến trình cha chưa gọi `wait()` để thu gom exit status; nó không tốn RAM hay CPU nhưng chiếm một slot trong bảng PID. Ngược lại, **Orphan process** là tiến trình có cha đã chết và sẽ được `PID 1` (`systemd`) nhận nuôi (reparent).",
+        "**Load Average** (hiển thị qua `uptime`, `top`, `htop` dưới dạng 3 con số cho 1 phút, 5 phút, 15 phút) trong Linux không chỉ đo số tiến trình đang chạy hoặc chờ CPU (`R`), mà còn bao gồm cả các tiến trình đang ở trạng thái **Uninterruptible Sleep (`D`)** chờ I/O. Do đó, một máy chủ 4 vCPU có Load Average = 12 nhưng CPU usage chỉ 15% thường là dấu hiệu cổ chai Disk I/O hoặc NFS bị treo, không phải thiếu CPU. Khi cần điều khiển process, Linux sử dụng **Signals**: `SIGTERM (15)` yêu cầu tắt êm ái (graceful shutdown để flush buffer và đóng kết nối DB), `SIGHUP (1)` thường dùng để reload cấu hình không downtime (như Nginx), còn `SIGKILL (9)` buộc kernel chấm dứt tiến trình ngay lập tức mà process không thể bắt hay bỏ qua.",
+        "**Systemd** là init system (`PID 1`) tiêu chuẩn trên hầu hết bản phân phối Linux hiện đại, quản lý dịch vụ qua các **Unit files** (`.service`, `.timer`, `.socket`, `.target`). Unit do admin tùy chỉnh nên đặt tại `/etc/systemd/system/` (hoặc dùng `systemctl edit <service>` để tạo drop-in override) thay vì sửa trực tiếp trong `/lib/systemd/system/`. Toàn bộ log của systemd và các dịch vụ được thu thập tập trung bởi `systemd-journald` và truy vấn mạnh mẽ qua `journalctl`. Ngoài `cron` truyền thống, `systemd timers` ngày càng được ưa chuộng nhờ tích hợp sẵn logging qua journald, hỗ trợ random delay và khả năng chạy bù (`Persistent=true`) nếu server bị tắt trong lịch chạy."
+      ],
+      "keyPoints": [
+        "**Đọc đúng Load Average**: So sánh giá trị Load Average với số logical CPU (`nproc`). Load cao + `%wa` (iowait) cao cho thấy nghẽn I/O chứ không phải nghẽn tính toán CPU.",
+        "**Xử lý Zombie process**: Không thể `kill -9` một Zombie vì nó đã chết. Cách xử lý là gửi `SIGCHLD` hoặc restart/kill tiến trình cha (`PPID`) để `systemd` dọn dẹp.",
+        "**Graceful Shutdown**: Luôn thử `SIGTERM` (`kill <PID>`) trước; chỉ dùng `SIGKILL` (`kill -9 <PID>`) làm phương án cuối vì nó không cho ứng dụng đóng file/transaction an toàn.",
+        "**Systemd Unit Lifecycle**: Sau khi tạo hoặc sửa unit file, bắt buộc chạy `systemctl daemon-reload` trước khi `systemctl restart <service>` và `systemctl enable --now <service>`.",
+        "**Journalctl thực chiến**: Dùng `journalctl -u nginx -S \"1 hour ago\" -p err` để lọc lỗi của riêng service Nginx trong 1 giờ qua, hoặc `-f` để theo dõi realtime."
+      ],
+      "code": {
+        "lang": "ini",
+        "title": "/etc/systemd/system/order-api.service — Production Systemd Unit File",
+        "snippet": "[Unit]\nDescription=Order API Go Service\nAfter=network-online.target postgresql.service\nWants=network-online.target\n\n[Service]\nType=simple\nUser=appuser\nGroup=appuser\nWorkingDirectory=/opt/order-api\nEnvironmentFile=/etc/order-api/env\nExecStart=/opt/order-api/server --port=8080\nExecReload=/bin/kill -HUP $MAINPID\nRestart=on-failure\nRestartSec=5s\nLimitNOFILE=65535\nNoNewPrivileges=true\n\n[Install]\nWantedBy=multi-user.target"
+      },
+      "table": {
+        "headers": [
+          "Signal",
+          "Số hiệu",
+          "Hành vi mặc định",
+          "Ứng dụng thực tế"
+        ],
+        "rows": [
+          [
+            "`SIGHUP`",
+            "1",
+            "Terminate (thường được daemon trap)",
+            "Reload config của Nginx, HAProxy, sshd không rớt kết nối"
+          ],
+          [
+            "`SIGINT`",
+            "2",
+            "Terminate",
+            "Nhấn `Ctrl+C` từ terminal để ngắt lệnh đang chạy"
+          ],
+          [
+            "`SIGKILL`",
+            "9",
+            "Terminate ngay lập tức (không thể bắt)",
+            "Buộc dừng tiến trình bị treo hoàn toàn (trừ trạng thái `D`)"
+          ],
+          [
+            "`SIGTERM`",
+            "15",
+            "Terminate (có thể bắt để cleanup)",
+            "Tín hiệu mặc định của `kill` và `systemctl stop` / Kubernetes pod termination"
+          ],
+          [
+            "`SIGSTOP` / `SIGCONT`",
+            "19 / 18",
+            "Tạm dừng / Tiếp tục tiến trình",
+            "Đóng băng tạm thời một tiến trình nặng mà không hủy nó"
+          ]
+        ]
+      },
+      "callout": {
+        "type": "tip",
+        "title": "Dùng `systemctl edit` thay vì sửa file vendor",
+        "text": "Khi cần tăng `LimitNOFILE` hoặc thêm biến môi trường cho dịch vụ cài từ `apt`/`dnf`, hãy chạy `sudo systemctl edit <service>`. Lệnh này tạo file drop-in tại `/etc/systemd/system/<service>.service.d/override.conf` giúp cấu hình của bạn không bị ghi đè mỗi khi nâng cấp gói."
+      }
+    },
+    {
+      "id": "storage-memory-perf",
+      "title": "Storage, Memory & Performance",
+      "summary": "Nắm rõ cơ chế Virtual Memory, Page Cache, OOM Killer, quản lý ổ đĩa/LVM và chẩn đoán cổ chai hiệu năng bằng free, df, du, lsof, vmstat, iostat và strace.",
+      "content": [
+        "Một hiểu lầm rất phổ biến của người mới vận hành Linux là hoảng loạn khi thấy RAM trống (`free`) gần về 0. Thực tế, Linux kernel tận dụng tối đa RAM nhàn rỗi làm **Page Cache** và **Buffers** để tăng tốc đọc/ghi đĩa; khi ứng dụng cần bộ nhớ, kernel tự động giải phóng Page Cache gần như tức thời. Do đó, khi chạy `free -h`, cột quan trọng nhất cần theo dõi là **`available`**, không phải `free`. Khi toàn bộ RAM vật lý và Swap cạn kiệt, kernel sẽ kích hoạt **OOM Killer (Out-Of-Memory Killer)** để chấm dứt tiến trình có `oom_score` cao nhất (có thể tinh chỉnh qua `/proc/<PID>/oom_score_adj` từ `-1000` đến `1000` và kiểm tra dấu vết trong `dmesg -T | grep -i oom`).",
+        "Về lưu trữ, tình huống kinh điển trên production là hệ thống báo `No space left on device` dù `df -h` vẫn còn trống nhiều GB — nguyên nhân thường là **cạn kiệt inode** (kiểm tra bằng `df -i`, thường do hàng triệu file session/cache nhỏ). Một tình huống kinh điển khác là `df -h` báo đĩa đầy 100% nhưng `du -sh /*` chỉ cộng lại được một phần nhỏ: đó là do một file log khổng lồ đã bị `rm` nhưng vẫn còn tiến trình đang giữ file descriptor mở; dữ liệu trên đĩa chỉ được giải phóng khi tiến trình đó đóng file hoặc restart (phát hiện bằng `lsof +L1` hoặc `lsof | grep deleted`).",
+        "Để quản lý đĩa linh hoạt trên server Linux, **LVM (Logical Volume Manager)** trừu tượng hóa ổ đĩa qua 3 lớp: **PV (Physical Volume)** -> **VG (Volume Group)** -> **LV (Logical Volume)**, cho phép mở rộng dung lượng online mà không cần downtime (`lvextend -r -L +20G`). Khi gắn ổ đĩa cố định trong `/etc/fstab`, luôn sử dụng **`UUID`** thay vì tên thiết bị `/dev/sdb1` (vốn có thể thay đổi sau reboot) và thêm tùy chọn `nofail` cho các ổ dữ liệu phụ để tránh server không boot được nếu ổ đĩa gặp lỗi. Để chẩn đoán hiệu năng sâu, kết hợp `vmstat 1` (CPU/RAM/Swap/Context switch), `iostat -xz 1` (độ trễ đĩa `await`, `%util`) và `strace` (theo dõi các system call của một process)."
+      ],
+      "keyPoints": [
+        "**Page Cache & `free -h`**: RAM dùng cho `buff/cache` có thể thu hồi ngay lập tức; luôn đánh giá sức khỏe bộ nhớ qua cột `available` và theo dõi `si`/`so` (swap in/out) trong `vmstat`.",
+        "**`df` vs `du` và Deleted Open Files**: `df` đọc metadata từ superblock của filesystem còn `du` duyệt từng file trong cây thư mục. Dùng `lsof +L1` để tìm file đã xóa nhưng chưa giải phóng dung lượng; nếu muốn làm rỗng log đang chạy an toàn, dùng `truncate -s 0 app.log` thay vì `rm`.",
+        "**Kiểm tra Inode**: Lỗi `No space left on device` có thể do hết block (`df -h`) HOẶC hết inode (`df -i`).",
+        "**LVM Online Resize**: Quy trình mở rộng đĩa: mở rộng PV (`pvresize`) hoặc thêm PV mới vào VG (`vgextend`), sau đó chạy `lvextend -r -l +100%FREE /dev/vg0/lv_data` (cờ `-r` tự động resize luôn filesystem `ext4`/`xfs`).",
+        "**System Call Tracing**: Dùng `strace -f -e trace=openat,connect -p <PID>` để xem chính xác một tiến trình đang mở file cấu hình nào, thiếu file gì hay bị treo ở kết nối mạng nào."
+      ],
+      "code": {
+        "lang": "bash",
+        "title": "Chẩn đoán RAM, OOM, ổ đĩa đầy và mở rộng LVM online",
+        "snippet": "# 1. Kiểm tra RAM thực khả dụng và log OOM Killer\nfree -h\ndmesg -T | grep -iE \"oom|killed process\"\n\n# 2. Tìm file đã xóa nhưng còn bị process giữ mở gây đầy đĩa\ndf -h && df -i\nsudo lsof +L1 | awk '$7 > 104857600 {print $1, $2, $7/1048576 \"MB\", $9}'\n\n# 3. Kiểm tra cổ chai Disk I/O và CPU/Swap theo từng giây\nvmstat 1 5\niostat -xz 1 5\n\n# 4. Mở rộng Logical Volume và tự động resize filesystem (ext4/xfs)\nsudo lvextend -r -L +50G /dev/vg_data/lv_postgres\n\n# 5. Kiểm tra /etc/fstab an toàn trước khi reboot\nsudo mount -a && lsblk -f"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "XFS không hỗ trợ thu nhỏ (shrink) online hay offline",
+        "text": "Khác với `ext4` có thể thu nhỏ sau khi unmount, filesystem `XFS` (mặc định trên RHEL/Rocky/AlmaLinux) chỉ hỗ trợ mở rộng (`xfs_growfs`) và **không thể shrink**. Nếu cần giảm dung lượng một partition XFS, bạn phải backup dữ liệu, tạo lại LV nhỏ hơn, format lại và restore."
+      }
+    },
+    {
+      "id": "shell-text-processing",
+      "title": "Shell Scripting & Text Processing",
+      "summary": "Viết Bash script chuẩn production với Strict Mode, làm chủ I/O redirection, pipes và bộ công cụ xử lý văn bản/JSON: grep, awk, sed, jq, find, xargs, curl, tar.",
+      "content": [
+        "Bash scripting là chất keo kết nối mọi quy trình tự động hóa trong CI/CD, entrypoint của container và các tác vụ vận hành server. Một Bash script chuẩn production luôn bắt đầu bằng `#!/usr/bin/env bash` và bật chế độ an toàn **Unofficial Bash Strict Mode**: `set -euo pipefail`. Cụ thể, `-e` dừng script ngay khi có lệnh trả về exit code khác 0, `-u` báo lỗi khi tham chiếu biến chưa khai báo (tránh thảm họa như `rm -rf \"/$UNDEFINED_VAR\"`), và `-o pipefail` đảm bảo một pipeline thất bại nếu **bất kỳ** lệnh nào trong chuỗi pipe lỗi thay vì chỉ lấy exit code của lệnh cuối cùng.",
+        "Mọi tiến trình Unix có 3 luồng chuẩn (File Descriptors): `0` (`stdin`), `1` (`stdout`) và `2` (`stderr`). Việc hiểu đúng thứ tự chuyển hướng là cực kỳ quan trọng: `cmd > out.log 2>&1` chuyển `stdout` vào `out.log` trước rồi mới trỏ `stderr` vào cùng nơi với `stdout` (nếu đảo ngược thành `2>&1 > out.log` thì `stderr` vẫn in ra màn hình!). Ngoài ra, mọi biến trong Bash nên luôn được bọc trong dấu ngoặc kép `\"$var\"` để tránh lỗi word splitting và globbing khi chuỗi chứa dấu cách hoặc ký tự `*`.",
+        "Sức mạnh thật sự của Linux CLI nằm ở triết lý Unix: kết hợp các công cụ nhỏ chuyên biệt qua pipe (`|`). **`grep`** tìm kiếm theo Regex; **`awk`** xử lý dữ liệu dạng cột và tính toán tổng hợp (như đếm số request theo IP hoặc mã lỗi HTTP trong access log); **`sed`** chỉnh sửa stream văn bản hàng loạt; **`jq`** là công cụ không thể thiếu để truy vấn và biến đổi JSON từ API hoặc output của `kubectl`/`aws cli`; **`find` kết hợp `xargs -0`** xử lý an toàn hàng ngàn file có tên chứa dấu cách; còn **`tar`** đóng gói và nén backup nhanh chóng."
+      ],
+      "keyPoints": [
+        "**Strict Mode & Trap**: Dùng `set -euo pipefail` kết hợp `trap cleanup EXIT` để luôn dọn dẹp file tạm kể cả khi script gặp lỗi giữa chừng.",
+        "**Exit Codes**: Mã `0` nghĩa là thành công, `1-255` là lỗi (ví dụ `127`: command not found, `126`: permission denied, `137`: bị kill bởi `SIGKILL` = `128 + 9`). Truy xuất bằng `$?`.",
+        "**Redirection đúng thứ tự**: `cmd > app.log 2>&1` (hoặc `cmd &> app.log` trong Bash) gộp cả stdout và stderr vào file. Dùng `/dev/null` để bỏ output không cần thiết.",
+        "**Xử lý tên file có dấu cách**: Luôn kết hợp `find ... -print0 | xargs -0 ...` hoặc `find ... -exec cmd {} +` để tránh lỗi vỡ tham số khi tên file chứa khoảng trắng hay ký tự đặc biệt.",
+        "**`jq` cho DevOps**: Dùng `jq -r '.items[] | select(.status.phase==\"Failed\") | .metadata.name'` để trích xuất chuỗi thô (raw string không có dấu ngoặc kép) phục vụ pipeline tự động."
+      ],
+      "code": {
+        "lang": "bash",
+        "title": "Script phân tích Nginx log và lọc JSON bằng awk, jq, find/xargs",
+        "snippet": "#!/usr/bin/env bash\nset -euo pipefail\n\nTMP_DIR=\"$(mktemp -d)\"\ntrap 'rm -rf \"$TMP_DIR\"' EXIT\n\n# 1. Top 10 IP gây ra lỗi 5xx nhiều nhất trong Nginx access.log\nawk '$9 ~ /^5[0-9]{2}$/ {count[$1]++} END {for (ip in count) print count[ip], ip}' /var/log/nginx/access.log \\\n  | sort -rn | head -n 10\n\n# 2. Gọi API và trích xuất tên các service unhealthy bằng curl + jq\ncurl -fsS https://api.internal.local/health \\\n  | jq -r '.services[] | select(.status != \"healthy\") | \"\\(.name): \\(.error)\"'\n\n# 3. Xóa an toàn các file log cũ hơn 14 ngày (hỗ trợ tên có dấu cách)\nfind /var/log/myapp -type f -name \"*.log\" -mtime +14 -print0 | xargs -0 -r rm -f\n\n# 4. Nén thư mục cấu hình giữ nguyên phân quyền và loại trừ cache\ntar -czpf \"/backup/etc-$(date +%F).tar.gz\" --exclude='*.cache' /etc/nginx"
+      },
+      "callout": {
+        "type": "info",
+        "title": "Tránh lỗi `set -e` với `grep` không tìm thấy kết quả",
+        "text": "Khi bật `set -e`, lệnh `grep` trả về exit code `1` nếu không khớp dòng nào, khiến toàn bộ script dừng đột ngột. Trong trường hợp không khớp là bình thường, hãy viết `matches=$(grep \"ERROR\" app.log || true)` hoặc dùng `if grep -q \"ERROR\" app.log; then ... fi`."
+      }
+    },
+    {
+      "id": "networking-core",
+      "title": "Networking Core (OSI & TCP/IP)",
+      "summary": "Hiểu sâu mô hình OSI/TCP-IP, chia mạng con CIDR, ARP, bảng định tuyến, NAT, bắt tay 3 bước TCP, so sánh TCP/UDP và ý nghĩa các trạng thái TCP Socket.",
+      "content": [
+        "Mọi sự cố kết nối trong hệ thống phân tán và Kubernetes đều quy về nền tảng **TCP/IP**. Trong kiến trúc phân tầng, **Layer 2 (Data Link)** chuyển frame trong cùng mạng nội bộ dựa trên địa chỉ **MAC** (sử dụng giao thức **ARP** để ánh xạ IP sang MAC), **Layer 3 (Network)** định tuyến gói tin xuyên mạng dựa trên địa chỉ **IP** và **Routing Table** theo nguyên tắc **Longest Prefix Match** (route có prefix `/xx` cụ thể nhất được ưu tiên trước default route `0.0.0.0/0`), và **Layer 4 (Transport)** quản lý kết nối theo **Port** thông qua **TCP** hoặc **UDP**.",
+        "**CIDR (Classless Inter-Domain Routing)** viết dạng `IP/prefix` (ví dụ `10.20.0.0/24`), trong đó số bit host là `32 - prefix` và tổng số địa chỉ IP là `2^(32 - prefix)` (trừ đi 2 địa chỉ cho Network ID và Broadcast, ngoại trừ `/31` và `/32`). Các dải địa chỉ **Private IP (RFC 1918)** gồm `10.0.0.0/8`, `172.16.0.0/12` (`172.16.0.0` – `172.31.255.255`) và `192.168.0.0/16` không thể định tuyến trực tiếp trên Internet mà phải đi qua **NAT**: **SNAT / Masquerade** đổi IP nguồn private thành IP public khi đi ra ngoài, còn **DNAT / Port Forwarding** đổi IP/Port đích khi nhận traffic từ ngoài vào (cũng chính là cơ chế cốt lõi của Kubernetes `kube-proxy` và AWS NAT Gateway).",
+        "**TCP** là giao thức hướng kết nối, đảm bảo thứ tự, kiểm soát luồng (flow control) và kiểm soát tắc nghẽn (congestion control), khởi tạo bằng **3-Way Handshake** (`SYN` -> `SYN-ACK` -> `ACK`) và đóng bằng 4 bước (`FIN`/`ACK`). Khi debug production, đọc đúng trạng thái TCP socket giúp tìm ngay gốc rễ lỗi: nhiều socket ở **`TIME_WAIT`** là bình thường khi server chủ động đóng rất nhiều kết nối ngắn (chỉ nguy hiểm nếu cạn kiệt ephemeral ports), trong khi số lượng lớn **`CLOSE_WAIT`** gần như chắc chắn là lỗi **application leak** (phía đối tác đã gửi `FIN` đóng kết nối nhưng code ứng dụng của bạn quên gọi `close()`)."
+      ],
+      "keyPoints": [
+        "**Chia mạng CIDR nhanh**: `/24` = 256 IP (254 host), `/25` = 128 IP (126 host), `/26` = 64 IP (62 host), `/27` = 32 IP (30 host), `/28` = 16 IP (14 host), `/30` = 4 IP (2 host — thường dùng cho point-to-point), `/32` = 1 IP duy nhất.",
+        "**RFC 1918 & Dải đặc biệt**: Private IP gồm `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`. Loopback là `127.0.0.0/8`, Link-local/Cloud Metadata là `169.254.0.0/16` (AWS IMDS ở `169.254.169.254`).",
+        "**TCP vs UDP**: TCP đảm bảo độ tin cậy và thứ tự (HTTP/1.1, HTTP/2, SSH, PostgreSQL); UDP không kết nối, độ trễ cực thấp (DNS query, WireGuard VPN, HTTP/3 QUIC, streaming).",
+        "**Phân biệt `TIME_WAIT` vs `CLOSE_WAIT`**: `TIME_WAIT` nằm ở phía chủ động đóng (active close) để đảm bảo gói tin trễ trên mạng không làm hỏng kết nối mới; `CLOSE_WAIT` nằm ở phía bị động (passive close) chưa gọi `close()` — dấu hiệu rò rỉ file descriptor trong ứng dụng.",
+        "**MTU & Fragmentation**: MTU chuẩn trên Ethernet là `1500 bytes`. Trong mạng overlay (VXLAN, WireGuard, IPSec), header đóng gói chiếm thêm byte nên MTU bên trong tunnel phải nhỏ hơn (ví dụ `1450` hoặc `1420`) để tránh rơi gói tin khi Path MTU Discovery bị chặn ICMP."
+      ],
+      "code": {
+        "lang": "bash",
+        "title": "Kiểm tra bảng định tuyến, ARP cache, MTU và thống kê trạng thái TCP Socket",
+        "snippet": "# Xem IP, CIDR và MTU trên các interface\nip -br addr show\n\n# Kiểm tra route sẽ được chọn cho một IP đích cụ thể (Longest Prefix Match)\nip route get 10.244.1.15\nip route show\n\n# Xem bảng ánh xạ IP -> MAC (ARP / Neighbor table)\nip neigh show\n\n# Thống kê số lượng TCP socket theo từng trạng thái (phát hiện CLOSE_WAIT / TIME_WAIT spike)\nss -tan | awk 'NR>1 {state[$1]++} END {for (s in state) printf \"%-15s %d\\n\", s, state[s]}' | sort -k2 -rn\n\n# Kiểm tra dải Ephemeral Ports hiện tại của Linux kernel\nsysctl net.ipv4.ip_local_port_range"
+      },
+      "table": {
+        "headers": [
+          "Tiêu chí",
+          "TCP (Transmission Control Protocol)",
+          "UDP (User Datagram Protocol)"
+        ],
+        "rows": [
+          [
+            "Kết nối",
+            "Connection-oriented (3-way handshake)",
+            "Connectionless (gửi trực tiếp không bắt tay)"
+          ],
+          [
+            "Độ tin cậy & Thứ tự",
+            "Đảm bảo không mất gói, truyền lại (retransmit), đúng thứ tự",
+            "Best-effort, có thể mất hoặc đảo thứ tự gói"
+          ],
+          [
+            "Header tối thiểu",
+            "20 bytes",
+            "8 bytes"
+          ],
+          [
+            "Kiểm soát tắc nghẽn",
+            "Có (Slow Start, CUBIC, BBR)",
+            "Không (tự xử lý ở tầng ứng dụng như QUIC)"
+          ],
+          [
+            "Ứng dụng tiêu biểu",
+            "HTTP/1.1, HTTP/2, SSH, gRPC, MySQL/PostgreSQL",
+            "DNS, NTP, DHCP, WireGuard, HTTP/3 (QUIC), VoIP"
+          ]
+        ]
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Đừng tắt `TIME_WAIT` bằng `tcp_tw_recycle`",
+        "text": "Tùy chọn `net.ipv4.tcp_tw_recycle` đã bị xóa hoàn toàn từ Linux kernel 4.12 vì nó gây rớt kết nối nghiêm trọng với các client đứng sau NAT. Nếu gặp vấn đề cạn kiệt ephemeral port trên proxy/load balancer, hãy bật HTTP Keep-Alive, mở rộng `net.ipv4.ip_local_port_range` và chỉ cân nhắc `net.ipv4.tcp_tw_reuse=1` cho kết nối outbound."
+      }
+    },
+    {
+      "id": "dns-http-tls",
+      "title": "DNS, HTTP/HTTPS & TLS/SSL",
+      "summary": "Cơ chế phân giải DNS, các bản ghi DNS cốt lõi, sự tiến hóa HTTP/1.1 -> HTTP/2 -> HTTP/3 (QUIC), mã trạng thái HTTP, TLS Handshake, chứng chỉ X.509 và mTLS.",
+      "content": [
+        "**DNS (Domain Name System)** là danh bạ phân tán của Internet. Khi ứng dụng Linux phân giải tên miền, thư viện resolver kiểm tra thứ tự trong `/etc/nsswitch.conf` (thường ưu tiên `/etc/hosts` trước `dns` trong `/etc/resolv.conf`). Truy vấn gửi đến **Recursive Resolver** (như `systemd-resolved`, CoreDNS, `1.1.1.1`), và nếu không có trong cache, resolver sẽ truy vấn phân cấp từ **Root Servers (`.`)** -> **TLD Servers (`.com`, `.vn`)** -> **Authoritative Nameserver** của tên miền. Thời gian lưu cache được kiểm soát bởi **TTL (Time To Live)**; lưu ý trước khi migration IP quan trọng, cần hạ TTL xuống thấp (ví dụ `60s`) ít nhất trước một khoảng bằng TTL cũ.",
+        "Ở tầng ứng dụng, **HTTP** đã tiến hóa mạnh để giảm độ trễ. **HTTP/1.1** dùng kết nối TCP tái sử dụng (Keep-Alive) nhưng bị nghẽn **HTTP Head-of-Line (HoL) Blocking** khiến trình duyệt phải mở 6 kết nối song song mỗi domain. **HTTP/2** giới thiệu giao thức nhị phân, nén header (HPACK) và **Multiplexing** nhiều stream trên một kết nối TCP duy nhất, nhưng vẫn chịu TCP-level HoL Blocking khi mất 1 gói tin. **HTTP/3** giải quyết triệt để vấn đề này bằng giao thức **QUIC chạy trên UDP**, tích hợp sẵn TLS 1.3 (giảm RTT bắt tay xuống 1-RTT/0-RTT) và hỗ trợ chuyển đổi mạng (Connection Migration từ Wi-Fi sang 4G/5G không rớt kết nối).",
+        "**TLS (Transport Layer Security)** đảm bảo 3 thuộc tính: **Bảo mật (Encryption)**, **Toàn vẹn (Integrity)** và **Xác thực (Authentication)**. Trong TLS Handshake, hai bên dùng **mã hóa bất đối xứng** (RSA hoặc ECDHE — hỗ trợ Perfect Forward Secrecy) và **chứng chỉ X.509** (ký bởi CA tin cậy) để xác thực danh tính và thỏa thuận khóa phiên, sau đó chuyển sang **mã hóa đối xứng** (AES-GCM, ChaCha20) cho toàn bộ dữ liệu nhằm tối ưu tốc độ. TLS 1.3 rút ngắn bắt tay xuống còn 1-RTT và loại bỏ các thuật toán yếu. Trong kiến trúc microservices/Zero Trust (như Istio/Linkerd), **mTLS (Mutual TLS)** yêu cầu cả server lẫn client đều xuất trình và xác thực chứng chỉ của nhau. **Let's Encrypt** tự động hóa cấp chứng chỉ miễn phí 90 ngày qua giao thức **ACME** (`HTTP-01` hoặc `DNS-01` cho wildcard certificate `*.example.com`)."
+      ],
+      "keyPoints": [
+        "**Bản ghi DNS cốt lõi**: `A` (IPv4), `AAAA` (IPv6), `CNAME` (bí danh — không đặt cùng các record khác tại zone apex `@`), `MX` (mail server kèm priority), `TXT` (SPF/DKIM/DMARC/xác minh domain), `NS` (authoritative nameserver), `SRV` (host+port cho service discovery).",
+        "**HTTP Status Codes thực chiến**: `301` (Permanent Redirect — trình duyệt cache lâu) vs `302/307` (Temporary), `401 Unauthorized` (chưa xác thực) vs `403 Forbidden` (đã xác thực nhưng không đủ quyền), `429` (Rate Limit), `502 Bad Gateway` (upstream trả về không hợp lệ/chết), `503 Service Unavailable` (quá tải/maintenance), `504 Gateway Timeout` (upstream xử lý quá chậm).",
+        "**SNI (Server Name Indication)**: Tiện ích mở rộng của TLS cho phép client gửi hostname ngay trong bản tin `ClientHello`, giúp một địa chỉ IP duy nhất (Ingress/Nginx) phục vụ hàng trăm chứng chỉ HTTPS khác nhau.",
+        "**TLS 1.3 vs TLS 1.2**: TLS 1.3 giảm từ 2-RTT xuống 1-RTT, bắt buộc sử dụng thuật toán trao đổi khóa có **Forward Secrecy (ECDHE)** và mã hóa cả phần chứng chỉ server.",
+        "**ACME `DNS-01` vs `HTTP-01`**: `HTTP-01` yêu cầu port 80 mở ra Internet; `DNS-01` xác minh qua bản ghi `TXT` (`_acme-challenge`), bắt buộc dùng cho **Wildcard Certificate** (`*.domain.com`) hoặc server nội bộ không mở port 80."
+      ],
+      "code": {
+        "lang": "bash",
+        "title": "Kiểm tra DNS, chuỗi chứng chỉ X.509, SNI và giao thức HTTP/2",
+        "snippet": "# 1. Truy vấn DNS theo đúng luồng từ Root -> TLD -> Authoritative\ndig +trace api.example.com A\ndig @8.8.8.8 example.com TXT +short\n\n# 2. Kiểm tra chi tiết TLS Handshake, SNI và ngày hết hạn chứng chỉ\necho | openssl s_client -servername api.example.com -connect api.example.com:443 2>/dev/null \\\n  | openssl x509 -noout -subject -issuer -dates -ext subjectAltName\n\n# 3. Kiểm tra thời gian từng giai đoạn (DNS, TCP, TLS, TTFB) bằng curl\ncurl -w \"DNS: %{time_namelookup}s | TCP: %{time_connect}s | TLS: %{time_appconnect}s | TTFB: %{time_starttransfer}s | Total: %{time_total}s\\n\" \\\n  -o /dev/null -sS https://api.example.com/health"
+      },
+      "table": {
+        "headers": [
+          "Record Type",
+          "Chức năng chính",
+          "Ví dụ giá trị"
+        ],
+        "rows": [
+          [
+            "`A` / `AAAA`",
+            "Ánh xạ tên miền sang địa chỉ IPv4 / IPv6",
+            "`203.0.113.10` / `2001:db8::1`"
+          ],
+          [
+            "`CNAME`",
+            "Trỏ bí danh tên miền sang một tên miền chuẩn (canonical)",
+            "`www.app.io -> lb.cloud.net`"
+          ],
+          [
+            "`MX`",
+            "Chỉ định Mail Server nhận email (số priority nhỏ ưu tiên cao hơn)",
+            "`10 mail1.app.io.`"
+          ],
+          [
+            "`TXT`",
+            "Lưu văn bản tùy ý: SPF, DKIM, DMARC, ACME DNS-01",
+            "`\"v=spf1 include:_spf.google.com ~all\"`"
+          ],
+          [
+            "`NS`",
+            "Xác định máy chủ Authoritative Nameserver quản lý zone",
+            "`ns1.cloudflare.com.`"
+          ],
+          [
+            "`SRV`",
+            "Chỉ định host, port, priority, weight cho dịch vụ (Kubernetes, Consul)",
+            "`10 5 5432 db.internal.`"
+          ]
+        ]
+      },
+      "callout": {
+        "type": "tip",
+        "title": "Phân biệt nhanh lỗi 502, 503 và 504 sau Nginx / Ingress",
+        "text": "Gặp `502 Bad Gateway`: app backend chết, bị crash/OOM, hoặc lắng nghe sai port/socket (TCP `RST`). Gặp `504 Gateway Timeout`: app vẫn nhận request nhưng xử lý lâu hơn `proxy_read_timeout` (thường do DB lock/slow query). Gặp `503 Service Unavailable`: không còn backend healthy nào trong pool (hoặc vượt `limit_req`)."
+      }
+    },
+    {
+      "id": "network-security-ssh",
+      "title": "Linux Network Security & SSH",
+      "summary": "Bảo mật truy cập SSH bằng Ed25519, kỹ thuật SSH Tunneling (-L, -R, -D) và Bastion ProxyJump, tường lửa Netfilter (iptables, nftables, ufw) và chống brute-force với Fail2ban.",
+      "content": [
+        "**SSH (Secure Shell)** là kênh quản trị máy chủ Linux quan trọng nhất. Chuẩn bảo mật production là tắt đăng nhập bằng mật khẩu (`PasswordAuthentication no`) và cấm đăng nhập root trực tiếp (`PermitRootLogin no`) trong `/etc/ssh/sshd_config`, chỉ dùng **SSH Key Authentication** (ưu tiên khóa **Ed25519** ngắn, nhanh và an toàn hơn RSA 2048). Public key được đặt trong `~/.ssh/authorized_keys` trên server, với yêu cầu phân quyền cực kỳ nghiêm ngặt (`chmod 700 ~/.ssh` và `chmod 600 ~/.ssh/authorized_keys`); nếu mở quyền rộng hơn (`StrictModes yes`), `sshd` sẽ từ chối xác thực bằng key.",
+        "Ngoài remote shell, SSH là công cụ định tuyến cực kỳ lợi hại cho DevOps. **Local Port Forwarding (`ssh -L`)** đưa một dịch vụ nội bộ (như RDS/PostgreSQL trong private subnet) về cổng trên máy local của bạn. **Remote Port Forwarding (`ssh -R`)** mở cổng trên server từ xa để đẩy traffic ngược về máy local (hữu ích khi test webhook). **Dynamic Port Forwarding (`ssh -D`)** tạo một **SOCKS5 Proxy** cục bộ cho phép duyệt nhiều dịch vụ nội bộ. Để đi qua **Bastion / Jump Host** an toàn mà không cần copy private key lên Bastion (tránh rủi ro khi dùng `ForwardAgent`), hãy luôn sử dụng **`ProxyJump` (`ssh -J`)**.",
+        "Ở tầng hệ điều hành, tường lửa Linux hoạt động trên framework **Netfilter** trong kernel. **`iptables`** (công cụ truyền thống) tổ chức rule theo các bảng (`filter`, `nat`, `mangle`) và chuỗi (`INPUT` cho traffic vào chính host, `OUTPUT` từ host đi ra, `FORWARD` đi xuyên qua host như router/container). **`nftables`** là thế hệ kế nhiệm hiện đại thay thế cả `iptables`/`ip6tables`/`arptables` bằng cú pháp thống nhất, hiệu năng tra cứu cao hơn (dùng set/map) và áp dụng rule nguyên tử (atomic). Trên Ubuntu/Debian, **`ufw`** cung cấp giao diện đơn giản hóa cho Netfilter. Kết hợp tường lửa với **Fail2ban** (quét log `auth.log`/`journald` để tự động ban IP brute-force) tạo thành lớp phòng thủ vững chắc."
+      ],
+      "keyPoints": [
+        "**Hardening SSH**: Luôn chạy `sudo sshd -t` kiểm tra cú pháp trước khi `systemctl reload sshd`, và giữ nguyên phiên SSH hiện tại mở trong lúc test đăng nhập từ terminal thứ hai để tránh tự khóa mình khỏi server.",
+        "**SSH Tunneling dễ nhớ**: `-L local_port:target_host:target_port` (kéo dịch vụ remote về local); `-R remote_port:local_host:local_port` (đẩy dịch vụ local ra remote); `-D 1080` (tạo SOCKS5 proxy).",
+        "**`ProxyJump` an toàn hơn `Agent Forwarding`**: Với `ProxyJump bastion`, kết nối TCP được chuyển tiếp qua Bastion nhưng mã hóa end-to-end diễn ra trực tiếp giữa máy bạn và server đích — Bastion không nhìn thấy dữ liệu hay socket agent.",
+        "**Stateful Firewall**: Rule `conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT` cho phép gói tin trả lời của các kết nối hợp lệ đi qua mà không cần mở cổng ngược chiều thủ công.",
+        "**Nguyên tắc Default Deny**: Thiết lập policy mặc định `DROP` cho chain `INPUT`, chỉ `ACCEPT` rõ ràng các cổng cần thiết (SSH từ IP quản trị, 80/443 cho web) và luôn cho phép interface `lo` (loopback)."
+      ],
+      "code": {
+        "lang": "bash",
+        "title": "SSH Config ProxyJump, Tunneling và cấu hình tường lửa nftables",
+        "snippet": "# 1. Tạo khóa SSH Ed25519 và cấu hình ~/.ssh/config với Bastion ProxyJump\nssh-keygen -t ed25519 -C \"devops@company.com\"\n\n# ~/.ssh/config\n# Host bastion\n#   HostName 203.0.113.50\n#   User ubuntu\n# Host prod-db\n#   HostName 10.0.2.25\n#   User ubuntu\n#   ProxyJump bastion\n\n# 2. Local Port Forwarding: truy cập PostgreSQL nội bộ (10.0.2.25:5432) qua localhost:15432\nssh -N -L 15432:10.0.2.25:5432 bastion\n\n# 3. Cấu hình nftables stateful firewall tối thiểu (/etc/nftables.conf)\nsudo nft add table inet filter\nsudo nft 'add chain inet filter input { type filter hook input priority 0; policy drop; }'\nsudo nft add rule inet filter input iif \"lo\" accept\nsudo nft add rule inet filter input ct state established,related accept\nsudo nft add rule inet filter input tcp dport { 22, 80, 443 } accept"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Docker tự động chèn rule vào `iptables` vượt qua `UFW`!",
+        "text": "Theo mặc định, khi bạn chạy `docker run -p 8080:80`, Docker thêm rule `DNAT` vào chain `DOCKER` trong bảng `nat` và `FORWARD` của `iptables`, khiến cổng `8080` mở thẳng ra Internet **bất chấp việc UFW đã chặn INPUT**. Để giữ an toàn, hãy bind cổng vào localhost (`-p 127.0.0.1:8080:80`) hoặc kiểm soát ở chuỗi `DOCKER-USER` / Security Group tầng cloud."
+      }
+    },
+    {
+      "id": "network-troubleshooting",
+      "title": "Network Troubleshooting Toolkit",
+      "summary": "Phương pháp luận debug mạng theo từng tầng và làm chủ bộ công cụ thực chiến: ip, ss, dig, ping, traceroute/mtr, nc, curl -vI và bắt gói tin bằng tcpdump.",
+      "content": [
+        "Khi một dịch vụ trên production \"không kết nối được\", kỹ sư SRE giỏi không đoán mò mà kiểm tra có hệ thống từ dưới lên trên (hoặc chia đôi không gian lỗi): **(1) Interface & IP** (`ip addr`), **(2) Routing & ARP** (`ip route`, `ip neigh`), **(3) DNS** (`dig`), **(4) Connectivity & Firewall L3/L4** (`ping`, `mtr`, `nc -zv`), **(5) Listener trên server đích** (`ss -tulnp`), và **(6) Tầng TLS/HTTP** (`curl -vI`, `openssl s_client`). Khi mọi công cụ tầng cao chưa đủ bằng chứng, **`tcpdump`** chính là \"máy X-quang\" nói lên sự thật tuyệt đối về từng gói tin đi vào và đi ra khỏi card mạng.",
+        "Bộ công cụ `iproute2` (`ip`, `ss`) đã chính thức thay thế `net-tools` cũ (`ifconfig`, `netstat`, `route`, `arp`) vì giao tiếp trực tiếp với kernel qua **Netlink socket** nhanh và chính xác hơn (đặc biệt trên hệ thống có hàng chục nghìn socket). Lệnh **`ss -tulnp`** cho biết ngay tiến trình nào đang lắng nghe trên cổng TCP/UDP nào và bind ở địa chỉ nào — lỗi cực kỳ phổ biến là ứng dụng chỉ bind trên `127.0.0.1:8080` thay vì `0.0.0.0:8080` khiến máy bên ngoài luôn nhận `Connection refused`.",
+        "Phân biệt chính xác hai triệu chứng TCP kinh điển giúp tiết kiệm hàng giờ debug: **`Connection refused`** (nhận gói `TCP RST` ngay lập tức) chứng tỏ gói tin **đã tới được host đích** nhưng không có process nào listen trên port đó (hoặc firewall chủ động `REJECT`); ngược lại, **`Connection timed out`** (gửi `SYN` lặp lại không có hồi âm) gần như luôn do **Firewall/Security Group đang `DROP`**, định tuyến sai (asymmetric routing) hoặc host đích đã sập. Để soi độ trễ và mất gói dọc đường truyền, dùng **`mtr`** (kết hợp `ping` + `traceroute` liên tục); còn để bắt gói tin bằng `tcpdump`, luôn thêm `-nn` (không phân giải DNS/tên port để tránh lag) và lưu ra file `-w trace.pcap` để phân tích sâu hơn trong Wireshark."
+      ],
+      "keyPoints": [
+        "**`Connection refused` vs `Connection timed out`**: `Refused` = nhận `TCP RST` (port đóng hoặc firewall `REJECT`); `Timed out` = không có phản hồi (firewall `DROP`, sai route hoặc host tắt).",
+        "**Bind address `127.0.0.1` vs `0.0.0.0`**: Dùng `ss -tulnp` kiểm tra cột `Local Address`. Nếu thấy `127.0.0.1:3000`, dịch vụ chỉ nhận kết nối từ chính máy đó, không nhận traffic từ mạng ngoài hay Load Balancer.",
+        "**`mtr` hơn hẳn `traceroute`**: `mtr -rwzbc 50 <host>` thống kê tỷ lệ packet loss và latency (Avg/Worst/StDev) tại từng hop. Lưu ý: mất gói chỉ ở một hop trung gian nhưng hop cuối 0% loss thường chỉ là router giới hạn ICMP rate-limit (control plane), không phải lỗi mạng thật.",
+        "**`curl --resolve` test trước khi đổi DNS**: Lệnh `curl -vk --resolve app.example.com:443:10.0.1.50 https://app.example.com` giúp test trực tiếp một backend IP cụ thể với đúng `Host` header và đúng TLS **SNI** mà không cần sửa `/etc/hosts`.",
+        "**`tcpdump` an toàn trên Production**: Luôn dùng filter BPF cụ thể (ví dụ `host 10.0.1.5 and port 5432`), thêm `-nn` và giới hạn số gói `-c 200` hoặc xoay vòng file (`-C`, `-W`) để tránh làm đầy ổ đĩa server."
+      ],
+      "code": {
+        "lang": "bash",
+        "title": "Bộ lệnh chẩn đoán sự cố mạng thực chiến từ L3 đến L7",
+        "snippet": "# 1. Kiểm tra dịch vụ nào đang listen trên các cổng TCP/UDP\nsudo ss -tulnp\n\n# 2. Test nhanh mở cổng TCP (timeout 3 giây) không gửi payload\nnc -zv -w 3 10.0.2.25 5432\n\n# 3. Đo packet loss và độ trễ từng hop đến endpoint\nmtr -rwzbc 30 api.github.com\n\n# 4. Test HTTP/TLS tới một IP cụ thể với đúng SNI & Host header\ncurl -vI --resolve shop.example.com:443:192.168.10.20 https://shop.example.com/health\n\n# 5. Bắt gói tin TCP SYN hoặc RST để chứng minh firewall drop hay port đóng\nsudo tcpdump -i any -nn 'host 10.0.2.25 and port 5432 and (tcp[tcpflags] & (tcp-syn|tcp-rst) != 0)' -c 50\n\n# 6. Ghi gói tin DNS (port 53) ra file .pcap để mở trên Wireshark\nsudo tcpdump -i any -nn port 53 -w /tmp/dns-debug.pcap -c 200"
+      },
+      "table": {
+        "headers": [
+          "Triệu chứng thực tế",
+          "Lệnh chẩn đoán nhanh",
+          "Dấu hiệu & Nguyên nhân gốc thường gặp"
+        ],
+        "rows": [
+          [
+            "`Connection refused` ngay lập tức",
+            "`ss -tulnp` trên đích; `tcpdump` tìm `RST`",
+            "Service chưa chạy, listen sai port, hoặc chỉ bind `127.0.0.1`"
+          ],
+          [
+            "`Connection timed out` sau vài giây",
+            "`nc -zv -w 3`, `ip route get`, `tcpdump`",
+            "Firewall / Security Group đang `DROP`, sai route hoặc NAT"
+          ],
+          [
+            "`Could not resolve host`",
+            "`dig <domain>`, kiểm tra `/etc/resolv.conf`",
+            "Lỗi DNS server, sai `search` domain hoặc chặn UDP/TCP port 53"
+          ],
+          [
+            "`SSL certificate problem`",
+            "`openssl s_client -servername ... -connect ...`",
+            "Chứng chỉ hết hạn, thiếu Intermediate CA, hoặc sai SAN/SNI"
+          ],
+          [
+            "Request chập chờn / độ trễ cao bất thường",
+            "`mtr -rwzbc 50`, `curl -w`, `ss -ti`",
+            "Packet loss ở hop đích, TCP retransmission hoặc MTU blackhole"
+          ]
+        ]
+      },
+      "callout": {
+        "type": "info",
+        "title": "Đọc cờ TCP trong output của `tcpdump`",
+        "text": "Trong output `tcpdump`, ký hiệu `Flags [S]` là `SYN`, `[S.]` là `SYN-ACK`, `[.]` là `ACK`, `[P.]` là `PSH-ACK` (truyền dữ liệu), `[F.]` là `FIN-ACK` (đóng kết nối bình thường) và `[R]` hoặc `[R.]` là `RST` (ngắt kết nối đột ngột / bị từ chối)."
+      }
+    }
+  ],
+  "questions": [
+    {
+      "id": 1,
+      "difficulty": "basic",
+      "question": "Trong chuẩn FHS (Filesystem Hierarchy Standard) của Linux, thư mục `/proc` có đặc điểm gì nổi bật?",
+      "options": [
+        "Lưu trữ các tệp cấu hình tĩnh của toàn bộ dịch vụ hệ thống",
+        "Là virtual filesystem trong bộ nhớ RAM phản ánh trạng thái của kernel và các tiến trình đang chạy",
+        "Là nơi lưu các gói phần mềm bên thứ ba được cài đặt thủ công",
+        "Lưu trữ log của hệ thống và dữ liệu biến động theo thời gian"
+      ],
+      "answer": 1,
+      "explanation": "`/proc` là pseudo/virtual filesystem (procfs) không chiếm dung lượng trên đĩa cứng; kernel tạo dữ liệu động trong RAM cho phép đọc thông số tiến trình (`/proc/<PID>`) và kernel (`/proc/cpuinfo`, `/proc/sys`).",
+      "category": "Linux Filesystem, Permissions & Users"
+    },
+    {
+      "id": 2,
+      "difficulty": "basic",
+      "question": "Nếu một tệp tin có quyền là `-rwxr-x---`, biểu diễn dạng số bát phân (octal) tương ứng của `chmod` là gì?",
+      "options": [
+        "750",
+        "755",
+        "640",
+        "740"
+      ],
+      "answer": 0,
+      "explanation": "Owner có `rwx` = 4+2+1 = 7, Group có `r-x` = 4+0+1 = 5, Others có `---` = 0. Do đó quyền dạng octal là `750`.",
+      "category": "Linux Filesystem, Permissions & Users"
+    },
+    {
+      "id": 3,
+      "difficulty": "basic",
+      "question": "Trên một thư mục Linux, quyền Execute (`x`) cho phép người dùng thực hiện hành động nào?",
+      "options": [
+        "Liệt kê danh sách tên các tệp bên trong thư mục bằng lệnh `ls`",
+        "Chạy tự động mọi file script nằm trong thư mục đó",
+        "Đi vào thư mục (`cd`) và truy cập inode/nội dung các tệp bên trong nếu biết tên tệp",
+        "Tạo mới hoặc xóa tệp tin bên trong thư mục"
+      ],
+      "answer": 2,
+      "explanation": "Với thư mục, `r` cho phép đọc danh sách tên file, `w` (kết hợp `x`) cho phép tạo/xóa/đổi tên file, còn `x` (search bit) cho phép đi qua (`cd`) và truy cập metadata/nội dung file bên trong.",
+      "category": "Linux Filesystem, Permissions & Users"
+    },
+    {
+      "id": 4,
+      "difficulty": "intermediate",
+      "question": "Điều gì xảy ra khi bạn xóa tệp gốc `app.conf` nếu trước đó bạn đã tạo một Hard Link `app.conf.hard` và một Symbolic Link `app.conf.sym` trỏ tới nó?",
+      "options": [
+        "Cả `app.conf.hard` và `app.conf.sym` đều bị hỏng không đọc được nữa",
+        "`app.conf.hard` bị hỏng, còn `app.conf.sym` vẫn đọc được dữ liệu",
+        "Dữ liệu chỉ còn đọc được sau khi chạy `fsck` khôi phục inode",
+        "`app.conf.hard` vẫn đọc được nguyên vẹn dữ liệu, còn `app.conf.sym` trở thành broken link"
+      ],
+      "answer": 3,
+      "explanation": "Hard link chia sẻ cùng inode với file gốc nên khi xóa `app.conf`, link count giảm xuống 1 và dữ liệu vẫn tồn tại qua `app.conf.hard`. Symbolic link chỉ lưu đường dẫn tên tệp nên sẽ bị broken.",
+      "category": "Linux Filesystem, Permissions & Users"
+    },
+    {
+      "id": 5,
+      "difficulty": "intermediate",
+      "question": "Tại sao bạn KHÔNG thể tạo Hard Link trỏ từ phân vùng `/home` (ext4) sang phân vùng `/data` (xfs)?",
+      "options": [
+        "Vì hệ thống tệp XFS không hỗ trợ khái niệm inode",
+        "Vì Linux cấm tạo hard link cho bất kỳ tệp nào lớn hơn 4KB",
+        "Vì lệnh `ln` mặc định không có quyền truy cập vào `/home`",
+        "Vì số inode chỉ có tính duy nhất bên trong cùng một filesystem/phân vùng"
+      ],
+      "answer": 3,
+      "explanation": "Mỗi filesystem có bảng inode độc lập riêng. Hard link chỉ là một mục thư mục ánh xạ tên tệp tới số inode trong cùng filesystem nên không thể trỏ xuyên phân vùng — phải dùng Symbolic Link (`ln -s`).",
+      "category": "Linux Filesystem, Permissions & Users"
+    },
+    {
+      "id": 6,
+      "difficulty": "intermediate",
+      "question": "Khi giá trị `umask` của phiên shell được đặt là `027`, tệp tin thường (regular file) và thư mục mới tạo sẽ có quyền mặc định lần lượt là bao nhiêu?",
+      "options": [
+        "Tệp: `640`, Thư mục: `750`",
+        "Tệp: `750`, Thư mục: `750`",
+        "Tệp: `644`, Thư mục: `755`",
+        "Tệp: `600`, Thư mục: `700`"
+      ],
+      "answer": 0,
+      "explanation": "Quyền cơ sở của tệp mới là `666` (không tự động có bit execute) và thư mục là `777`. Áp dụng mặt nạ `umask 027` (bỏ bit `w` của group và `rwx` của others) cho kết quả: tệp `640` (`rw-r-----`) và thư mục `750` (`rwxr-x---`).",
+      "category": "Linux Filesystem, Permissions & Users"
+    },
+    {
+      "id": 7,
+      "difficulty": "intermediate",
+      "question": "Thư mục `/tmp` có quyền `drwxrwxrwt` (`1777`). Ký tự `t` ở cuối (Sticky Bit) có tác dụng bảo mật gì?",
+      "options": [
+        "Mọi tệp tạo trong `/tmp` tự động thuộc quyền sở hữu của `root`",
+        "Ngăn không cho bất kỳ user nào ngoài `root` tạo tệp thực thi trong `/tmp`",
+        "Chỉ chủ sở hữu tệp, chủ sở hữu thư mục hoặc `root` mới có quyền xóa hoặc đổi tên tệp trong `/tmp`",
+        "Tự động xóa mọi tệp trong `/tmp` ngay khi tiến trình tạo ra nó kết thúc"
+      ],
+      "answer": 2,
+      "explanation": "Dù mọi user đều có quyền ghi (`w`) trên `/tmp`, Sticky Bit (`1000`, ký hiệu `t`) ngăn user A xóa hoặc đổi tên tệp của user B bên trong thư mục dùng chung đó.",
+      "category": "Linux Filesystem, Permissions & Users"
+    },
+    {
+      "id": 8,
+      "difficulty": "intermediate",
+      "question": "Bạn muốn mọi tệp mới tạo trong thư mục dùng chung `/srv/shared` đều tự động kế thừa Group `devops` của thư mục cha thay vì primary group của người tạo. Bạn cần áp dụng lệnh nào?",
+      "options": [
+        "chmod 1770 /srv/shared",
+        "chmod 4770 /srv/shared",
+        "chmod 0770 /srv/shared",
+        "chmod 2770 /srv/shared"
+      ],
+      "answer": 3,
+      "explanation": "Bit **SGID (`2000`)** khi gắn trên thư mục (`2770`, hiển thị `drwxrws---`) đảm bảo tất cả tệp và thư mục con tạo mới bên trong sẽ tự động kế thừa Group sở hữu của thư mục cha.",
+      "category": "Linux Filesystem, Permissions & Users"
+    },
+    {
+      "id": 9,
+      "difficulty": "basic",
+      "question": "Tại sao user thường không có quyền ghi vào `/etc/shadow` vẫn có thể đổi mật khẩu của chính mình bằng lệnh `/usr/bin/passwd`?",
+      "options": [
+        "Vì tệp `/etc/shadow` có quyền `666` cho mọi user",
+        "Vì binary `/usr/bin/passwd` được gắn bit SUID (`-rwsr-xr-x`) với chủ sở hữu là `root`",
+        "Vì lệnh `passwd` chạy qua daemon `systemd` ở chế độ không kiểm tra quyền",
+        "Vì kernel bỏ qua kiểm tra quyền khi user tự sửa dòng của mình"
+      ],
+      "answer": 1,
+      "explanation": "Bit **SUID (`4000`)** trên `/usr/bin/passwd` cho phép tiến trình chạy với Effective UID của chủ sở hữu tệp (`root`), nhờ đó nó có quyền cập nhật `/etc/shadow` một cách có kiểm soát.",
+      "category": "Linux Filesystem, Permissions & Users"
+    },
+    {
+      "id": 10,
+      "difficulty": "basic",
+      "question": "Vì sao luôn khuyến nghị dùng lệnh `visudo` thay vì mở trực tiếp `/etc/sudoers` bằng `vim` hoặc `nano`?",
+      "options": [
+        "`visudo` tự động mã hóa nội dung `/etc/sudoers` bằng AES-256",
+        "`visudo` là công cụ duy nhất có thể mở file nằm trong thư mục `/etc`",
+        "`visudo` tự động khởi động lại `sshd` sau khi cập nhật quyền",
+        "`visudo` khóa file tránh xung đột ghi đồng thời và kiểm tra cú pháp trước khi lưu để tránh làm hỏng `sudo`"
+      ],
+      "answer": 3,
+      "explanation": "Nếu `/etc/sudoers` bị sai cú pháp, lệnh `sudo` sẽ ngừng hoạt động hoàn toàn và bạn có thể bị mất quyền root. `visudo` đặt lock trên file và validate cú pháp trước khi ghi đè.",
+      "category": "Linux Filesystem, Permissions & Users"
+    },
+    {
+      "id": 11,
+      "difficulty": "intermediate",
+      "question": "Khi chạy `ls -l /var/www/app`, bạn thấy dấu `+` ở cuối chuỗi quyền (`drwxr-x---+`). Dấu `+` này biểu thị điều gì?",
+      "options": [
+        "Thư mục có áp dụng thêm POSIX ACL (Access Control Lists) mở rộng ngoài quyền chuẩn u/g/o",
+        "Thư mục đang bị gắn thuộc tính immutable (`chattr +i`)",
+        "Thư mục chứa nhiều hơn 1000 tệp con",
+        "Thư mục được mount qua mạng bằng NFS"
+      ],
+      "answer": 0,
+      "explanation": "Dấu `+` ở cuối cột phân quyền trong `ls -l` báo hiệu tệp/thư mục có cấu hình **POSIX ACL** mở rộng. Bạn có thể kiểm tra chi tiết bằng `getfacl /var/www/app`.",
+      "category": "Linux Filesystem, Permissions & Users"
+    },
+    {
+      "id": 12,
+      "difficulty": "advanced",
+      "question": "Một tệp `/etc/resolv.conf` có quyền `644` và thuộc về `root:root`, nhưng ngay cả tài khoản `root` chạy `echo 'nameserver 1.1.1.1' > /etc/resolv.conf` vẫn gặp lỗi `Operation not permitted`. Nguyên nhân khả dĩ nhất là gì?",
+      "options": [
+        "Tệp đang có quyền Sticky Bit bật trên `/etc`",
+        "Tệp đang bị một user thường mở bằng `vim`",
+        "Tệp bị gắn thuộc tính mở rộng immutable (`i`) của filesystem (`chattr +i`)",
+        "Giá trị `umask` của `root` đang là `077`"
+      ],
+      "answer": 2,
+      "explanation": "Thuộc tính immutable (`i`, xem bằng `lsattr`) ngăn mọi hành động chỉnh sửa, đổi tên hoặc xóa tệp ngay cả với `root`. Cần gỡ bỏ bằng `chattr -i /etc/resolv.conf` trước khi sửa.",
+      "category": "Linux Filesystem, Permissions & Users"
+    },
+    {
+      "id": 13,
+      "difficulty": "advanced",
+      "question": "Trong cấu trúc tệp Linux, thông tin nào sau đây KHÔNG được lưu bên trong inode của một tệp tin?",
+      "options": [
+        "Kích thước tệp và con trỏ tới các data blocks",
+        "UID/GID chủ sở hữu và các bit phân quyền",
+        "Các mốc thời gian `atime`, `mtime`, `ctime`",
+        "Tên tệp tin (filename)"
+      ],
+      "answer": 3,
+      "explanation": "Tên tệp tin không nằm trong inode mà nằm trong **directory entry (dentry)** của thư mục chứa nó, ánh xạ tên tệp sang số inode. Đây là lý do nhiều hard link (nhiều tên khác nhau) có thể trỏ tới cùng một inode.",
+      "category": "Linux Filesystem, Permissions & Users"
+    },
+    {
+      "id": 14,
+      "difficulty": "basic",
+      "question": "Sự khác biệt cốt lõi giữa tín hiệu `SIGTERM (15)` và `SIGKILL (9)` là gì?",
+      "options": [
+        "`SIGTERM` chỉ gửi được bởi `root`, còn `SIGKILL` mọi user đều gửi được",
+        "`SIGTERM` cho phép tiến trình bắt tín hiệu để dọn dẹp và tắt êm ái, còn `SIGKILL` buộc kernel chấm dứt tiến trình ngay lập tức không thể chặn",
+        "`SIGKILL` dùng để reload cấu hình ứng dụng, còn `SIGTERM` dùng để tạm dừng tiến trình",
+        "`SIGTERM` xóa cả tiến trình cha, còn `SIGKILL` chỉ xóa tiến trình con"
+      ],
+      "answer": 1,
+      "explanation": "`SIGTERM` là yêu cầu tắt chuẩn cho phép ứng dụng trap signal, đóng kết nối DB và flush buffer. `SIGKILL` được kernel thực thi trực tiếp nên tiến trình không thể catch hay ignore.",
+      "category": "Processes, Signals & Systemd"
+    },
+    {
+      "id": 15,
+      "difficulty": "basic",
+      "question": "Để reload cấu hình Nginx mà không làm rớt các kết nối hiện có, tín hiệu nào thường được gửi tới master process của Nginx?",
+      "options": [
+        "SIGHUP (1)",
+        "SIGKILL (9)",
+        "SIGSTOP (19)",
+        "SIGINT (2)"
+      ],
+      "answer": 0,
+      "explanation": "Theo quy ước Unix daemon, `SIGHUP` (`kill -HUP <PID>` hoặc `nginx -s reload`) báo cho tiến trình đọc lại tệp cấu hình và mở lại log file mà không downtime.",
+      "category": "Processes, Signals & Systemd"
+    },
+    {
+      "id": 16,
+      "difficulty": "intermediate",
+      "question": "Một máy chủ có 4 vCPU hiển thị `load average: 14.50, 12.80, 10.20`, nhưng `top` cho thấy `%us` + `%sy` chỉ khoảng 10% còn `%wa` (iowait) rất cao. Điều này chứng tỏ điều gì?",
+      "options": [
+        "CPU đang bị quá tải nghiêm trọng do thuật toán tính toán nặng",
+        "Các tiến trình Zombie đang chiếm toàn bộ năng lực CPU",
+        "Kernel đang tính sai số lượng core CPU",
+        "Hệ thống có rất nhiều tiến trình đang bị chặn ở trạng thái Uninterruptible Sleep (`D`) chờ Disk/NFS I/O"
+      ],
+      "answer": 3,
+      "explanation": "Khác với một số hệ điều hành Unix khác, **Load Average trên Linux** tính tổng số tiến trình ở trạng thái Runnable (`R`) **cộng với** Uninterruptible Sleep (`D` — thường chờ I/O). Do đó nghẽn đĩa/NFS làm Load Average tăng vọt dù CPU nhàn rỗi.",
+      "category": "Processes, Signals & Systemd"
+    },
+    {
+      "id": 17,
+      "difficulty": "intermediate",
+      "question": "Bạn phát hiện hàng chục tiến trình ở trạng thái `Z` (Zombie / `<defunct>`) khi chạy `ps aux`. Tại sao lệnh `kill -9 <zombie_PID>` không xóa được chúng?",
+      "options": [
+        "Vì tiến trình Zombie chỉ có thể bị kill bằng `SIGTERM`",
+        "Vì tiến trình Zombie được bảo vệ bởi SELinux",
+        "Vì tiến trình Zombie thực chất đã kết thúc rồi; nó chỉ chờ tiến trình cha (`PPID`) gọi `wait()` để thu gom exit status",
+        "Vì tiến trình Zombie đang nằm trong vùng Swap của ổ đĩa"
+      ],
+      "answer": 2,
+      "explanation": "Zombie process đã giải phóng gần hết tài nguyên và không còn chạy mã lệnh nữa, chỉ còn giữ 1 entry trong bảng process chờ cha đọc exit code. Muốn dọn dẹp, phải xử lý/restart tiến trình cha (`PPID`).",
+      "category": "Processes, Signals & Systemd"
+    },
+    {
+      "id": 18,
+      "difficulty": "basic",
+      "question": "Điều gì xảy ra với một tiến trình con đang chạy khi tiến trình cha của nó kết thúc trước (trở thành Orphan process)?",
+      "options": [
+        "Tiến trình con lập tức biến thành Zombie và dừng hoạt động",
+        "Kernel ngay lập tức gửi `SIGKILL` hủy luôn tiến trình con",
+        "Tiến trình con bị đóng băng ở trạng thái `T` cho đến khi admin can thiệp",
+        "Tiến trình con được nhận nuôi (reparent) bởi `PID 1` (`systemd`) hoặc subreaper gần nhất"
+      ],
+      "answer": 3,
+      "explanation": "Orphan process vẫn tiếp tục chạy bình thường và được `PID 1` (`systemd`) nhận làm cha mới (`PPID=1`); khi nó kết thúc, `systemd` sẽ tự động gọi `wait()` để thu gom sạch sẽ.",
+      "category": "Processes, Signals & Systemd"
+    },
+    {
+      "id": 19,
+      "difficulty": "advanced",
+      "question": "Một tiến trình bị kẹt ở trạng thái `D` (Uninterruptible Sleep) khi truy cập vào một NFS mount đã mất kết nối. Vì sao ngay cả `kill -9` cũng không thể chấm dứt tiến trình này ngay lập tức?",
+      "options": [
+        "Vì ở trạng thái `D`, tiến trình đang ngủ sâu bên trong kernel space chờ lời gọi I/O hoàn tất nên kernel không xử lý signal cho đến khi I/O trả về",
+        "Vì trạng thái `D` có mức độ ưu tiên (`nice`) bằng `-20`",
+        "Vì `systemd` tự động khởi động lại tiến trình trạng thái `D` cùng PID cũ",
+        "Vì chỉ có tín hiệu `SIGHUP` mới có hiệu lực với trạng thái `D`"
+      ],
+      "answer": 0,
+      "explanation": "Trạng thái `D` (TASK_UNINTERRUPTIBLE) ngăn chặn việc ngắt ngang giữa chừng một thao tác kernel quan trọng (tránh hỏng cấu trúc dữ liệu/filesystem). Tiến trình chỉ nhận `SIGKILL` sau khi thao tác I/O/NFS kết thúc hoặc timeout (hoặc buộc reboot/umount -f/-l tùy cấu hình NFS).",
+      "category": "Processes, Signals & Systemd"
+    },
+    {
+      "id": 20,
+      "difficulty": "basic",
+      "question": "Sau khi bạn chỉnh sửa một unit file tại `/etc/systemd/system/myapp.service`, bạn cần chạy lệnh nào trước khi restart dịch vụ để systemd nhận cấu hình mới?",
+      "options": [
+        "systemctl reload myapp.service",
+        "systemctl daemon-reload",
+        "systemctl enable myapp.service",
+        "systemctl reset-failed"
+      ],
+      "answer": 1,
+      "explanation": "`systemctl daemon-reload` yêu cầu `systemd` quét và nạp lại toàn bộ định nghĩa unit file từ đĩa vào bộ nhớ. Nếu không chạy lệnh này, `systemctl restart` vẫn dùng định nghĩa cũ.",
+      "category": "Processes, Signals & Systemd"
+    },
+    {
+      "id": 21,
+      "difficulty": "basic",
+      "question": "Sự khác biệt giữa `systemctl start nginx` và `systemctl enable nginx` là gì?",
+      "options": [
+        "`start` bật dịch vụ ở chế độ debug, còn `enable` bật ở chế độ production",
+        "`start` chỉ kích hoạt dịch vụ trong phiên hiện tại; `enable` tạo symlink để dịch vụ tự khởi động cùng hệ thống khi boot",
+        "`enable` tự động cài đặt gói `nginx` nếu chưa có, còn `start` thì không",
+        "Hai lệnh có tác dụng hoàn toàn giống nhau"
+      ],
+      "answer": 1,
+      "explanation": "`systemctl start` khởi chạy dịch vụ ngay lúc này nhưng không tự chạy lại sau reboot. `systemctl enable` tạo symlink trong target (như `multi-user.target.wants`) để tự động khởi chạy khi boot; muốn làm cả hai cùng lúc dùng `systemctl enable --now nginx`.",
+      "category": "Processes, Signals & Systemd"
+    },
+    {
+      "id": 22,
+      "difficulty": "intermediate",
+      "question": "Trong một Systemd service unit file, chỉ thị `Restart=on-failure` hoạt động như thế nào?",
+      "options": [
+        "Khởi động lại dịch vụ ngay cả khi admin chủ động chạy `systemctl stop`",
+        "Chỉ khởi động lại dịch vụ nếu máy chủ vừa reboot xong",
+        "Khởi động lại dịch vụ đúng 1 lần duy nhất rồi chuyển sang trạng thái `masked`",
+        "Tự động khởi động lại dịch vụ khi tiến trình thoát với exit code khác 0, bị kill bởi tín hiệu bất thường hoặc timeout"
+      ],
+      "answer": 3,
+      "explanation": "`Restart=on-failure` là lựa chọn chuẩn cho các ứng dụng production: tự hồi phục khi ứng dụng crash/OOM (exit code != 0), nhưng không khởi động lại khi ứng dụng dừng sạch (exit 0) hoặc được admin dừng bằng `systemctl stop`.",
+      "category": "Processes, Signals & Systemd"
+    },
+    {
+      "id": 23,
+      "difficulty": "intermediate",
+      "question": "Lệnh `journalctl` nào dưới đây giúp xem log của riêng dịch vụ `postgresql`, chỉ lọc từ mức `err` trở lên kể từ lần khởi động máy gần nhất?",
+      "options": [
+        "journalctl -u postgresql -p err -b",
+        "journalctl -f postgresql --level=error",
+        "journalctl -s postgresql -e -n 100",
+        "journalctl --unit=postgresql --since=boot --grep=err"
+      ],
+      "answer": 0,
+      "explanation": "`-u` chọn systemd unit, `-p err` lọc mức priority từ error (`3`) trở lên (err, crit, alert, emerg), và `-b` giới hạn trong lần boot hiện tại (current boot).",
+      "category": "Processes, Signals & Systemd"
+    },
+    {
+      "id": 24,
+      "difficulty": "intermediate",
+      "question": "Trong cú pháp crontab `*/15 2-4 * * 1-5 /usr/local/bin/backup.sh`, lịch chạy này được hiểu chính xác như thế nào?",
+      "options": [
+        "Chạy lúc 02:15 và 04:15 từ thứ Hai đến thứ Sáu",
+        "Chạy mỗi 15 giờ một lần vào ngày 2 đến ngày 4 hàng tháng",
+        "Chạy vào phút 15 của mỗi giờ từ thứ Hai đến thứ Năm",
+        "Chạy cứ mỗi 15 phút (phút 00, 15, 30, 45) trong khung giờ từ 02:00 đến 04:45, từ thứ Hai đến thứ Sáu"
+      ],
+      "answer": 3,
+      "explanation": "5 trường cron lần lượt là: `Phút (*/15)` `Giờ (2-4)` `Ngày (*)` `Tháng (*)` `Thứ trong tuần (1-5 = T2 đến T6)`. Do đó lệnh chạy mỗi 15 phút trong các giờ 2, 3, 4 vào các ngày làm việc trong tuần.",
+      "category": "Processes, Signals & Systemd"
+    },
+    {
+      "id": 25,
+      "difficulty": "intermediate",
+      "question": "So với `cron` truyền thống, ưu điểm thực tế nào khiến `systemd timers` ngày càng được ưa chuộng trên server Linux hiện đại?",
+      "options": [
+        "Chỉ `systemd timers` mới chạy được bash script có quyền root",
+        "`systemd timers` thay thế hoàn toàn nhu cầu dùng `anacron` mà không cần bất kỳ unit `.service` đi kèm nào",
+        "`systemd timers` không cần file cấu hình trên đĩa",
+        "Mỗi lần chạy đều được quản lý như một systemd service (có log tập trung trên `journalctl`, giới hạn tài nguyên cgroups và hỗ trợ `Persistent=true` để chạy bù khi server bị tắt)"
+      ],
+      "answer": 3,
+      "explanation": "Mỗi `.timer` kích hoạt một `.service` tương ứng, nhờ đó có sẵn log đầy đủ trong `journalctl`, giới hạn CPU/RAM qua cgroups, tránh chạy chồng lấn và tự chạy bù các job bị lỡ lúc downtime nếu bật `Persistent=true`.",
+      "category": "Processes, Signals & Systemd"
+    },
+    {
+      "id": 26,
+      "difficulty": "advanced",
+      "question": "Giá trị `nice` của tiến trình Linux nằm trong khoảng nào và giá trị nào mang lại độ ưu tiên CPU CAO NHẤT?",
+      "options": [
+        "Từ `0` đến `100`, trong đó `100` có độ ưu tiên cao nhất",
+        "Từ `-20` đến `19`, trong đó `-20` có độ ưu tiên cao nhất",
+        "Từ `-20` đến `19`, trong đó `19` có độ ưu tiên cao nhất",
+        "Từ `1` đến `99`, trong đó `1` có độ ưu tiên cao nhất"
+      ],
+      "answer": 1,
+      "explanation": "Độ \"tử tế\" (niceness) càng thấp (nhỏ nhất là `-20`, chỉ `root`/user có capability `CAP_SYS_NICE` mới đặt được số âm) thì tiến trình càng giành nhiều thời gian CPU hơn; `19` là mức ưu tiên thấp nhất.",
+      "category": "Processes, Signals & Systemd"
+    },
+    {
+      "id": 27,
+      "difficulty": "basic",
+      "question": "Khi chạy `free -h` trên server 16GB RAM, bạn thấy `used: 4.2Gi`, `free: 350Mi`, `buff/cache: 11.4Gi`, `available: 11.2Gi`. Đánh giá nào sau đây là ĐÚNG?",
+      "options": [
+        "Server sắp hết RAM và chuẩn bị kích hoạt OOM Killer",
+        "Server đang bị memory leak nghiêm trọng ở kernel",
+        "Hệ thống hoàn toàn khỏe mạnh vì Linux tận dụng RAM nhàn rỗi làm Page Cache và vẫn còn 11.2Gi sẵn sàng cấp cho ứng dụng",
+        "Cần lập tức chạy `echo 3 > /proc/sys/vm/drop_caches` trong cron mỗi 5 phút"
+      ],
+      "answer": 2,
+      "explanation": "Linux dùng RAM trống làm Page Cache để tăng tốc I/O đĩa và tự động thu hồi tức thì khi ứng dụng cần. Luôn đánh giá RAM còn lại dựa vào cột `available`, không phải `free`.",
+      "category": "Storage, Memory & Performance"
+    },
+    {
+      "id": 28,
+      "difficulty": "intermediate",
+      "question": "Ổ đĩa `/var` vẫn còn 40GB trống theo lệnh `df -h`, nhưng ứng dụng vẫn báo lỗi `No space left on device` khi tạo tệp mới. Bạn nên kiểm tra ngay bằng lệnh nào?",
+      "options": [
+        "df -i",
+        "free -m",
+        "lsblk -f",
+        "du -sh /var"
+      ],
+      "answer": 0,
+      "explanation": "`df -i` kiểm tra mức sử dụng **inode**. Nếu có hàng triệu file nhỏ (như PHP session, mail queue, cache) làm `IUse%` đạt 100%, hệ thống không thể tạo thêm file mới dù vẫn còn nhiều GB data block trống.",
+      "category": "Storage, Memory & Performance"
+    },
+    {
+      "id": 29,
+      "difficulty": "advanced",
+      "question": "Bạn vừa chạy `rm /var/log/app/huge.log` (dung lượng 30GB) để giải phóng ổ đĩa đang đầy 100%, nhưng `df -h` vẫn báo 100% không hề giảm. Nguyên nhân và cách xử lý đúng là gì?",
+      "options": [
+        "Lệnh `rm` chỉ đưa file vào thùng rác; cần chạy `empty-trash`",
+        "Filesystem ext4 cần 15 phút để cập nhật lại bảng dung lượng của `df`",
+        "Một tiến trình vẫn đang giữ file descriptor trỏ tới file đã xóa; tìm bằng `lsof +L1` rồi reload/restart tiến trình đó (hoặc truncate FD trong `/proc/<PID>/fd/`)",
+        "Cần chạy `sync` để ép kernel xóa các block trên đĩa"
+      ],
+      "answer": 2,
+      "explanation": "Trong Linux, inode và data block chỉ được giải phóng khi link count = 0 **và** open file count = 0. Nếu ứng dụng vẫn giữ file mở, `df` vẫn tính dung lượng đó. Dùng `lsof +L1` để tìm PID đang giữ file và restart/reload nó.",
+      "category": "Storage, Memory & Performance"
+    },
+    {
+      "id": 30,
+      "difficulty": "basic",
+      "question": "Khi nghi ngờ một container hoặc dịch vụ Java trên server vừa bị Linux **OOM Killer** chấm dứt đột ngột, lệnh nào giúp xác minh nhanh nhất?",
+      "options": [
+        "dmesg -T | grep -iE 'oom|killed process'",
+        "uptime -p",
+        "lsof -i :8080",
+        "df -Th"
+      ],
+      "answer": 0,
+      "explanation": "OOM Killer thuộc Linux kernel nên luôn ghi sự kiện (`Out of memory: Killed process <PID>`) vào kernel ring buffer — xem nhanh bằng `dmesg -T` hoặc `journalctl -k`.",
+      "category": "Storage, Memory & Performance"
+    },
+    {
+      "id": 31,
+      "difficulty": "advanced",
+      "question": "Để bảo vệ tuyệt đối một tiến trình hệ thống cực kỳ quan trọng (như `sshd` hoặc database chính) không bị Linux OOM Killer chọn giết trước, bạn đặt giá trị `/proc/<PID>/oom_score_adj` thành bao nhiêu?",
+      "options": [
+        "1000",
+        "0",
+        "-1000",
+        "-1"
+      ],
+      "answer": 2,
+      "explanation": "Phạm vi `oom_score_adj` từ `-1000` đến `1000`. Giá trị `-1000` vô hiệu hóa hoàn toàn việc OOM Killer giết tiến trình đó (tương đương chỉ thị `OOMScoreAdjust=-1000` trong systemd unit).",
+      "category": "Storage, Memory & Performance"
+    },
+    {
+      "id": 32,
+      "difficulty": "intermediate",
+      "question": "Trong output của `ps aux`, hai cột `VSZ` và `RSS` khác nhau như thế nào?",
+      "options": [
+        "`VSZ` là bộ nhớ trên Swap, còn `RSS` là bộ nhớ trên Disk",
+        "`VSZ` là tổng không gian địa chỉ ảo đã cấp phát (gồm cả thư viện dùng chung và vùng chưa nạp), còn `RSS` là phần bộ nhớ vật lý (RAM) thực tế đang được tiến trình sử dụng",
+        "`RSS` luôn lớn hơn `VSZ` khi tiến trình sử dụng đa luồng",
+        "`VSZ` đo CPU sử dụng ảo, còn `RSS` đo tốc độ đọc đĩa"
+      ],
+      "answer": 1,
+      "explanation": "`VSZ` (Virtual Set Size) là toàn bộ virtual memory mà tiến trình ánh xạ (thường rất lớn do lazy allocation và shared libraries), còn `RSS` (Resident Set Size) phản ánh lượng RAM vật lý thực sự đang cư trú.",
+      "category": "Storage, Memory & Performance"
+    },
+    {
+      "id": 33,
+      "difficulty": "intermediate",
+      "question": "Tham số kernel `vm.swappiness` (từ 0 đến 200, mặc định 60) điều khiển hành vi nào của Linux?",
+      "options": [
+        "Giới hạn kích thước tối đa của phân vùng Swap",
+        "Tắt hoàn toàn cơ chế Page Cache khi đặt về 0",
+        "Quyết định mức độ ưu tiên của kernel trong việc đẩy anonymous memory ra Swap so với việc thu hồi Page Cache khi cần giải phóng RAM",
+        "Quyết định tốc độ ghi dữ liệu từ RAM xuống SSD theo MB/s"
+      ],
+      "answer": 2,
+      "explanation": "`vm.swappiness` cao khiến kernel sớm đẩy các trang bộ nhớ ít dùng của ứng dụng ra Swap để giữ Page Cache. Trên các node database hoặc Kubernetes, thường đặt `vm.swappiness=1` (hoặc tắt hẳn swap) để tránh độ trễ tăng vọt do swapping.",
+      "category": "Storage, Memory & Performance"
+    },
+    {
+      "id": 34,
+      "difficulty": "basic",
+      "question": "Thứ tự phân cấp đúng từ tầng vật lý đến tầng logic trong **LVM (Logical Volume Manager)** là gì?",
+      "options": [
+        "Logical Volume (LV) -> Volume Group (VG) -> Physical Volume (PV)",
+        "Volume Group (VG) -> Physical Volume (PV) -> Logical Volume (LV)",
+        "Physical Volume (PV) -> Logical Volume (LV) -> Volume Group (VG)",
+        "Physical Volume (PV) -> Volume Group (VG) -> Logical Volume (LV)"
+      ],
+      "answer": 3,
+      "explanation": "Trong LVM, các ổ đĩa/phân vùng vật lý được khởi tạo thành **PV**, gom chung vào bể lưu trữ **VG**, sau đó chia nhỏ linh hoạt thành các **LV** để format filesystem và mount.",
+      "category": "Storage, Memory & Performance"
+    },
+    {
+      "id": 35,
+      "difficulty": "intermediate",
+      "question": "Khi mở rộng một Logical Volume chứa filesystem `ext4` hoặc `xfs` thêm 20GB bằng lệnh `lvextend -r -L +20G /dev/vg0/lv_data`, cờ `-r` (`--resizefs`) có tác dụng gì?",
+      "options": [
+        "Khởi động lại server ngay sau khi mở rộng phân vùng",
+        "Xóa toàn bộ dữ liệu cũ và format lại LV",
+        "Tạo bản snapshot dự phòng trước khi thay đổi kích thước",
+        "Tự động mở rộng luôn lớp filesystem bên trong LV (`resize2fs` hoặc `xfs_growfs`) để hệ điều hành dùng ngay được dung lượng mới"
+      ],
+      "answer": 3,
+      "explanation": "Nếu chỉ chạy `lvextend` mà không có `-r`, dung lượng block device tăng nhưng filesystem bên trong vẫn giữ kích thước cũ. Cờ `-r` tự gọi đúng công cụ (`resize2fs` cho ext4, `xfs_growfs` cho XFS) rất tiện lợi và tránh sai sót.",
+      "category": "Storage, Memory & Performance"
+    },
+    {
+      "id": 36,
+      "difficulty": "intermediate",
+      "question": "Trong tệp `/etc/fstab`, tại sao best practice khuyến nghị sử dụng `UUID=...` thay vì đường dẫn `/dev/sdb1`, và tùy chọn `nofail` dùng để làm gì?",
+      "options": [
+        "`UUID` cố định theo phân vùng tránh đổi tên thiết bị sau khi gắn thêm đĩa/reboot; `nofail` cho phép hệ thống vẫn boot bình thường nếu ổ dữ liệu phụ không sẵn sàng",
+        "`UUID` giúp tăng tốc độ đọc/ghi ổ đĩa lên gấp đôi; `nofail` tắt kiểm tra lỗi CRC trên đĩa",
+        "`UUID` bắt buộc cho phân vùng XFS; `nofail` cho phép mount ở chế độ read-only khi đầy đĩa",
+        "`UUID` giúp mã hóa phân vùng; `nofail` ngăn người dùng chạy `umount`"
+      ],
+      "answer": 0,
+      "explanation": "Tên `/dev/sdX` được kernel cấp động theo thứ tự phát hiện phần cứng nên có thể thay đổi khi gắn/tháo ổ hoặc đổi bus. Dùng `UUID` đảm bảo định danh chính xác, còn `nofail` tránh server rơi vào emergency mode khi một ổ dữ liệu phụ gặp sự cố.",
+      "category": "Storage, Memory & Performance"
+    },
+    {
+      "id": 37,
+      "difficulty": "intermediate",
+      "question": "Khi chạy `iostat -xz 1` để chẩn đoán hiệu năng lưu trữ, hai chỉ số nào phản ánh rõ nhất ổ đĩa đang bị nghẽn và độ trễ I/O tăng cao?",
+      "options": [
+        "`%user` và `%nice`",
+        "`await` (thời gian chờ trung bình mỗi I/O request tính bằng ms) và `aqu-sz` / `%util`",
+        "`rrqm/s` và `wrqm/s` bằng 0",
+        "`r_await` luôn bằng 0ms"
+      ],
+      "answer": 1,
+      "explanation": "`await` cho biết tổng thời gian trung bình (ms) từ lúc I/O request vào hàng đợi đến khi hoàn thành; kết hợp với hàng đợi `aqu-sz` và độ bão hòa `%util` (đặc biệt trên HDD hoặc khi NVMe có `await` tăng vọt) giúp xác định chính xác cổ chai Disk I/O.",
+      "category": "Storage, Memory & Performance"
+    },
+    {
+      "id": 38,
+      "difficulty": "advanced",
+      "question": "Một binary không có source code bị lỗi thoát ngay lúc khởi chạy mà không in thông báo rõ ràng. Lệnh nào giúp bạn theo dõi chính xác các tệp cấu hình mà binary đó đang cố gắng mở (`openat`) và thất bại?",
+      "options": [
+        "vmstat -s ./mybinary",
+        "lsof ./mybinary",
+        "strace -f -e trace=file ./mybinary",
+        "sar -u 1 5 ./mybinary"
+      ],
+      "answer": 2,
+      "explanation": "`strace` chặn và ghi lại mọi system call giữa tiến trình và Linux kernel. Với `-f` (theo cả tiến trình con) và `-e trace=file`, bạn thấy ngay các lời gọi `openat`/`stat` trả về `ENOENT` (không tìm thấy file) hay `EACCES` (thiếu quyền).",
+      "category": "Storage, Memory & Performance"
+    },
+    {
+      "id": 39,
+      "difficulty": "basic",
+      "question": "Trong Bash script chuẩn production, dòng `set -euo pipefail` bật 3 cơ chế an toàn nào?",
+      "options": [
+        "Chạy script song song, bỏ qua cảnh báo và tự động lưu log ra file",
+        "Dừng khi lệnh lỗi (`-e`), báo lỗi khi dùng biến chưa khai báo (`-u`), và trả về lỗi nếu bất kỳ lệnh nào trong pipe thất bại (`-o pipefail`)",
+        "Chạy script với quyền root, ẩn mật khẩu và nén output",
+        "Chặn dùng wildcard `*`, cấm vòng lặp vô hạn và tự thoát sau 60 giây"
+      ],
+      "answer": 1,
+      "explanation": "`set -euo pipefail` giúp script fail-fast thay vì âm thầm chạy tiếp với biến rỗng hoặc lỗi ẩn giữa pipeline (như `curl ... | tar ...`).",
+      "category": "Shell Scripting & Text Processing"
+    },
+    {
+      "id": 40,
+      "difficulty": "intermediate",
+      "question": "Điều gì xảy ra nếu bạn viết `my_cmd 2>&1 > output.log` thay vì `my_cmd > output.log 2>&1`?",
+      "options": [
+        "Cả hai cách viết đều ghi đầy đủ stdout và stderr vào `output.log`",
+        "Chỉ có stderr được ghi vào `output.log`, còn stdout bị vứt bỏ",
+        "Stderr được trỏ vào stdout ban đầu (terminal), sau đó stdout mới bị chuyển vào `output.log` — kết quả là stderr vẫn in ra màn hình",
+        "Bash sẽ báo lỗi cú pháp ngay lập tức và không chạy `my_cmd`"
+      ],
+      "answer": 2,
+      "explanation": "Shell xử lý redirection từ trái sang phải. Trong `2>&1 > output.log`, FD 2 sao chép đích hiện tại của FD 1 (là terminal), sau đó FD 1 mới đổi sang `output.log`. Muốn gộp cả hai vào file phải viết `> output.log 2>&1` (hoặc `&> output.log`).",
+      "category": "Shell Scripting & Text Processing"
+    },
+    {
+      "id": 41,
+      "difficulty": "basic",
+      "question": "Sau khi chạy một lệnh hoặc container, bạn thấy exit code trả về là `137`. Con số này thường ám chỉ điều gì trên Linux?",
+      "options": [
+        "Không tìm thấy lệnh thực thi (Command not found)",
+        "Lỗi sai cú pháp Bash script",
+        "Không có quyền thực thi tệp (Permission denied)",
+        "Tiến trình đã bị chấm dứt bởi tín hiệu `SIGKILL` (`128 + 9`), rất thường gặp khi bị OOM Killer giết"
+      ],
+      "answer": 3,
+      "explanation": "Theo quy ước POSIX/Bash, khi tiến trình chết do tín hiệu số `N`, exit code là `128 + N`. Vì `SIGKILL` có mã `9`, `128 + 9 = 137` — dấu hiệu kinh điển của OOMKilled trong Docker/Kubernetes.",
+      "category": "Shell Scripting & Text Processing"
+    },
+    {
+      "id": 42,
+      "difficulty": "basic",
+      "question": "Tại sao trong Bash bạn nên viết `rm -f \"$FILE_PATH\"` thay vì `rm -f $FILE_PATH` (không có dấu ngoặc kép)?",
+      "options": [
+        "Để tránh lỗi word splitting (tách từ khi tên file có dấu cách) và pathname expansion (bung ký tự `*` thành mọi file trong thư mục)",
+        "Vì Bash không cho phép dùng biến chữ hoa nếu không có dấu ngoặc kép",
+        "Để biến `$FILE_PATH` không bị nội suy (giữ nguyên chuỗi chữ `$FILE_PATH`)",
+        "Để lệnh `rm` chạy nhanh hơn gấp đôi"
+      ],
+      "answer": 0,
+      "explanation": "Dấu ngoặc kép `\"...\"` vẫn cho phép mở rộng giá trị biến nhưng ngăn shell tách chuỗi theo `IFS` (khoảng trắng) và ngăn bung glob `*` / `?` — tránh xóa nhầm tệp cực kỳ nguy hiểm.",
+      "category": "Shell Scripting & Text Processing"
+    },
+    {
+      "id": 43,
+      "difficulty": "intermediate",
+      "question": "Lệnh `find` kết hợp `xargs` nào dưới đây xử lý AN TOÀN các tệp có chứa khoảng trắng hoặc dấu xuống dòng trong tên tệp?",
+      "options": [
+        "find /data -name '*.tmp' | xargs rm -f",
+        "find /data -name '*.tmp' -print0 | xargs -0 rm -f",
+        "find /data -name '*.tmp' | xargs -n 1 rm -f",
+        "find /data -name '*.tmp' -ls | xargs rm -f"
+      ],
+      "answer": 1,
+      "explanation": "`-print0` kết thúc mỗi đường dẫn bằng ký tự null (`\\0`) thay vì xuống dòng, và `xargs -0` tách tham số đúng theo ký tự null — đây là cách duy nhất an toàn tuyệt đối với mọi ký tự đặc biệt trong tên tệp Linux.",
+      "category": "Shell Scripting & Text Processing"
+    },
+    {
+      "id": 44,
+      "difficulty": "intermediate",
+      "question": "Bạn muốn trích xuất địa chỉ IP (cột 1) từ các dòng có mã trạng thái HTTP `502` (cột 9) trong `/var/log/nginx/access.log`. Lệnh `awk` nào là chính xác?",
+      "options": [
+        "awk '$9 == 502 {print $1}' /var/log/nginx/access.log",
+        "awk '{if ($1 == 502) print $9}' /var/log/nginx/access.log",
+        "awk -F: '$9 == 502 {print $1}' /var/log/nginx/access.log",
+        "awk 'grep 502 {print $1}' /var/log/nginx/access.log"
+      ],
+      "answer": 0,
+      "explanation": "Mặc định `awk` tách cột theo khoảng trắng (whitespace), trong đó `$1` là cột đầu tiên (IP client) và `$9` là HTTP status code trong Nginx combined log format. Mẫu `$9 == 502 {print $1}` lọc chính xác dòng thỏa điều kiện và in ra IP.",
+      "category": "Shell Scripting & Text Processing"
+    },
+    {
+      "id": 45,
+      "difficulty": "intermediate",
+      "question": "Lệnh `sed` nào thay thế TẤT CẢ các lần xuất hiện của chuỗi `staging.local` thành `prod.internal` trực tiếp bên trong tệp `config.yaml`?",
+      "options": [
+        "sed 's/staging.local/prod.internal/' config.yaml",
+        "sed -n 's/staging.local/prod.internal/g' config.yaml",
+        "sed -i 's/staging\\.local/prod.internal/g' config.yaml",
+        "sed -r 'r/staging.local/prod.internal/all' config.yaml"
+      ],
+      "answer": 2,
+      "explanation": "Cờ `-i` (in-place) ghi trực tiếp thay đổi vào tệp, cờ `g` thay thế tất cả các lần xuất hiện trên mỗi dòng (không có `g` chỉ thay lần đầu), và thoát dấu chấm `\\.` để khớp chính xác ký tự dấu chấm thay vì bất kỳ ký tự nào trong regex.",
+      "category": "Shell Scripting & Text Processing"
+    },
+    {
+      "id": 46,
+      "difficulty": "intermediate",
+      "question": "Khi dùng `jq` trong pipeline Bash để lấy giá trị chuỗi `token` từ JSON `{\"auth\":{\"token\":\"abc123\"}}` mà KHÔNG bị bọc bởi cặp dấu ngoặc kép `\"abc123\"`, bạn phải thêm cờ nào?",
+      "options": [
+        "jq -c '.auth.token'",
+        "jq -r '.auth.token'",
+        "jq -s '.auth.token'",
+        "jq -e '.auth.token'"
+      ],
+      "answer": 1,
+      "explanation": "Cờ `-r` (`--raw-output`) xuất chuỗi thô trực tiếp ra stdout không kèm dấu ngoặc kép JSON, giúp gán vào biến shell hoặc truyền sang `curl -H \"Authorization: Bearer $TOKEN\"` mà không lỗi.",
+      "category": "Shell Scripting & Text Processing"
+    },
+    {
+      "id": 47,
+      "difficulty": "basic",
+      "question": "Khi dùng `curl` trong CI/CD script để tải file hoặc gọi webhook, tổ hợp cờ `curl -fsSL <url>` có ý nghĩa gì?",
+      "options": [
+        "Bỏ qua chứng chỉ SSL không hợp lệ (`-k`) và chỉ in HTTP headers",
+        "Lưu output thành file nén gzip và chỉ dùng IPv4",
+        "Gửi yêu cầu HTTP POST kèm form data và tự retry vô hạn",
+        "Fail với exit code khác 0 khi gặp HTTP 4xx/5xx (`-f`), ẩn progress bar (`-s`), vẫn hiển thị lỗi nếu fail (`-S`), và tự động đi theo redirect 301/302 (`-L`)"
+      ],
+      "answer": 3,
+      "explanation": "Mặc định `curl` vẫn trả về exit code `0` ngay cả khi server trả HTTP `404` hoặc `500`! Thêm `-f` (`--fail`) kết hợp `-sSL` là best practice bắt buộc để CI/CD phát hiện lỗi tải về và đi theo redirect.",
+      "category": "Shell Scripting & Text Processing"
+    },
+    {
+      "id": 48,
+      "difficulty": "basic",
+      "question": "Lệnh `tar` nào giải nén một tệp lưu trữ `backup.tar.gz` vào thư mục `/restore` đã tồn tại?",
+      "options": [
+        "tar -czf backup.tar.gz /restore",
+        "tar -tvf backup.tar.gz -C /restore",
+        "tar -xzf backup.tar.gz -C /restore",
+        "tar -xjf backup.tar.gz -o /restore"
+      ],
+      "answer": 2,
+      "explanation": "`-x` là extract (giải nén), `-z` dùng bộ giải nén gzip (`.tar.gz`), `-f` chỉ định tên file archive, và `-C /restore` chuyển thư mục đích trước khi bung tệp.",
+      "category": "Shell Scripting & Text Processing"
+    },
+    {
+      "id": 49,
+      "difficulty": "advanced",
+      "question": "Trong Bash, vì sao đoạn code `count=0; cat file.txt | while read -r line; do ((count++)); done; echo $count` lại in ra `0` thay vì tổng số dòng của tệp?",
+      "options": [
+        "Vì toán tử `((count++))` không hỗ trợ tăng biến số nguyên",
+        "Vì mỗi thành phần của pipeline (`|`) chạy trong một subshell riêng biệt, nên thay đổi biến `count` bên trong `while` bị mất khi subshell kết thúc",
+        "Vì `read -r` bỏ qua các dòng không kết thúc bằng dấu chấm phẩy",
+        "Vì biến `count` là từ khóa dành riêng của Bash"
+      ],
+      "answer": 1,
+      "explanation": "Mặc định trong Bash, vế phải của pipe chạy trong subshell con nên không thể sửa biến của shell cha. Cách khắc phục chuẩn là dùng redirection `while read -r line; do ((count++)); done < file.txt` hoặc process substitution `< <(cmd)`.",
+      "category": "Shell Scripting & Text Processing"
+    },
+    {
+      "id": 50,
+      "difficulty": "advanced",
+      "question": "Trong một Bash script dùng `set -e`, làm thế nào để đảm bảo thư mục tạm `TMP_DIR` LUÔN được xóa sạch dù script chạy thành công, gặp lỗi giữa chừng hay bị người dùng nhấn `Ctrl+C`?",
+      "options": [
+        "Đặt lệnh `rm -rf \"$TMP_DIR\"` ở dòng cuối cùng của script",
+        "Dùng lệnh `trap 'rm -rf \"$TMP_DIR\"' EXIT` ngay sau khi tạo thư mục tạm",
+        "Chạy `rm -rf \"$TMP_DIR\"` ở chế độ nền bằng `&`",
+        "Đặt `set +e` ở dòng đầu tiên của script"
+      ],
+      "answer": 1,
+      "explanation": "Cơ chế `trap '...' EXIT` trong Bash đăng ký một handler sẽ luôn được thực thi bất kể script kết thúc theo cách nào (thoát bình thường, dừng do `set -e`, hay bị ngắt bởi `SIGINT`/`SIGTERM`).",
+      "category": "Shell Scripting & Text Processing"
+    },
+    {
+      "id": 51,
+      "difficulty": "basic",
+      "question": "Một mạng con có ký hiệu CIDR là `10.0.10.0/26`. Có bao nhiêu địa chỉ IP khả dụng cho host (usable host IPs) trong subnet này?",
+      "options": [
+        "64",
+        "30",
+        "126",
+        "62"
+      ],
+      "answer": 3,
+      "explanation": "Subnet `/26` có `32 - 26 = 6` bit host -> tổng `2^6 = 64` địa chỉ (`10.0.10.0` đến `10.0.10.63`). Trừ đi 2 địa chỉ Network ID (`.0`) và Broadcast (`.63`) còn **62** IP khả dụng cho host.",
+      "category": "Networking Core (OSI & TCP/IP)"
+    },
+    {
+      "id": 52,
+      "difficulty": "basic",
+      "question": "Địa chỉ IP nào sau đây KHÔNG nằm trong các dải Private IP chuẩn RFC 1918?",
+      "options": [
+        "10.250.1.5",
+        "172.32.0.10",
+        "172.16.254.1",
+        "192.168.100.50"
+      ],
+      "answer": 1,
+      "explanation": "Dải private lớp B theo RFC 1918 là `172.16.0.0/12`, chỉ kéo dài từ `172.16.0.0` đến `172.31.255.255`. Do đó `172.32.0.10` là địa chỉ **Public IP**.",
+      "category": "Networking Core (OSI & TCP/IP)"
+    },
+    {
+      "id": 53,
+      "difficulty": "basic",
+      "question": "Vai trò chính của giao thức **ARP (Address Resolution Protocol)** trong mạng IPv4 cục bộ là gì?",
+      "options": [
+        "Phân giải một địa chỉ IPv4 trong cùng LAN sang địa chỉ MAC (Layer 2) tương ứng",
+        "Phân giải tên miền (domain name) sang địa chỉ IPv4",
+        "Tự động cấp phát địa chỉ IP và Default Gateway cho thiết bị mới",
+        "Định tuyến gói tin giữa các Autonomous Systems trên Internet"
+      ],
+      "answer": 0,
+      "explanation": "Khi host cần gửi frame Ethernet tới một IP nằm trong cùng subnet (hoặc tới Default Gateway), nó dùng ARP broadcast hỏi \"Ai giữ IP X?\" để nhận về địa chỉ MAC tương ứng và lưu vào bảng neighbor (`ip neigh`).",
+      "category": "Networking Core (OSI & TCP/IP)"
+    },
+    {
+      "id": 54,
+      "difficulty": "intermediate",
+      "question": "Bảng định tuyến của một server Linux có 3 route sau: `0.0.0.0/0 via 10.0.0.1`, `10.10.0.0/16 via 10.0.0.2`, và `10.10.5.0/24 via 10.0.0.3`. Gói tin gửi tới `10.10.5.42` sẽ đi qua gateway nào và theo quy tắc gì?",
+      "options": [
+        "`10.0.0.1` vì default route luôn được ưu tiên kiểm tra trước",
+        "`10.0.0.2` vì `/16` bao trùm nhiều địa chỉ hơn `/24`",
+        "Đi luân phiên (round-robin) qua cả 3 gateway",
+        "`10.0.0.3` theo quy tắc **Longest Prefix Match** (`/24` cụ thể hơn `/16` và `/0`)"
+      ],
+      "answer": 3,
+      "explanation": "Bộ định tuyến IP luôn chọn route có **prefix dài nhất (cụ thể nhất)** khớp với IP đích. Ở đây `10.10.5.0/24` khớp 24 bit đầu nên thắng `/16` và `/0`.",
+      "category": "Networking Core (OSI & TCP/IP)"
+    },
+    {
+      "id": 55,
+      "difficulty": "basic",
+      "question": "Trình tự chính xác của quá trình bắt tay 3 bước (**TCP 3-Way Handshake**) để thiết lập kết nối là gì?",
+      "options": [
+        "Client gửi `SYN` -> Server trả `ACK` -> Client gửi `FIN`",
+        "Client gửi `SYN-ACK` -> Server trả `SYN` -> Client gửi `ACK`",
+        "Client gửi `SYN` -> Server trả `SYN-ACK` -> Client gửi `ACK`",
+        "Client gửi `HELLO` -> Server trả `SYN-ACK` -> Client gửi `ESTABLISHED`"
+      ],
+      "answer": 2,
+      "explanation": "TCP 3-Way Handshake đồng bộ hóa số thứ tự (Sequence Numbers) hai chiều qua 3 gói tin: `SYN` (Client) -> `SYN-ACK` (Server) -> `ACK` (Client), sau đó cả hai chuyển sang trạng thái `ESTABLISHED`.",
+      "category": "Networking Core (OSI & TCP/IP)"
+    },
+    {
+      "id": 56,
+      "difficulty": "basic",
+      "question": "Giao thức tầng Transport nào phù hợp nhất cho các ứng dụng như DNS query, WireGuard VPN và HTTP/3 (QUIC) nhờ overhead thấp và không bắt buộc bắt tay trước khi gửi?",
+      "options": [
+        "UDP",
+        "ICMP",
+        "SCTP",
+        "TCP"
+      ],
+      "answer": 0,
+      "explanation": "**UDP** chỉ có header 8 bytes, không cần 3-way handshake hay cơ chế retransmit cứng nhắc ở tầng kernel, giúp giảm độ trễ tối đa cho DNS, VPN tunnel và cho phép QUIC tự triển khai kiểm soát luồng tối ưu hơn.",
+      "category": "Networking Core (OSI & TCP/IP)"
+    },
+    {
+      "id": 57,
+      "difficulty": "intermediate",
+      "question": "Khi chạy `ss -tan` trên một ứng dụng backend Java/Node.js, bạn thấy hàng nghìn kết nối đang kẹt mãi ở trạng thái **`CLOSE_WAIT`** và ứng dụng bắt đầu báo `Too many open files`. Nguyên nhân gốc rễ là gì?",
+      "options": [
+        "Firewall đang chặn các gói `SYN` đến từ client",
+        "Phía client/đối tác đã gửi `FIN` đóng kết nối, nhưng code ứng dụng của bạn quên gọi hàm `close()` trên socket đó (socket/connection leak)",
+        "Giá trị `net.ipv4.tcp_fin_timeout` của kernel đang đặt quá thấp",
+        "Mạng nội bộ bị mất gói tin ở tầng Layer 2"
+      ],
+      "answer": 1,
+      "explanation": "`CLOSE_WAIT` xảy ra ở bên bị động đóng (passive close) sau khi đã nhận `FIN` và gửi `ACK` về cho đối tác, chờ ứng dụng cục bộ gọi `close()` để gửi `FIN` chiều ngược lại. Số lượng `CLOSE_WAIT` tăng không giảm luôn là bug rò rỉ socket trong ứng dụng.",
+      "category": "Networking Core (OSI & TCP/IP)"
+    },
+    {
+      "id": 58,
+      "difficulty": "intermediate",
+      "question": "Ý nghĩa kỹ thuật thực sự của trạng thái **`TIME_WAIT`** (mặc định kéo dài `2*MSL` ~ 60 giây trên Linux) sau khi một bên chủ động đóng kết nối TCP là gì?",
+      "options": [
+        "Cho thấy ứng dụng đang bị treo CPU và không phản hồi",
+        "Chờ hệ thống DNS cập nhật lại bản ghi A của client",
+        "Báo hiệu server đang bị tấn công SYN Flood",
+        "Đảm bảo gói `ACK` cuối cùng tới được đối tác (để truyền lại nếu cần) và ngăn các gói tin cũ đi lạc trên mạng làm hỏng kết nối mới tái sử dụng cùng bộ 4-tuple IP/Port"
+      ],
+      "answer": 3,
+      "explanation": "`TIME_WAIT` là cơ chế an toàn có chủ đích của TCP ở phía chủ động đóng (active close). Nó bảo vệ tính toàn vẹn dữ liệu khỏi các gói tin trễ (delayed duplicates) từ kết nối trước.",
+      "category": "Networking Core (OSI & TCP/IP)"
+    },
+    {
+      "id": 59,
+      "difficulty": "intermediate",
+      "question": "Trên một Load Balancer / Reverse Proxy có lưu lượng cực lớn bị cạn kiệt ephemeral ports do quá nhiều kết nối outbound ở trạng thái `TIME_WAIT`, giải pháp nào sau đây là ĐÚNG và AN TOÀN nhất?",
+      "options": [
+        "Bật `net.ipv4.tcp_tw_recycle = 1` trên Linux kernel mới",
+        "Tắt hoàn toàn TCP Keep-Alive để đóng kết nối nhanh hơn",
+        "Giảm `ulimit -n` xuống 1024 để hạn chế mở kết nối",
+        "Bật HTTP Keep-Alive / connection pooling tới upstream, mở rộng `net.ipv4.ip_local_port_range` và cân nhắc bật `net.ipv4.tcp_tw_reuse = 1`"
+      ],
+      "answer": 3,
+      "explanation": "Connection pooling (HTTP Keep-Alive) tái sử dụng kết nối TCP nên giảm mạnh số kết nối phải đóng/mở mới. Mở rộng dải ephemeral port và dùng `tcp_tw_reuse=1` giúp tối ưu outbound (lưu ý `tcp_tw_recycle` đã bị xóa từ kernel 4.12 vì phá vỡ NAT).",
+      "category": "Networking Core (OSI & TCP/IP)"
+    },
+    {
+      "id": 60,
+      "difficulty": "intermediate",
+      "question": "Sự khác biệt giữa **SNAT (Source NAT)** và **DNAT (Destination NAT)** là gì?",
+      "options": [
+        "SNAT thay đổi IP nguồn (ví dụ máy trong private subnet ra Internet qua NAT Gateway); DNAT thay đổi IP/Port đích (ví dụ Port Forwarding hoặc Kubernetes Service định tuyến vào Pod)",
+        "SNAT chỉ áp dụng cho UDP, còn DNAT chỉ áp dụng cho TCP",
+        "SNAT hoạt động ở Layer 2 (đổi MAC), còn DNAT hoạt động ở Layer 7 (đổi HTTP Host)",
+        "SNAT dùng cho traffic đi vào từ Internet, còn DNAT dùng cho traffic đi ra Internet"
+      ],
+      "answer": 0,
+      "explanation": "SNAT (hoặc Masquerade) viết lại địa chỉ nguồn của gói tin đi ra để gói phản hồi biết đường quay về gateway. DNAT viết lại địa chỉ/cổng đích của gói đi vào để chuyển hướng tới máy chủ thực tế bên trong.",
+      "category": "Networking Core (OSI & TCP/IP)"
+    },
+    {
+      "id": 61,
+      "difficulty": "intermediate",
+      "question": "Dải địa chỉ `169.254.0.0/16` (Link-Local) đặc biệt quen thuộc với DevOps/Cloud Engineer vì lý do nào sau đây?",
+      "options": [
+        "Đây là dải IP dành riêng cho kết nối loopback nội bộ của Linux",
+        "Đây là dải IP không định tuyến ra ngoài subnet, thường được các nhà cung cấp Cloud (AWS, GCP, Azure) sử dụng cho Instance Metadata Service tại `169.254.169.254`",
+        "Đây là dải Public IP miễn phí dành cho môi trường staging",
+        "Đây là dải multicast dành cho giao thức OSPF"
+      ],
+      "answer": 1,
+      "explanation": "`169.254.0.0/16` (RFC 3927) là địa chỉ Link-Local không bao giờ được router chuyển tiếp ra ngoài. AWS/GCP/Azure gắn dịch vụ Metadata (IMDS) tại `169.254.169.254` (cần bảo vệ bằng IMDSv2 chống SSRF).",
+      "category": "Networking Core (OSI & TCP/IP)"
+    },
+    {
+      "id": 62,
+      "difficulty": "advanced",
+      "question": "Sau khi triển khai mạng overlay VXLAN hoặc VPN WireGuard giữa hai cụm server, lệnh `ping` gói nhỏ thành công nhưng các kết nối HTTPS hoặc tải file lớn lại bị treo (hang) ngay sau handshake. Nguyên nhân kinh điển nhất là gì?",
+      "options": [
+        "Sai địa chỉ DNS server trên cả hai đầu",
+        "Chứng chỉ TLS không hỗ trợ chạy qua VPN",
+        "Sự cố **MTU / Path MTU Discovery Blackhole**: gói tin lớn vượt quá MTU thực của tunnel (do cộng thêm header đóng gói) và gói `ICMP Fragmentation Needed` bị firewall chặn",
+        "Cổng TCP 443 bị xung đột với cổng UDP 51820"
+      ],
+      "answer": 2,
+      "explanation": "VXLAN/WireGuard thêm header đóng gói (50-80 bytes) làm MTU bên trong nhỏ hơn 1500. Gói nhỏ (`ping`, `SYN`) lọt qua bình thường nhưng gói dữ liệu đầy MSS bị drop mà sender không biết nếu firewall chặn ICMP type 3 code 4. Cần hạ MTU interface hoặc dùng TCP MSS Clamping.",
+      "category": "Networking Core (OSI & TCP/IP)"
+    },
+    {
+      "id": 63,
+      "difficulty": "advanced",
+      "question": "Trong bảng TCP socket trên server public, bạn thấy hàng chục nghìn kết nối ở trạng thái **`SYN_RECV`**. Đây là dấu hiệu rõ ràng nhất của hiện tượng gì và cơ chế kernel nào giúp giảm thiểu nó?",
+      "options": [
+        "Dấu hiệu tấn công **SYN Flood** (hoặc backlog đầy); cơ chế **`net.ipv4.tcp_syncookies = 1`** giúp chống tràn hàng đợi SYN backlog",
+        "Dấu hiệu ứng dụng quên đóng kết nối database; khắc phục bằng tăng `vm.swappiness`",
+        "Dấu hiệu lỗi DNS resolver; khắc phục bằng đổi sang `8.8.8.8`",
+        "Dấu hiệu ổ đĩa đầy; khắc phục bằng xóa `/var/log`"
+      ],
+      "answer": 0,
+      "explanation": "Trong tấn công SYN Flood, kẻ tấn công gửi ồ ạt gói `SYN` giả mạo IP nguồn và không bao giờ trả lời `ACK`, làm đầy SYN backlog queue với trạng thái `SYN_RECV`. Bật `tcp_syncookies=1` cho phép kernel không cấp phát state trước khi nhận `ACK` hợp lệ.",
+      "category": "Networking Core (OSI & TCP/IP)"
+    },
+    {
+      "id": 64,
+      "difficulty": "advanced",
+      "question": "Một server Linux có 2 card mạng đang được dùng làm router/NAT gateway cho mạng container, nhưng các gói tin từ interface `eth1` không bao giờ được chuyển tiếp sang `eth0` dù bảng định tuyến đã đúng. Tham số sysctl nào gần như chắc chắn đang bị tắt (`0`)?",
+      "options": [
+        "net.ipv4.icmp_echo_ignore_all",
+        "net.core.somaxconn",
+        "net.ipv4.tcp_keepalive_time",
+        "net.ipv4.ip_forward"
+      ],
+      "answer": 3,
+      "explanation": "Mặc định Linux tắt tính năng chuyển tiếp gói tin giữa các interface (`net.ipv4.ip_forward = 0`) vì lý do bảo mật. Bắt buộc phải bật `net.ipv4.ip_forward = 1` cho router, NAT gateway, VPN server hoặc Kubernetes node.",
+      "category": "Networking Core (OSI & TCP/IP)"
+    },
+    {
+      "id": 65,
+      "difficulty": "basic",
+      "question": "Tại sao theo chuẩn DNS (RFC 1034), bạn KHÔNG ĐƯỢC phép tạo bản ghi **`CNAME`** tại đỉnh tên miền (zone apex, ví dụ `example.com`) cùng với các bản ghi `NS` và `SOA`?",
+      "options": [
+        "Vì bản ghi `CNAME` chỉ hỗ trợ IPv6",
+        "Vì một tên miền đã có `CNAME` không được tồn tại cùng bất kỳ bản ghi nào khác (trong khi zone apex bắt buộc phải có `SOA` và `NS`)",
+        "Vì `CNAME` không cho phép đặt giá trị TTL",
+        "Vì các trình duyệt hiện đại chặn `CNAME` khi dùng HTTPS"
+      ],
+      "answer": 1,
+      "explanation": "Chuẩn DNS cấm `CNAME` đồng tồn tại với bất kỳ loại bản ghi nào khác ở cùng một node tên miền, mà zone apex luôn cần `NS`, `SOA` (và thường cả `MX`). Vì thế các nhà cung cấp DNS cung cấp giải pháp mở rộng như `ALIAS` (Route 53), `ANAME` hoặc CNAME Flattening (Cloudflare).",
+      "category": "DNS, HTTP/HTTPS & TLS/SSL"
+    },
+    {
+      "id": 66,
+      "difficulty": "basic",
+      "question": "Bản ghi DNS nào cho phép hệ thống Service Discovery (như Kubernetes hoặc Consul) trả về đồng thời cả **hostname đích và số cổng (port)** của dịch vụ?",
+      "options": [
+        "TXT",
+        "A",
+        "SRV",
+        "PTR"
+      ],
+      "answer": 2,
+      "explanation": "Bản ghi **`SRV` (Service Record)** chứa 4 trường: Priority, Weight, **Port** và Target hostname (ví dụ `_http._tcp.my-svc.default.svc.cluster.local`), giúp client biết chính xác cả máy chủ lẫn cổng dịch vụ.",
+      "category": "DNS, HTTP/HTTPS & TLS/SSL"
+    },
+    {
+      "id": 67,
+      "difficulty": "intermediate",
+      "question": "Bạn sắp thực hiện migration chuyển IP của bản ghi `A` cho `api.example.com` (hiện đang có `TTL = 86400` giây = 24 giờ) sang server mới và muốn giảm tối đa thời gian chuyển đổi. Bạn cần làm gì TRƯỚC ngày cutover?",
+      "options": [
+        "Hạ TTL xuống mức thấp (ví dụ `60` giây) trước thời điểm cutover ít nhất 24 giờ để mọi DNS cache cũ hết hạn",
+        "Hạ TTL xuống `60` giây ngay tại thời điểm đổi sang IP mới",
+        "Tăng TTL lên `172800` giây để các resolver đồng bộ nhanh hơn",
+        "Xóa hoàn toàn bản ghi `NS` cũ trước 1 giờ"
+      ],
+      "answer": 0,
+      "explanation": "Các Recursive Resolver đã cache bản ghi cũ với TTL 24 giờ sẽ không hỏi lại Authoritative server cho đến khi TTL cũ hết hạn. Do đó phải hạ TTL xuống thấp từ trước ít nhất một chu kỳ TTL cũ.",
+      "category": "DNS, HTTP/HTTPS & TLS/SSL"
+    },
+    {
+      "id": 68,
+      "difficulty": "basic",
+      "question": "Sự khác biệt chính xác giữa mã trạng thái HTTP **`401 Unauthorized`** và **`403 Forbidden`** là gì?",
+      "options": [
+        "`401` là lỗi của server backend, còn `403` là lỗi của proxy",
+        "`401` dùng cho giao thức HTTP, còn `403` chỉ dùng cho HTTPS",
+        "`403` xảy ra khi vượt quá rate limit, còn `401` khi URL không tồn tại",
+        "`401` nghĩa là client chưa được xác thực danh tính (thiếu/sai token hoặc credentials); `403` nghĩa là đã xác thực nhưng không có đủ quyền truy cập tài nguyên đó"
+      ],
+      "answer": 3,
+      "explanation": "Dù tên gọi lịch sử hơi dễ nhầm, `401` biểu thị **Unauthenticated** (cần đăng nhập/cung cấp credentials hợp lệ), còn `403` biểu thị **Unauthorized/Forbidden** (server biết bạn là ai nhưng từ chối quyền truy cập).",
+      "category": "DNS, HTTP/HTTPS & TLS/SSL"
+    },
+    {
+      "id": 69,
+      "difficulty": "intermediate",
+      "question": "Trong kiến trúc Nginx/Ingress đứng trước ứng dụng backend, hai mã lỗi **`502 Bad Gateway`** và **`504 Gateway Timeout`** giúp bạn khoanh vùng nguyên nhân khác nhau như thế nào?",
+      "options": [
+        "`502` nghĩa là backend trả về phản hồi không hợp lệ/đóng kết nối đột ngột/chết (TCP RST); `504` nghĩa là kết nối được tới backend nhưng backend xử lý quá chậm vượt ngưỡng `proxy_read_timeout`",
+        "`502` là lỗi DNS của client; `504` là lỗi chứng chỉ TLS hết hạn",
+        "`502` xảy ra khi database bị slow query; `504` xảy ra khi ứng dụng backend chưa khởi chạy",
+        "Hai mã lỗi này hoàn toàn giống nhau và được Nginx sinh ngẫu nhiên"
+      ],
+      "answer": 0,
+      "explanation": "`502` cho thấy tầng proxy nhận được lỗi kết nối hoặc phản hồi hỏng từ upstream (app crash, OOM, sai port). `504` cho thấy upstream vẫn sống và nhận request nhưng không trả dữ liệu kịp trong khoảng timeout.",
+      "category": "DNS, HTTP/HTTPS & TLS/SSL"
+    },
+    {
+      "id": 70,
+      "difficulty": "intermediate",
+      "question": "Tại sao **HTTP/3 (QUIC)** khắc phục được triệt để vấn đề **Head-of-Line (HoL) Blocking** mà **HTTP/2** vẫn còn gặp phải trên mạng di động có tỷ lệ mất gói cao?",
+      "options": [
+        "Vì HTTP/3 tắt hoàn toàn mã hóa TLS để truyền gói nhanh hơn",
+        "Vì HTTP/2 vẫn chạy trên một kết nối TCP duy nhất nên mất 1 gói TCP sẽ chặn mọi stream chờ truyền lại; còn HTTP/3 chạy trên UDP với các stream QUIC độc lập nhau",
+        "Vì HTTP/3 mở đồng thời 100 kết nối TCP song song cho mỗi tab trình duyệt",
+        "Vì HTTP/3 bỏ qua bước phân giải DNS"
+      ],
+      "answer": 1,
+      "explanation": "HTTP/2 giải quyết HoL Blocking ở tầng HTTP bằng multiplexing, nhưng TCP buộc giao dữ liệu theo đúng thứ tự byte nên 1 gói TCP bị mất sẽ làm khựng toàn bộ các stream HTTP/2 khác. QUIC trên UDP tách biệt từng stream nên mất gói ở stream A không chặn stream B.",
+      "category": "DNS, HTTP/HTTPS & TLS/SSL"
+    },
+    {
+      "id": 71,
+      "difficulty": "basic",
+      "question": "Trong phương thức HTTP, cặp phương thức nào được định nghĩa là **Idempotent** (gọi lặp lại nhiều lần với cùng tham số tạo ra trạng thái tài nguyên giống như gọi 1 lần)?",
+      "options": [
+        "`POST` và `CONNECT`",
+        "`GET` và `POST`",
+        "`PUT` và `DELETE` (cùng với `GET`, `HEAD`)",
+        "Chỉ duy nhất phương thức `POST`"
+      ],
+      "answer": 2,
+      "explanation": "`GET`, `HEAD`, `PUT`, `DELETE` đều có tính idempotent (ví dụ `PUT /users/5` cập nhật cùng một dữ liệu 1 lần hay 3 lần đều cho cùng kết quả cuối). `POST` **không** idempotent vì gọi nhiều lần thường tạo ra nhiều bản ghi trùng lặp.",
+      "category": "DNS, HTTP/HTTPS & TLS/SSL"
+    },
+    {
+      "id": 72,
+      "difficulty": "intermediate",
+      "question": "Trong một kết nối HTTPS (TLS), tại sao hai bên dùng **mã hóa bất đối xứng (asymmetric)** ở giai đoạn Handshake rồi lại chuyển sang **mã hóa đối xứng (symmetric)** để truyền dữ liệu ứng dụng?",
+      "options": [
+        "Vì mã hóa đối xứng không thể bảo vệ dữ liệu lớn hơn 1MB",
+        "Vì mã hóa bất đối xứng giúp xác thực danh tính và trao đổi khóa bí mật an toàn qua mạng công cộng, còn mã hóa đối xứng (AES-GCM/ChaCha20) nhanh hơn hàng trăm đến hàng nghìn lần cho truyền dữ liệu lớn",
+        "Vì chứng chỉ X.509 chỉ hỗ trợ thuật toán đối xứng",
+        "Vì trình duyệt web không hỗ trợ giải mã dữ liệu bằng mã hóa đối xứng"
+      ],
+      "answer": 1,
+      "explanation": "Kết hợp này tận dụng thế mạnh của cả hai: bất đối xứng (RSA/ECDHE) giải quyết bài toán trao đổi khóa và xác thực danh tính mà không cần chia sẻ mật khẩu trước, còn đối xứng xử lý bulk data tốc độ cao với chi phí CPU cực thấp.",
+      "category": "DNS, HTTP/HTTPS & TLS/SSL"
+    },
+    {
+      "id": 73,
+      "difficulty": "intermediate",
+      "question": "Cơ chế **SNI (Server Name Indication)** trong TLS giải quyết bài toán thực tế nào trên Web Server / Kubernetes Ingress?",
+      "options": [
+        "Tự động gia hạn chứng chỉ Let's Encrypt mỗi 90 ngày",
+        "Mã hóa địa chỉ IP nguồn của client trước khi tới Load Balancer",
+        "Cho phép client gửi tên miền đích ngay trong gói `ClientHello` để một địa chỉ IP duy nhất có thể phục vụ nhiều chứng chỉ TLS cho nhiều domain khác nhau",
+        "Nén phần body HTTP để giảm băng thông truyền tải"
+      ],
+      "answer": 2,
+      "explanation": "TLS handshake diễn ra **trước** khi HTTP `Host` header được gửi đi. Nhờ SNI nằm trong bản tin `ClientHello`, Nginx/Envoy/Ingress biết ngay client muốn truy cập `a.example.com` hay `b.example.com` để chọn đúng chứng chỉ X.509 trả về.",
+      "category": "DNS, HTTP/HTTPS & TLS/SSL"
+    },
+    {
+      "id": 74,
+      "difficulty": "intermediate",
+      "question": "Khi nào bạn BẮT BUỘC phải sử dụng phương thức xác minh **`DNS-01`** thay vì **`HTTP-01`** khi xin cấp chứng chỉ TLS tự động từ **Let's Encrypt (ACME)**?",
+      "options": [
+        "Khi bạn muốn cấp **Wildcard Certificate** (ví dụ `*.example.com`) hoặc máy chủ nằm hoàn toàn trong mạng nội bộ không mở cổng 80 ra Internet",
+        "Khi trang web chạy trên Nginx thay vì Apache",
+        "Khi bạn muốn thời hạn chứng chỉ kéo dài 5 năm thay vì 90 ngày",
+        "Khi tên miền sử dụng bản ghi IPv4 thay vì IPv6"
+      ],
+      "answer": 0,
+      "explanation": "Let's Encrypt chỉ chấp nhận `DNS-01` (tạo bản ghi `TXT` tại `_acme-challenge.<domain>`) cho Wildcard Certificate và cho các dịch vụ nội bộ không thể expose HTTP port 80 ra public Internet.",
+      "category": "DNS, HTTP/HTTPS & TLS/SSL"
+    },
+    {
+      "id": 75,
+      "difficulty": "advanced",
+      "question": "Trong kiến trúc Zero Trust / Service Mesh (như Istio, Linkerd), **mTLS (Mutual TLS)** khác với TLS thông thường trên web công cộng ở điểm cốt lõi nào?",
+      "options": [
+        "mTLS sử dụng hai lớp mã hóa AES lồng nhau nhưng không cần chứng chỉ",
+        "mTLS chạy trên giao thức ICMP thay vì TCP",
+        "mTLS tắt bước xác thực CA để tăng tốc giao tiếp nội bộ",
+        "Cả server LẪN client đều phải xuất trình chứng chỉ X.509 hợp lệ và xác thực danh tính lẫn nhau trong quá trình handshake"
+      ],
+      "answer": 3,
+      "explanation": "TLS chuẩn trên web chỉ xác thực 1 chiều (client kiểm tra chứng chỉ của server). Trong **mTLS**, server cũng yêu cầu và xác minh chứng chỉ của client, đảm bảo chỉ các microservice được ủy quyền mới có thể gọi nhau.",
+      "category": "DNS, HTTP/HTTPS & TLS/SSL"
+    },
+    {
+      "id": 76,
+      "difficulty": "advanced",
+      "question": "Trình duyệt Chrome mở trang `https://shop.example.com` bình thường (nhờ cơ chế AIA fetching), nhưng ứng dụng backend Go/`curl` gọi tới lại báo `unable to verify the first certificate`. Nguyên nhân cấu hình TLS phổ biến nhất trên server là gì?",
+      "options": [
+        "Server chỉ cấu hình mỗi leaf certificate mà quên đính kèm **Intermediate CA certificate** trong chuỗi `fullchain.pem`",
+        "Server đang bật TLS 1.3 mà `curl` không hỗ trợ",
+        "Khóa bí mật của server được đặt tên là `privkey.pem`",
+        "Domain thiếu bản ghi `MX`"
+      ],
+      "answer": 0,
+      "explanation": "Nhiều trình duyệt tự tải Intermediate CA qua URL AIA nếu server quên gửi kèm, nhưng `curl`, Go, Python và hầu hết HTTP client thì không — chúng đòi hỏi server trả đầy đủ chuỗi chứng chỉ (`leaf + intermediate`, tức `fullchain.pem`).",
+      "category": "DNS, HTTP/HTTPS & TLS/SSL"
+    },
+    {
+      "id": 77,
+      "difficulty": "advanced",
+      "question": "Trong Linux, tệp `/etc/nsswitch.conf` có dòng `hosts: files dns`. Thứ tự này ảnh hưởng thế nào đến quá trình phân giải tên miền của ứng dụng?",
+      "options": [
+        "Hệ thống hỏi DNS server trong `/etc/resolv.conf` trước rồi mới kiểm tra `/etc/hosts`",
+        "Hệ thống luôn bỏ qua `/etc/hosts` nếu đã cấu hình DNS server",
+        "Hệ thống ưu tiên tra cứu trong tệp cục bộ `/etc/hosts` trước; nếu không tìm thấy mới gửi truy vấn tới DNS server cấu hình trong `/etc/resolv.conf`",
+        "Hệ thống chỉ cho phép phân giải tên miền kết thúc bằng `.local`"
+      ],
+      "answer": 2,
+      "explanation": "`files` đại diện cho `/etc/hosts` và `dns` đại diện cho DNS resolver (`/etc/resolv.conf`). Thứ tự `files dns` khiến mục nhập trong `/etc/hosts` luôn ghi đè kết quả DNS (lưu ý `dig`/`nslookup` hỏi thẳng DNS nên bỏ qua `/etc/hosts`, còn `getent hosts` tuân theo `nsswitch.conf`).",
+      "category": "DNS, HTTP/HTTPS & TLS/SSL"
+    },
+    {
+      "id": 78,
+      "difficulty": "intermediate",
+      "question": "Bạn đã copy đúng public key vào `~/.ssh/authorized_keys` trên server Linux, nhưng SSH vẫn bỏ qua key và hỏi mật khẩu. Kiểm tra `ls -la ~/.ssh` thấy quyền là `drwxrwxrwx` (`777`). Vì sao `sshd` từ chối đăng nhập bằng key?",
+      "options": [
+        "Vì `sshd` mặc định bật `StrictModes yes`, từ chối sử dụng `~/.ssh` hoặc `authorized_keys` nếu group/others có quyền ghi (cần đặt `chmod 700 ~/.ssh` và `chmod 600 ~/.ssh/authorized_keys`)",
+        "Vì khóa SSH bắt buộc phải đặt trong thư mục `/etc/ssh/keys`",
+        "Vì `authorized_keys` phải có quyền thực thi `755`",
+        "Vì người dùng chưa chạy `chmod 777` cho private key trên máy client"
+      ],
+      "answer": 0,
+      "explanation": "Nếu người dùng khác có quyền ghi vào `~/.ssh` hoặc `authorized_keys`, họ có thể tự chèn public key của mình để chiếm tài khoản. `StrictModes yes` của `sshd` bảo vệ bằng cách yêu cầu quyền chặt `700` cho `~/.ssh` và `600` cho `authorized_keys`.",
+      "category": "Linux Network Security & SSH"
+    },
+    {
+      "id": 79,
+      "difficulty": "basic",
+      "question": "Thuật toán khóa SSH nào hiện được khuyến nghị làm tiêu chuẩn mặc định nhờ khóa ngắn, tốc độ ký/xác minh cực nhanh và độ an toàn mật mã cao hơn RSA 2048?",
+      "options": [
+        "DSA",
+        "MD5",
+        "RSA 1024",
+        "Ed25519"
+      ],
+      "answer": 3,
+      "explanation": "**Ed25519** (`ssh-keygen -t ed25519`) dựa trên mật mã đường cong elliptic hiện đại, an toàn hơn RSA 2048, miễn nhiễm nhiều lỗi triển khai và sinh khóa cực gọn nhẹ (DSA đã bị OpenSSH khai tử hoàn toàn).",
+      "category": "Linux Network Security & SSH"
+    },
+    {
+      "id": 80,
+      "difficulty": "intermediate",
+      "question": "Database PostgreSQL chạy ở `10.0.2.25:5432` trong private subnet mà máy laptop bạn không truy cập trực tiếp được, nhưng máy `bastion` thì kết nối được. Lệnh SSH Tunneling nào giúp bạn kết nối DB từ công cụ trên laptop qua `localhost:15432`?",
+      "options": [
+        "ssh -N -R 15432:10.0.2.25:5432 bastion",
+        "ssh -N -D 15432:10.0.2.25:5432 bastion",
+        "ssh -N -L 15432:10.0.2.25:5432 bastion",
+        "ssh -J 10.0.2.25:5432 bastion"
+      ],
+      "answer": 2,
+      "explanation": "**Local Port Forwarding (`-L local_port:target_host:target_port`)** mở cổng `15432` trên laptop của bạn và chuyển tiếp lưu lượng qua đường hầm SSH tới `bastion`, từ đó `bastion` kết nối vào `10.0.2.25:5432`. Cờ `-N` chỉ mở tunnel không chạy shell.",
+      "category": "Linux Network Security & SSH"
+    },
+    {
+      "id": 81,
+      "difficulty": "intermediate",
+      "question": "Bạn đang phát triển một webhook chạy ở `localhost:3000` trên máy cá nhân và muốn mở tạm cổng `8080` trên server public `dev-gw` để đẩy traffic từ server đó ngược về máy cá nhân của bạn. Bạn dùng cờ SSH nào?",
+      "options": [
+        "ssh -N -R 8080:localhost:3000 dev-gw",
+        "ssh -N -L 8080:localhost:3000 dev-gw",
+        "ssh -N -D 8080 dev-gw",
+        "ssh -X dev-gw -p 3000"
+      ],
+      "answer": 0,
+      "explanation": "**Remote Port Forwarding (`-R remote_port:local_host:local_port`)** lắng nghe ở cổng `8080` trên server từ xa `dev-gw` và chuyển ngược lưu lượng về `localhost:3000` trên máy local của bạn (lưu ý cần `GatewayPorts clientspecified` nếu muốn bind `0.0.0.0:8080`).",
+      "category": "Linux Network Security & SSH"
+    },
+    {
+      "id": 82,
+      "difficulty": "intermediate",
+      "question": "Tùy chọn `ssh -D 1080 bastion` tạo ra loại kết nối gì?",
+      "options": [
+        "Tắt xác thực khóa công khai khi kết nối tới `bastion`",
+        "Tạo một VPN Layer 2 (TAP) trên cổng 1080",
+        "Xóa cổng 1080 khỏi tường lửa trên `bastion`",
+        "Tạo một **Dynamic SOCKS5 Proxy** trên `localhost:1080`, cho phép trình duyệt hoặc `curl --socks5` định tuyến linh hoạt tới nhiều host/port bên trong mạng nội bộ"
+      ],
+      "answer": 3,
+      "explanation": "Khác với `-L` cố định 1 host:port đích, `-D 1080` biến SSH client thành SOCKS5 proxy cục bộ để bạn truy cập nhiều dashboard/dịch vụ nội bộ qua cùng một tunnel.",
+      "category": "Linux Network Security & SSH"
+    },
+    {
+      "id": 83,
+      "difficulty": "intermediate",
+      "question": "Tại sao kết nối qua Bastion Host bằng **`ProxyJump` (`ssh -J bastion target`)** lại an toàn hơn hẳn so với SSH Agent Forwarding (`ssh -A bastion`)?",
+      "options": [
+        "Vì `ProxyJump` không cần dùng khóa SSH ở máy đích",
+        "Vì với `ProxyJump`, kết nối SSH tới `target` được mã hóa end-to-end từ máy bạn xuyên qua `bastion`, và **không** expose `SSH_AUTH_SOCK` lên `bastion` (tránh bị root trên bastion lợi dụng ký xác thực)",
+        "Vì `ProxyJump` tự động thay đổi địa chỉ IP của máy đích",
+        "Vì `Agent Forwarding` không hoạt động trên Linux"
+      ],
+      "answer": 1,
+      "explanation": "Với `-A` (Agent Forwarding), bất kỳ ai có quyền root trên Bastion bị xâm nhập đều có thể dùng socket `SSH_AUTH_SOCK` đang forward của bạn để đăng nhập vào mọi server khác. `ProxyJump` chỉ mượn kênh TCP qua Bastion, hoàn toàn không lộ agent hay dữ liệu.",
+      "category": "Linux Network Security & SSH"
+    },
+    {
+      "id": 84,
+      "difficulty": "basic",
+      "question": "Trước khi chạy `sudo systemctl reload sshd` sau khi chỉnh sửa `/etc/ssh/sshd_config` trên một server production từ xa, thao tác bắt buộc để tránh tự khóa mình khỏi server là gì?",
+      "options": [
+        "Chạy `sudo sshd -t` để kiểm tra cú pháp cấu hình, giữ nguyên phiên SSH hiện tại mở và mở một terminal mới để kiểm chứng đăng nhập thành công",
+        "Thoát phiên SSH hiện tại ngay lập tức rồi chạy `reboot`",
+        "Chạy `chmod 777 /etc/ssh/sshd_config`",
+        "Tắt tạm thời `iptables` rồi xóa file `~/.ssh/known_hosts`"
+      ],
+      "answer": 0,
+      "explanation": "`sshd -t` kiểm tra lỗi cú pháp trước khi reload. Giữ phiên SSH cũ đang mở giúp bạn vẫn còn quyền khôi phục config nếu phiên test ở terminal thứ hai gặp lỗi đăng nhập.",
+      "category": "Linux Network Security & SSH"
+    },
+    {
+      "id": 85,
+      "difficulty": "basic",
+      "question": "Trong bảng `filter` mặc định của **`iptables`**, gói tin mạng đi từ Internet vào một container hoặc mạng con phía sau máy Linux (khi máy Linux đóng vai trò router) sẽ đi qua chuỗi (chain) nào?",
+      "options": [
+        "INPUT",
+        "OUTPUT",
+        "FORWARD",
+        "POSTROUTING"
+      ],
+      "answer": 2,
+      "explanation": "`INPUT` chỉ xử lý gói tin có đích đến là chính host cục bộ; `OUTPUT` cho gói sinh ra từ host cục bộ; còn gói tin đi **xuyên qua** host tới đích khác (router, Docker bridge container) đi qua chuỗi **`FORWARD`**.",
+      "category": "Linux Network Security & SSH"
+    },
+    {
+      "id": 86,
+      "difficulty": "intermediate",
+      "question": "So với `iptables` truyền thống, ưu điểm kiến trúc nổi bật của **`nftables`** trên các bản phân phối Linux hiện đại là gì?",
+      "options": [
+        "`nftables` chạy hoàn toàn ở user space nên không cần Linux kernel",
+        "`nftables` hợp nhất `iptables`/`ip6tables`/`arptables`/`ebtables` vào một framework duy nhất (bảng `inet` cho cả IPv4 & IPv6), hỗ trợ cập nhật rule nguyên tử (atomic) và dùng Set/Map giúp hiệu năng cao hơn",
+        "`nftables` tự động quét virus trong payload HTTP",
+        "`nftables` không hỗ trợ stateful firewall (`conntrack`)"
+      ],
+      "answer": 1,
+      "explanation": "`nftables` khắc phục nhược điểm của `iptables` (nhiều binary tách rời, nạp rule không nguyên tử, duyệt rule tuyến tính chậm) bằng bộ máy bytecode tối ưu, hỗ trợ bảng `inet` song song IPv4/IPv6 và tra cứu O(1)/O(log N) qua Sets/Maps.",
+      "category": "Linux Network Security & SSH"
+    },
+    {
+      "id": 87,
+      "difficulty": "basic",
+      "question": "Công cụ **Fail2ban** bảo vệ máy chủ Linux (ví dụ chống tấn công brute-force SSH) bằng cơ chế hoạt động nào?",
+      "options": [
+        "Thay thế hoàn toàn SSH daemon bằng một giao thức mã hóa mới",
+        "Liên tục theo dõi log đăng nhập (`auth.log`/`journald`), phát hiện IP đăng nhập sai vượt ngưỡng `maxretry` trong khoảng `findtime` rồi tự động thêm rule firewall chặn IP đó trong thời gian `bantime`",
+        "Chặn toàn bộ lưu lượng UDP ra khỏi máy chủ",
+        "Tự động đổi mật khẩu của user `root` sau mỗi 5 phút"
+      ],
+      "answer": 1,
+      "explanation": "Fail2ban là IPS nhẹ hoạt động bằng cách phân tích mẫu regex trong log dịch vụ (SSH, Nginx, Postfix...) và tự động gọi action tường lửa (`nftables`/`iptables`/`ufw`) để ban tạm thời hoặc vĩnh viễn các IP tấn công.",
+      "category": "Linux Network Security & SSH"
+    },
+    {
+      "id": 88,
+      "difficulty": "advanced",
+      "question": "Bạn bật `ufw` với policy mặc định `deny incoming` (chỉ mở cổng 22), nhưng khi chạy `docker run -p 6379:6379 redis`, các máy từ Internet vẫn truy cập được vào Redis cổng 6379. Nguyên nhân là gì và cách phòng tránh nhanh nhất?",
+      "options": [
+        "Vì UFW không hỗ trợ chặn các cổng lớn hơn 1024",
+        "Vì Redis tự động tắt dịch vụ `ufw` khi khởi chạy",
+        "Vì Docker tự chèn rule `DNAT` và `ACCEPT` vào chain `FORWARD` (`DOCKER`) của Netfilter, bỏ qua chain `INPUT` mà UFW quản lý; hãy bind `-p 127.0.0.1:6379:6379` hoặc thêm rule lọc ở chuỗi `DOCKER-USER`",
+        "Vì cổng 6379 sử dụng giao thức UDP nên UFW bỏ qua"
+      ],
+      "answer": 2,
+      "explanation": "Đây là \"bẫy\" bảo mật production cực kỳ phổ biến! Traffic vào container được DNAT ở `PREROUTING` rồi đi qua `FORWARD` chứ không qua `INPUT` của UFW. Luôn bind `127.0.0.1:<port>:<port>` cho dịch vụ nội bộ và khóa thêm ở Cloud Security Group / `DOCKER-USER`.",
+      "category": "Linux Network Security & SSH"
+    },
+    {
+      "id": 89,
+      "difficulty": "basic",
+      "question": "Lệnh hiện đại thuộc bộ `iproute2` nào thay thế cho `netstat -tulnp` để liệt kê nhanh tất cả các cổng TCP/UDP đang ở trạng thái LISTEN cùng tên tiến trình và PID?",
+      "options": [
+        "ip addr show",
+        "ss -tulnp",
+        "dig +short",
+        "mtr -r"
+      ],
+      "answer": 1,
+      "explanation": "`ss` (Socket Statistics) giao tiếp trực tiếp với kernel qua Netlink nhanh hơn `netstat` (đọc `/proc/net/tcp`). Các cờ: `-t` (TCP), `-u` (UDP), `-l` (Listening), `-n` (số port/IP không resolve DNS), `-p` (hiển thị process/PID — cần `sudo`).",
+      "category": "Network Troubleshooting Toolkit"
+    },
+    {
+      "id": 90,
+      "difficulty": "basic",
+      "question": "Ứng dụng Node.js chạy trên server `10.0.1.20` đang hoạt động bình thường khi gọi `curl http://localhost:3000` ngay trên server đó, nhưng gọi từ máy khác tới `http://10.0.1.20:3000` luôn bị **`Connection refused`** (dù không có firewall chặn). Khi chạy `ss -tulnp`, bạn rất có thể sẽ thấy cột `Local Address:Port` hiển thị gì?",
+      "options": [
+        "`0.0.0.0:3000`",
+        "`*:3000`",
+        "`127.0.0.1:3000` (chỉ lắng nghe trên loopback interface, không nhận kết nối từ mạng ngoài)",
+        "`10.0.1.20:3000`"
+      ],
+      "answer": 2,
+      "explanation": "Khi ứng dụng bind vào `127.0.0.1:3000` thay vì `0.0.0.0:3000` (hoặc `10.0.1.20:3000`), mọi gói `SYN` đến từ card mạng ngoài đều bị kernel từ chối ngay bằng `TCP RST` (`Connection refused`).",
+      "category": "Network Troubleshooting Toolkit"
+    },
+    {
+      "id": 91,
+      "difficulty": "basic",
+      "question": "Khi kiểm tra kết nối TCP tới một cổng bằng `nc -zv -w 3 10.0.2.25 5432`, sự khác biệt giữa hai kết quả **`Connection refused`** và **`Operation timed out`** cho biết điều gì?",
+      "options": [
+        "`Connection refused` nghĩa là gói tin đã tới đích nhưng port đóng (nhận `TCP RST`) hoặc firewall `REJECT`; `Timed out` nghĩa là gói `SYN` không nhận được hồi âm (thường do firewall `DROP`, sai route hoặc host tắt)",
+        "`Connection refused` nghĩa là sai mật khẩu database; `Timed out` nghĩa là sai tên miền",
+        "`Timed out` luôn có nghĩa là ứng dụng đã bị crash; `Connection refused` nghĩa là cáp mạng bị đứt",
+        "Cả hai thông báo đều cho biết cổng 5432 đang mở bình thường"
+      ],
+      "answer": 0,
+      "explanation": "Phân biệt `RST` (`Refused`) vs không hồi âm (`Timed out`) là kỹ năng chẩn đoán L4 căn bản nhất: `Refused` chứng tỏ đường mạng L3 thông suốt tới host đích, còn `Timed out` trỏ thẳng tới tường lửa `DROP` / Security Group / Routing.",
+      "category": "Network Troubleshooting Toolkit"
+    },
+    {
+      "id": 92,
+      "difficulty": "basic",
+      "question": "Để kiểm tra xem bản ghi `A` của `api.company.com` đã được cập nhật trên DNS công cộng của Cloudflare (`1.1.1.1`) hay chưa và chỉ in ngắn gọn địa chỉ IP kết quả, lệnh `dig` nào là đúng?",
+      "options": [
+        "dig -p 1.1.1.1 api.company.com",
+        "dig @1.1.1.1 api.company.com A +short",
+        "dig api.company.com --dns=1.1.1.1",
+        "dig +trace 1.1.1.1 api.company.com"
+      ],
+      "answer": 1,
+      "explanation": "Trong `dig`, ký hiệu `@<server>` chỉ định DNS server cần truy vấn trực tiếp (bỏ qua `/etc/resolv.conf`), theo sau là tên miền, loại bản ghi (`A`) và `+short` để chỉ in kết quả gọn gàng.",
+      "category": "Network Troubleshooting Toolkit"
+    },
+    {
+      "id": 93,
+      "difficulty": "intermediate",
+      "question": "Khi chạy **`mtr -rwzbc 50 8.8.8.8`**, bạn thấy Hop số 4 (một router lõi của ISP) báo **40% Packet Loss**, nhưng Hop 5, Hop 6 và Hop đích (`8.8.8.8`) đều báo **0% Packet Loss** với độ trễ ổn định. Kết luận nào sau đây là ĐÚNG?",
+      "options": [
+        "Đường truyền đang mất 40% dữ liệu thật và cần báo sự cố khẩn cấp cho ISP",
+        "Máy chủ cục bộ của bạn bị lỗi card mạng",
+        "Router tại Hop 4 chỉ đang áp dụng giới hạn tốc độ phản hồi gói ICMP Time Exceeded (control-plane rate limiting), KHÔNG phải lỗi mất gói dữ liệu thật",
+        "Bản ghi DNS của `8.8.8.8` đang bị cấu hình sai"
+      ],
+      "answer": 2,
+      "explanation": "Router lõi ưu tiên chuyển tiếp gói tin (data plane) và thường giới hạn CPU xử lý trả lời ICMP TTL-expired (control plane). Chỉ khi packet loss **kéo dài từ một hop trở đi cho tới tận hop đích** thì đó mới là mất gói thực sự.",
+      "category": "Network Troubleshooting Toolkit"
+    },
+    {
+      "id": 94,
+      "difficulty": "advanced",
+      "question": "Bạn vừa dựng một web server mới ở IP `10.0.1.99` phục vụ HTTPS cho tên miền `app.example.com`, nhưng chưa đổi DNS public trỏ về IP này. Lệnh `curl` nào giúp test chính xác cả **HTTP `Host` header** lẫn **TLS SNI** trực tiếp tới `10.0.1.99` mà không cần sửa `/etc/hosts`?",
+      "options": [
+        "curl -vI -H 'Host: app.example.com' https://10.0.1.99",
+        "curl -vI https://app.example.com --interface 10.0.1.99",
+        "curl -vI --dns-servers 10.0.1.99 https://app.example.com",
+        "curl -vI --resolve app.example.com:443:10.0.1.99 https://app.example.com"
+      ],
+      "answer": 3,
+      "explanation": "Nếu chỉ dùng `-H 'Host: ...' https://10.0.1.99`, `curl` sẽ gửi SNI là IP `10.0.1.99` khiến server trả sai chứng chỉ hoặc fail xác thực hostname. Cờ `--resolve host:port:ip` ép `curl` kết nối tới đúng IP mới đồng thời giữ nguyên SNI và `Host` header là `app.example.com`.",
+      "category": "Network Troubleshooting Toolkit"
+    },
+    {
+      "id": 95,
+      "difficulty": "intermediate",
+      "question": "Khi chạy **`tcpdump`** để debug lưu lượng trên một server production đông traffic, tại sao luôn khuyến nghị thêm tùy chọn **`-nn`**?",
+      "options": [
+        "Để tắt việc phân giải ngược DNS cho IP và tên dịch vụ cho port, giúp `tcpdump` chạy nhanh, không làm nghẽn DNS và hiển thị rõ IP/số port chính xác",
+        "Để nén dữ liệu gói tin bằng gzip ngay lập tức",
+        "Để lọc riêng các gói tin lỗi checksum",
+        "Để bỏ qua hoàn toàn các gói tin IPv4"
+      ],
+      "answer": 0,
+      "explanation": "Nếu không có `-nn`, `tcpdump` sẽ thực hiện reverse DNS lookup cho mọi địa chỉ IP bắt được — vừa gây trễ hiển thị, vừa tự tạo thêm hàng loạt gói tin DNS (port 53) làm nhiễu kết quả bắt gói!",
+      "category": "Network Troubleshooting Toolkit"
+    },
+    {
+      "id": 96,
+      "difficulty": "intermediate",
+      "question": "Trong output của `tcpdump`, bạn quan sát thấy các dòng: `10.0.1.10.51234 > 10.0.2.25.5432: Flags [S]` lặp đi lặp lại mỗi 1s, 2s, 4s mà hoàn toàn không thấy bất kỳ gói `[S.]` hay `[R.]` nào trả về. Dấu hiệu này chứng minh điều gì?",
+      "options": [
+        "Kết nối đã hoàn tất bắt tay và đang truyền dữ liệu SQL",
+        "Phía đích đã đóng kết nối bình thường bằng `FIN`",
+        "Gói `SYN` đang bị retransmit do không nhận được phản hồi (`SYN-ACK` hoặc `RST`) — khả năng cao bị Firewall/Security Group `DROP` hoặc lỗi định tuyến chiều về",
+        "PostgreSQL trên `10.0.2.25` đang từ chối mật khẩu của client"
+      ],
+      "answer": 2,
+      "explanation": "`Flags [S]` là gói `SYN`. Việc gửi lại `SYN` theo exponential backoff (1s, 2s, 4s...) mà không thấy `[S.]` (`SYN-ACK`) hay `[R.]` (`RST`) là bằng chứng chắc chắn gói tin bị `DROP` dọc đường hoặc mất đường định tuyến trả về (asymmetric routing).",
+      "category": "Network Troubleshooting Toolkit"
+    },
+    {
+      "id": 97,
+      "difficulty": "intermediate",
+      "question": "Lệnh `tcpdump` nào bắt đúng 100 gói tin đi qua mọi interface liên quan tới host `10.0.2.25` trên cổng `443` và ghi toàn bộ nội dung gói ra file `/tmp/https.pcap` để mở phân tích trên Wireshark?",
+      "options": [
+        "sudo tcpdump -i all -c 100 -o /tmp/https.pcap 'ip 10.0.2.25 port 443'",
+        "sudo tcpdump -i any -nn -c 100 -w /tmp/https.pcap 'host 10.0.2.25 and port 443'",
+        "sudo tcpdump -i eth0 -n -l 100 -r /tmp/https.pcap 'host 10.0.2.25 or port 443'",
+        "sudo tcpdump --any -nn --limit 100 > /tmp/https.pcap"
+      ],
+      "answer": 1,
+      "explanation": "`-i any` bắt trên mọi interface, `-nn` không resolve DNS/port, `-c 100` tự dừng sau 100 gói, `-w` ghi định dạng nhị phân pcap (chú ý `-r` là đọc file pcap, không phải ghi), và biểu thức BPF `host 10.0.2.25 and port 443` lọc chính xác lưu lượng cần tìm.",
+      "category": "Network Troubleshooting Toolkit"
+    },
+    {
+      "id": 98,
+      "difficulty": "advanced",
+      "question": "Khi chạy `ip route get 10.20.30.40` trên Linux, bạn nhận được dòng `10.20.30.40 via 10.0.0.1 dev eth0 src 10.0.0.15`. Lệnh này hữu ích hơn `ip route show` ở điểm nào khi debug định tuyến phức tạp?",
+      "options": [
+        "Nó thực hiện gửi gói ICMP ping tới `10.20.30.40` để đo độ trễ",
+        "Nó tự động thêm route mới vào bảng định tuyến nếu chưa tồn tại",
+        "Nó yêu cầu chính Linux kernel thực thi thuật toán tra cứu định tuyến (gồm cả Policy Routing `ip rule` và bảng route phụ) để trả về chính xác gateway, interface và IP nguồn (`src`) thực tế sẽ được dùng",
+        "Nó xóa toàn bộ bảng ARP cache cũ trước khi kiểm tra"
+      ],
+      "answer": 2,
+      "explanation": "Trên các hệ thống có nhiều card mạng, VPN hoặc Policy-Based Routing (nhiều routing table), đọc bằng mắt thường từ `ip route show` rất dễ nhầm. `ip route get <IP>` cho biết đáp án tuyệt đối từ chính kernel routing engine.",
+      "category": "Network Troubleshooting Toolkit"
+    },
+    {
+      "id": 99,
+      "difficulty": "advanced",
+      "question": "Khi debug một endpoint API bị chậm bất thường (~3.2 giây mỗi request), bạn chạy `curl -w` đo breakdown thời gian và thấy: `time_namelookup: 2.510s`, `time_connect: 2.525s`, `time_appconnect: 2.560s`, `time_starttransfer: 2.610s`. Cổ chai thực sự nằm ở giai đoạn nào?",
+      "options": [
+        "Giai đoạn **phân giải DNS** (chiếm 2.51s trên tổng thời gian, thường do nameserver đầu tiên trong `/etc/resolv.conf` bị timeout hoặc lỗi `ndots`/IPv6 lookup)",
+        "Giai đoạn bắt tay TLS (TLS handshake)",
+        "Giai đoạn ứng dụng backend xử lý logic và truy vấn database (TTFB)",
+        "Giai đoạn tải dữ liệu response body"
+      ],
+      "answer": 0,
+      "explanation": "Các mốc `time_*` của `curl -w` là thời gian **tích lũy** từ lúc bắt đầu (t=0). Ở đây `namelookup` đã tốn `2.510s`, còn TCP connect chỉ mất `15ms` (`2.525 - 2.510`), TLS mất `35ms` (`2.560 - 2.525`) và backend xử lý chỉ mất `50ms` (`2.610 - 2.560`).",
+      "category": "Network Troubleshooting Toolkit"
+    },
+    {
+      "id": 100,
+      "difficulty": "advanced",
+      "question": "Khi chạy **`dig +trace api.example.com`**, điều gì khiến lệnh này khác biệt hoàn toàn so với chạy `dig api.example.com` thông thường?",
+      "options": [
+        "`dig +trace` chỉ đọc dữ liệu từ tệp `/etc/hosts`",
+        "`dig +trace` xóa cache DNS trên tất cả các resolver công cộng toàn cầu",
+        "`dig +trace` tự kiểm tra chứng chỉ TLS của `api.example.com`",
+        "`dig +trace` tự thực hiện truy vấn lặp (iterative queries) trực tiếp từ **Root Nameservers (`.`)** -> **TLD (`.com`)** -> **Authoritative Nameservers**, giúp phát hiện lỗi ủy quyền (NS delegation/glue record) và bỏ qua cache của recursive resolver trung gian"
+      ],
+      "answer": 3,
+      "explanation": "`dig +trace` mô phỏng toàn bộ hành trình phân giải DNS từ gốc xuống ngọn, là công cụ tối thượng để phát hiện sai bản ghi `NS` ủy quyền ở nhà đăng ký tên miền (registrar), lỗi DNSSEC hoặc sự khác biệt giữa cache resolver với dữ liệu thực trên Authoritative server.",
+      "category": "Network Troubleshooting Toolkit"
+    }
+  ]
+}

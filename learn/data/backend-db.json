@@ -1,0 +1,1826 @@
+{
+  "id": "backend-db",
+  "title": "Backend, Proxy & Databases",
+  "shortTitle": "Backend & DB",
+  "icon": "🗄️",
+  "category": "Application & Data",
+  "description": "Hiểu sâu tầng ứng dụng & dữ liệu trong hệ thống production: Nginx/Reverse Proxy, Load Balancing, API Gateway, Microservices, PostgreSQL, Redis Caching và tối ưu độ chịu tải.",
+  "theory": [
+    {
+      "id": "reverse-proxy-nginx",
+      "title": "1. Reverse Proxy, Load Balancing & Nginx",
+      "summary": "Hiểu rõ vai trò của Reverse Proxy, sự khác biệt giữa L4 và L7 Load Balancing, các thuật toán phân tải phổ biến và cách cấu hình Nginx chịu tải cao trong môi trường production.",
+      "content": [
+        "Trong kiến trúc hệ thống hiện đại, **Forward Proxy** đứng về phía client để ẩn danh tính client, kiểm soát truy cập outbound hoặc cache nội dung internet; ngược lại, **Reverse Proxy** (như Nginx, HAProxy, Envoy) đứng trước các backend server để tiếp nhận request từ client thay mặt hệ thống. Reverse Proxy giúp che giấu topology nội bộ, thực hiện **SSL/TLS Termination** (giải mã HTTPS tại biên để giảm tải CPU cho backend), nén dữ liệu (`gzip`/`brotli`), cache static assets và định tuyến request linh hoạt theo đường dẫn hoặc tên miền.",
+        "Khi lưu lượng tăng lên, **Load Balancer** phân phối request tới nhiều backend instance dựa trên tầng mạng. **Layer 4 (L4) Load Balancing** hoạt động ở tầng Transport (TCP/UDP), định tuyến gói tin dựa trên IP và Port mà không giải mã payload HTTP nên có độ trễ cực thấp và thông lượng rất cao. **Layer 7 (L7) Load Balancing** hoạt động ở tầng Application (HTTP/HTTPS/gRPC), đọc được URL path, HTTP headers, cookies và phương thức HTTP để thực hiện content-based routing, canary deployment, A/B testing, xác thực và rate limiting.",
+        "Để tối ưu hiệu năng thực tế trên Nginx, kỹ sư DevOps cần chọn thuật toán phù hợp (`Round Robin`, `Least Connections` cho request có thời gian xử lý chênh lệch lớn, `IP Hash` khi cần sticky session đơn giản) và đặc biệt phải cấu hình **upstream keepalive**. Mặc định Nginx dùng HTTP/1.0 tới upstream và đóng kết nối sau mỗi request, gây cạn kiệt ephemeral ports (`TIME_WAIT`) ở lưu lượng lớn. Việc bật `keepalive`, `proxy_http_version 1.1` cùng `proxy_set_header Connection \"\"` giúp tái sử dụng kết nối TCP tới backend, giảm mạnh độ trễ và tài nguyên hệ thống."
+      ],
+      "keyPoints": [
+        "**Forward vs Reverse Proxy**: Forward Proxy đại diện cho client gọi ra ngoài; Reverse Proxy đại diện cho server nhận request từ ngoài vào và bảo vệ backend.",
+        "**L4 vs L7 Load Balancing**: L4 định tuyến theo IP/Port với hiệu năng tối đa; L7 hiểu HTTP/gRPC cho phép routing theo path/header, TLS termination và WAF.",
+        "**Thuật toán Load Balancing**: `Round Robin` xoay vòng đều; `Least Connections` ưu tiên server ít kết nối active nhất; `IP Hash` giữ client cố định vào một backend.",
+        "**Nginx Upstream Keepalive**: Bắt buộc kết hợp `keepalive N` trong `upstream`, `proxy_http_version 1.1` và `proxy_set_header Connection \"\"` để tránh lỗi cạn port.",
+        "**Bảo vệ & tối ưu băng thông**: Dùng `limit_req_zone` (thuật toán Leaky Bucket) để chống DDoS/abuse và bật `gzip`/`brotli` giúp giảm 60–80% kích thước JSON/HTML/JS."
+      ],
+      "table": {
+        "headers": [
+          "Tiêu chí",
+          "L4 Load Balancer (TCP/UDP)",
+          "L7 Load Balancer (HTTP/gRPC)"
+        ],
+        "rows": [
+          [
+            "Tầng OSI",
+            "Layer 4 (Transport)",
+            "Layer 7 (Application)"
+          ],
+          [
+            "Dữ liệu định tuyến",
+            "Source/Dest IP, Port",
+            "URL path, Host, Headers, Cookies, HTTP Method"
+          ],
+          [
+            "SSL/TLS Termination",
+            "Thường passthrough (không giải mã)",
+            "Giải mã TLS tại LB, hỗ trợ mTLS & inspect"
+          ],
+          [
+            "Hiệu năng & Độ trễ",
+            "Cực cao, độ trễ thấp nhất, ít tốn CPU",
+            "Tốn CPU/RAM hơn do parse HTTP và TLS"
+          ],
+          [
+            "Tính năng nâng cao",
+            "Chuyển tiếp gói tin nhanh, DSR",
+            "Path routing, Rate Limit, Caching, Canary, WAF"
+          ],
+          [
+            "Công cụ tiêu biểu",
+            "AWS NLB, HAProxy TCP mode, IPVS/LVS",
+            "Nginx, Envoy, AWS ALB, HAProxy HTTP mode"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "nginx",
+        "title": "Cấu hình Nginx Production: Upstream Keepalive, SSL Termination, Rate Limit & Gzip",
+        "snippet": "limit_req_zone $binary_remote_addr zone=api_limit:10m rate=20r/s;\n\nupstream backend_api {\n    least_conn;\n    server 10.0.1.11:8080 max_fails=3 fail_timeout=30s;\n    server 10.0.1.12:8080 max_fails=3 fail_timeout=30s;\n    keepalive 64;\n}\n\nserver {\n    listen 443 ssl http2;\n    server_name api.example.com;\n\n    ssl_certificate     /etc/nginx/certs/fullchain.pem;\n    ssl_certificate_key /etc/nginx/certs/privkey.pem;\n    ssl_protocols       TLSv1.2 TLSv1.3;\n\n    gzip on;\n    gzip_types application/json text/plain text/css application/javascript;\n    gzip_min_length 1024;\n\n    location /api/ {\n        limit_req zone=api_limit burst=40 nodelay;\n        proxy_pass http://backend_api;\n        proxy_http_version 1.1;\n        proxy_set_header Connection \"\";\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_set_header X-Forwarded-Proto $scheme;\n        proxy_connect_timeout 5s;\n        proxy_read_timeout 30s;\n    }\n}"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Lỗi kinh điển khi cấu hình Nginx upstream keepalive",
+        "text": "Nếu bạn chỉ khai báo `keepalive 64;` trong block `upstream` mà quên đặt `proxy_http_version 1.1;` và `proxy_set_header Connection \"\";` trong `location`, Nginx vẫn dùng HTTP/1.0 với header `Connection: close` và đóng kết nối tới backend ngay sau mỗi request!"
+      }
+    },
+    {
+      "id": "api-architecture-gateway",
+      "title": "2. API Architecture & API Gateway",
+      "summary": "So sánh REST, gRPC và GraphQL; thiết kế API an toàn với Idempotency, Rate Limiting, Circuit Breaker, Retry Backoff có Jitter, CORS, JWT và OAuth2.",
+      "content": [
+        "**API Gateway** (Kong, Envoy, AWS API Gateway, APISIX) đóng vai trò cửa ngõ thống nhất (single entry point) cho mọi client, gom các mối quan tâm xuyên suốt (cross-cutting concerns) như xác thực JWT/OAuth2, Rate Limiting, Request Routing, Logging và Protocol Translation thay vì lặp lại ở từng microservice. Ở tầng giao tiếp, **REST** (HTTP + JSON) phổ biến cho public API nhờ tính đơn giản và hỗ trợ HTTP caching tốt; **gRPC** (HTTP/2 + Protocol Buffers) tối ưu cho giao tiếp nội bộ giữa microservices nhờ payload nhị phân nhỏ gọn, multiplexing và bidirectional streaming; trong khi **GraphQL** cho phép client chỉ định chính xác các trường dữ liệu cần lấy, giải quyết bài toán over-fetching và under-fetching.",
+        "Trong hệ thống phân tán, lỗi mạng là tất yếu nên API phải được thiết kế đảm bảo **Idempotency** (gọi lặp lại nhiều lần cho kết quả như gọi một lần). Các phương thức HTTP như `GET`, `PUT`, `DELETE` vốn có tính idempotent theo chuẩn, còn `POST` (như tạo đơn thanh toán) không tự idempotent — vì vậy cần dùng header `Idempotency-Key` lưu trạng thái trên server/Redis để chống trừ tiền hai lần khi client retry. Khi triển khai **Retry**, luôn kết hợp **Exponential Backoff kèm Jitter** (trì hoãn tăng theo hàm mũ cộng thêm độ trễ ngẫu nhiên) để tránh hiệu ứng **Thundering Herd** khi hàng nghìn client đồng loạt retry vào đúng một thời điểm.",
+        "Để bảo vệ hệ thống trước lưu lượng đột biến hoặc lỗi dây chuyền, API Gateway áp dụng **Rate Limiting** (như **Token Bucket** cho phép burst ngắn hạn, hoặc **Sliding Window Counter** hạn chế đột biến ở ranh giới cửa sổ thời gian) cùng **Circuit Breaker** với 3 trạng thái `Closed` → `Open` → `Half-Open` nhằm ngắt nhanh (fail-fast) các lời gọi tới service đang quá tải. Về bảo mật web, **CORS** là cơ chế trình duyệt kiểm soát cross-origin request thông qua preflight `OPTIONS` và các header `Access-Control-Allow-*`; còn **OAuth2** lo phân quyền ủy thác (Authorization Code + PKCE cho SPA/Mobile, Client Credentials cho service-to-service) kết hợp **JWT** tự chứa claims đã ký số."
+      ],
+      "keyPoints": [
+        "**REST vs gRPC vs GraphQL**: REST mạnh về caching & chuẩn hóa; gRPC vượt trội về tốc độ & streaming (HTTP/2 + Protobuf); GraphQL linh hoạt truy vấn nhưng khó cache HTTP và dễ gặp N+1.",
+        "**Idempotency-Key**: Bắt buộc với các API tài chính/thanh toán dùng `POST` để client retry an toàn khi bị timeout mà không tạo bản ghi trùng lặp.",
+        "**Rate Limiting**: **Token Bucket** hỗ trợ burst tốt; **Fixed Window** dễ bị gấp đôi tải tại ranh giới phút; **Sliding Window** khắc phục điểm yếu ranh giới.",
+        "**Circuit Breaker & Backoff Jitter**: Circuit Breaker ngắt kết nối khi tỷ lệ lỗi vượt ngưỡng để service hồi phục; thêm **Jitter** vào Exponential Backoff tránh retry bão hòa đồng loạt.",
+        "**JWT & OAuth2**: JWT gồm `Header.Payload.Signature` (Base64Url, không mã hóa payload — tuyệt đối không nhét mật khẩu vào payload) và nên có thời hạn ngắn kết hợp Refresh Token."
+      ],
+      "table": {
+        "headers": [
+          "Đặc điểm",
+          "REST",
+          "gRPC",
+          "GraphQL"
+        ],
+        "rows": [
+          [
+            "Giao thức mặc định",
+            "HTTP/1.1 hoặc HTTP/2",
+            "Bắt buộc HTTP/2",
+            "Thường HTTP/1.1 hoặc HTTP/2 (POST)"
+          ],
+          [
+            "Định dạng dữ liệu",
+            "JSON / XML (text)",
+            "Protocol Buffers (binary)",
+            "JSON (text)"
+          ],
+          [
+            "Contract / Schema",
+            "Tùy chọn (OpenAPI/Swagger)",
+            "Bắt buộc (`.proto` strict typing)",
+            "Bắt buộc (GraphQL SDL Schema)"
+          ],
+          [
+            "HTTP Caching",
+            "Rất tốt (GET, ETag, CDN)",
+            "Kém (cần cache ở tầng app)",
+            "Phức tạp (hầu hết dùng POST)"
+          ],
+          [
+            "Streaming",
+            "Hạn chế (SSE/WebSocket riêng)",
+            "Native (Unary, Server, Client, Bi-di)",
+            "Subscriptions (WebSocket)"
+          ],
+          [
+            "Use case lý tưởng",
+            "Public API, CRUD chuẩn",
+            "Internal microservices hiệu năng cao",
+            "BFF, Mobile/Web nhiều màn hình phức tạp"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "yaml",
+        "title": "Cấu hình Circuit Breaker, Retry & Timeout mẫu trên Envoy / Istio",
+        "snippet": "apiVersion: networking.istio.io/v1beta1\nkind: DestinationRule\nmetadata:\n  name: payment-service-resilience\nspec:\n  host: payment-service.prod.svc.cluster.local\n  trafficPolicy:\n    connectionPool:\n      tcp:\n        maxConnections: 100\n      http:\n        http1MaxPendingRequests: 50\n        http2MaxRequests: 200\n        maxRequestsPerConnection: 10\n    outlierDetection:\n      consecutive5xxErrors: 5\n      interval: 10s\n      baseEjectionTime: 30s\n      maxEjectionPercent: 50\n---\napiVersion: networking.istio.io/v1beta1\nkind: VirtualService\nmetadata:\n  name: payment-service-retry\nspec:\n  hosts:\n    - payment-service\n  http:\n    - timeout: 3s\n      retries:\n        attempts: 3\n        perTryTimeout: 800ms\n        retryOn: 5xx,reset,connect-failure"
+      },
+      "callout": {
+        "type": "tip",
+        "title": "Tại sao Jitter quan trọng trong Exponential Backoff?",
+        "text": "Nếu 10.000 client cùng bị timeout tại giây thứ 0 và đều retry theo đúng lịch 1s, 2s, 4s, chúng sẽ tạo ra các đợt sóng lưu lượng đồng bộ đánh sập server vừa hồi phục. Thêm **Full Jitter** (`sleep = random(0, min(cap, base * 2^attempt))`) giúp dàn trải request đều theo thời gian."
+      }
+    },
+    {
+      "id": "microservices-resilience",
+      "title": "3. Microservices & Resilience Patterns",
+      "summary": "Đánh đổi giữa Monolith và Microservices, Service Discovery, xử lý giao dịch phân tán với Saga & Outbox Pattern, cô lập lỗi bằng Bulkhead và chuẩn hóa vận hành theo 12-Factor App.",
+      "content": [
+        "**Microservices** chia ứng dụng thành các dịch vụ nhỏ, triển khai độc lập và mỗi dịch vụ sở hữu database riêng (**Database-per-Service**), giúp nhiều team phát triển song song và scale từng thành phần theo nhu cầu thực tế. Tuy nhiên, kiến trúc này phải trả giá bằng độ phức tạp vận hành lớn: độ trễ mạng, lỗi cục bộ, khó debug xuyên service (cần Distributed Tracing) và mất khả năng dùng giao dịch ACID truyền thống xuyên database. Vì vậy, **Modular Monolith** thường là lựa chọn khôn ngoan hơn cho sản phẩm giai đoạn đầu trước khi tách microservice theo ranh giới nghiệp vụ rõ ràng.",
+        "Khi các service giao tiếp động trong môi trường container (IP thay đổi liên tục), **Service Discovery** (Server-side như Kubernetes Service/CoreDNS hoặc Client-side như Consul/Eureka) giúp định vị instance khả dụng. Để đảm bảo tính nhất quán dữ liệu giữa các microservice mà không dùng 2-Phase Commit (2PC — chậm và gây lock dài), ta áp dụng **Saga Pattern** (chia giao dịch lớn thành chuỗi local transaction kèm **Compensating Transaction** để rollback nghiệp vụ khi có bước lỗi, theo kiểu Choreography qua Event Bus hoặc Orchestration qua điều phối trung tâm). Đồng thời, **Transactional Outbox Pattern** giải quyết bài toán **Dual-Write** (ghi DB thành công nhưng publish Kafka/RabbitMQ thất bại) bằng cách ghi cả dữ liệu nghiệp vụ và bản ghi event vào cùng một DB transaction, sau đó relay/CDC (như Debezium) đọc bảng outbox đẩy lên message broker.",
+        "Để hệ thống chịu lỗi tốt (Resilience), các mẫu thiết kế như **Bulkhead Pattern** (tách riêng thread pool/connection pool cho từng downstream để một service chậm không làm cạn tài nguyên toàn bộ ứng dụng), **Graceful Degradation** (trả về dữ liệu cache hoặc tắt tính năng phụ thay vì trả lỗi 500) và phân tách rõ **Health Checks** (`/healthz` cho Liveness, `/readyz` cho Readiness) là tối quan trọng. Bên cạnh đó, tuân thủ **12-Factor App** (lưu config qua biến môi trường, ứng dụng stateless, log xuất ra `stdout`, khởi động nhanh và tắt êm ái qua `SIGTERM`) giúp microservice vận hành trơn tru trên Kubernetes và Cloud."
+      ],
+      "keyPoints": [
+        "**Saga Pattern**: Xử lý giao dịch phân tán bằng chuỗi local transaction + compensating transaction; **Choreography** ít phụ thuộc nhưng khó theo dõi luồng lớn, **Orchestration** dễ quản lý tập trung.",
+        "**Transactional Outbox Pattern**: Ghi bản ghi nghiệp vụ và event vào cùng 1 ACID transaction trên DB, sau đó CDC (Debezium) hoặc worker đẩy event sang Kafka để tránh lỗi Dual-Write.",
+        "**Bulkhead Pattern**: Cô lập tài nguyên (connection pool, thread pool) theo từng dependency giống khoang chống chìm tàu thủy, ngăn cascading failure.",
+        "**`/healthz` vs `/readyz`**: Liveness (`/healthz`) kiểm tra tiến trình còn sống hay bị deadlock (thất bại → restart container); Readiness (`/readyz`) kiểm tra sẵn sàng nhận traffic (thất bại → gỡ khỏi Load Balancer).",
+        "**12-Factor App**: Tách biệt Codebase, Config qua Env Vars, Backing Services gắn lỏng, Processes stateless, Logs ra `stdout/stderr`, và Disposability (graceful shutdown)."
+      ],
+      "code": {
+        "lang": "yaml",
+        "title": "Kubernetes Probes & Graceful Shutdown chuẩn Production cho Microservice",
+        "snippet": "spec:\n  terminationGracePeriodSeconds: 45\n  containers:\n    - name: order-service\n      image: registry.example.com/order-service:2.4.1\n      ports:\n        - containerPort: 8080\n      lifecycle:\n        preStop:\n          exec:\n            # Chờ kube-proxy/Ingress gỡ Pod khỏi endpoints trước khi đóng kết nối\n            command: [\"sh\", \"-c\", \"sleep 5\"]\n      startupProbe:\n        httpGet:\n          path: /healthz\n          port: 8080\n        failureThreshold: 30\n        periodSeconds: 2\n      livenessProbe:\n        httpGet:\n          path: /healthz\n          port: 8080\n        periodSeconds: 10\n        timeoutSeconds: 2\n        failureThreshold: 3\n      readinessProbe:\n        httpGet:\n          path: /readyz\n          port: 8080\n        periodSeconds: 5\n        timeoutSeconds: 2\n        failureThreshold: 2"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Tuyệt đối không kiểm tra Database bên ngoài trong Liveness Probe (`/healthz`)",
+        "text": "Nếu `/healthz` ping PostgreSQL hoặc Redis, khi DB gặp sự cố thoáng qua, Kubernetes sẽ restart đồng loạt toàn bộ Pod ứng dụng. Khi DB hồi phục, cơn bão khởi động lại (CrashLoopBackOff + cold start) sẽ đánh sập toàn hệ thống. Hãy chỉ kiểm tra kết nối dependency trong **Readiness Probe (`/readyz`)**!"
+      }
+    },
+    {
+      "id": "postgresql-internals",
+      "title": "4. Relational Databases (PostgreSQL) Internals",
+      "summary": "Nắm vững kiến trúc lõi của PostgreSQL: thuộc tính ACID, các mức Transaction Isolation, cơ chế MVCC không khóa đọc, Write-Ahead Logging (WAL) và quản trị VACUUM/Bloat.",
+      "content": [
+        "Cơ sở dữ liệu quan hệ đảm bảo độ tin cậy thông qua **ACID**: **Atomicity** (toàn bộ transaction thành công hoặc rollback hoàn toàn), **Consistency** (chuyển dữ liệu từ trạng thái hợp lệ này sang trạng thái hợp lệ khác theo constraints), **Isolation** (các transaction đồng thời không làm sai lệch lẫn nhau) và **Durability** (dữ liệu đã commit không mất ngay cả khi mất điện). Để đạt **Durability** với hiệu năng cao, PostgreSQL sử dụng **WAL (Write-Ahead Logging)**: mọi thay đổi dữ liệu đều được ghi tuần tự (sequential I/O) vào file WAL trên đĩa và `fsync` trước khi trả về `COMMIT`, trong khi các data page trong `shared_buffers` sẽ được flush xuống đĩa sau đó qua tiến trình `checkpointer`.",
+        "Điểm mạnh cốt lõi của PostgreSQL là **MVCC (Multi-Version Concurrency Control)**. Thay vì ghi đè trực tiếp dòng cũ khi thực hiện `UPDATE` hoặc `DELETE`, PostgreSQL giữ lại phiên bản dòng cũ và tạo phiên bản mới với metadata `xmin` (ID transaction tạo ra tuple) và `xmax` (ID transaction xóa/cập nhật tuple). Nhờ MVCC, **người đọc không bao giờ block người ghi và người ghi không bao giờ block người đọc**. Tuy nhiên, các phiên bản dòng cũ không còn transaction nào cần thấy sẽ trở thành **dead tuples**, gây phình dung lượng bảng và index (**Bloat**).",
+        "Để dọn dẹp dead tuples và tái sử dụng không gian trống, PostgreSQL chạy tiến trình nền **Autovacuum** (`VACUUM`). Ngoài việc giải phóng không gian cho lần ghi sau (nhưng không trả dung lượng về hệ điều hành như `VACUUM FULL`), `VACUUM` còn thực hiện nhiệm vụ sống còn là **freezing** các Transaction ID (XID 32-bit) cũ nhằm ngăn ngừa thảm họa **Transaction ID Wraparound** — tình trạng PostgreSQL buộc phải dừng nhận mọi lệnh ghi để bảo vệ toàn vẹn dữ liệu. Về **Isolation Levels**, PostgreSQL mặc định dùng **Read Committed** (không bao giờ xảy ra Dirty Read kể cả khi chọn Read Uncommitted), hỗ trợ **Repeatable Read** (dùng Snapshot Isolation, chặn cả Phantom Read) và **Serializable** (dùng SSI — Serializable Snapshot Isolation, chặn cả Write Skew)."
+      ],
+      "keyPoints": [
+        "**MVCC (`xmin`/`xmax`)**: Mỗi lệnh `UPDATE` trong PostgreSQL thực chất là đánh dấu xóa tuple cũ (`xmax`) và chèn tuple mới (`xmin`), giúp đọc/ghi đồng thời không block nhau.",
+        "**WAL (Write-Ahead Logging)**: Ghi log tuần tự trước khi ghi data file giúp tăng tốc `COMMIT`, đảm bảo crash recovery và là nền tảng của Streaming Replication & PITR.",
+        "**Isolation Levels trong PostgreSQL**: Mặc định là `Read Committed`; `Repeatable Read` chặn Non-Repeatable Read & Phantom Read nhưng vẫn có thể dính **Write Skew**; `Serializable` (SSI) ngăn mọi anomaly nhưng ứng dụng phải sẵn sàng retry khi gặp lỗi `40001`.",
+        "**VACUUM vs VACUUM FULL**: `VACUUM` chạy online không chặn đọc/ghi và đánh dấu chỗ trống để tái sử dụng; `VACUUM FULL` thu hồi dung lượng trả OS nhưng khóa `ACCESS EXCLUSIVE` toàn bảng.",
+        "**Transaction ID Wraparound**: Vì XID là số nguyên 32-bit (~2 tỷ transaction hữu dụng), nếu tắt Autovacuum hoặc để transaction treo dài (`idle in transaction`), hệ thống sẽ bị bloat nặng và đối mặt nguy cơ wraparound."
+      ],
+      "table": {
+        "headers": [
+          "Isolation Level",
+          "Dirty Read",
+          "Non-Repeatable Read",
+          "Phantom Read",
+          "Write Skew / Serialization Anomaly"
+        ],
+        "rows": [
+          [
+            "Read Uncommitted (PG = Read Committed)",
+            "Không xảy ra (PG)",
+            "Có thể xảy ra",
+            "Có thể xảy ra",
+            "Có thể xảy ra"
+          ],
+          [
+            "Read Committed (Mặc định PG)",
+            "Không xảy ra",
+            "Có thể xảy ra",
+            "Có thể xảy ra",
+            "Có thể xảy ra"
+          ],
+          [
+            "Repeatable Read (Snapshot Isolation)",
+            "Không xảy ra",
+            "Không xảy ra",
+            "Không xảy ra (PG)",
+            "Có thể xảy ra"
+          ],
+          [
+            "Serializable (SSI trong PG)",
+            "Không xảy ra",
+            "Không xảy ra",
+            "Không xảy ra",
+            "Không xảy ra (rollback + retry)"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "sql",
+        "title": "Kiểm tra Dead Tuples, Autovacuum và Long-Running Transactions trên PostgreSQL",
+        "snippet": "-- 1. Kiểm tra bảng có nhiều dead tuples và lịch sử autovacuum\nSELECT relname, n_live_tup, n_dead_tup,\n       round(100.0 * n_dead_tup / NULLIF(n_live_tup + n_dead_tup, 0), 2) AS dead_pct,\n       last_autovacuum, last_autoanalyze\nFROM pg_stat_user_tables\nORDER BY n_dead_tup DESC\nLIMIT 10;\n\n-- 2. Phát hiện transaction treo lâu cản trở VACUUM dọn dead tuples\nSELECT pid, usename, state, now() - xact_start AS xact_age,\n       left(query, 80) AS query_preview\nFROM pg_stat_activity\nWHERE xact_start IS NOT NULL\n  AND now() - xact_start > interval '5 minutes'\nORDER BY xact_age DESC;\n\n-- 3. Kiểm tra tuổi XID để phòng tránh Transaction ID Wraparound\nSELECT datname, age(datfrozenxid) AS xid_age\nFROM pg_database\nORDER BY xid_age DESC;"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Cẩn trọng với `VACUUM FULL` trên bảng lớn ở Production",
+        "text": "`VACUUM FULL` tạo bản sao mới của toàn bộ bảng và giữ khóa `ACCESS EXCLUSIVE` suốt quá trình chạy, chặn đứng mọi truy vấn `SELECT`, `INSERT`, `UPDATE`, `DELETE`. Để thu hồi dung lượng bloat online không gây downtime, hãy sử dụng extension **`pg_repack`**."
+      }
+    },
+    {
+      "id": "sql-indexing-optimization",
+      "title": "5. SQL Indexing & Query Optimization",
+      "summary": "Chọn đúng loại Index trong PostgreSQL (B-Tree, Hash, GIN, GiST, BRIN), tối ưu Composite Index, đọc kế hoạch `EXPLAIN ANALYZE`, xử lý lỗi N+1 và quản lý kết nối bằng PgBouncer.",
+      "content": [
+        "Đánh **Index** đúng cách là đòn bẩy mạnh nhất để giảm thời gian truy vấn từ hàng giây xuống vài mili-giây, nhưng mỗi index thêm vào đều làm tăng dung lượng lưu trữ và chi phí ghi (`INSERT`/`UPDATE`/`DELETE`) do DB phải cập nhật tất cả các cây index liên quan. **B-Tree** là loại index mặc định và linh hoạt nhất, hỗ trợ so sánh bằng (`=`), khoảng (`<`, `>`, `BETWEEN`), sắp xếp (`ORDER BY`) và prefix `LIKE 'abc%'`. Với dữ liệu bán cấu trúc như `JSONB`, mảng (`ARRAY`) hay Full-Text Search, **GIN (Generalized Inverted Index)** vượt trội rõ rệt; còn **GiST** phục vụ dữ liệu không gian (PostGIS) và phạm vi (`daterange`); **BRIN** siêu nhẹ cho bảng log/time-series hàng trăm GB chèn tuần tự theo thời gian.",
+        "Với **Composite Index** trên nhiều cột `(a, b, c)`, thứ tự cột tuân theo **Leftmost Prefix Rule**: index này tối ưu cho truy vấn lọc theo `(a)`, `(a, b)`, `(a, b, c)`, nhưng không hiệu quả nếu chỉ lọc mỗi `(b)` hoặc `(c)`. Quy tắc vàng là đặt cột có điều kiện **so sánh bằng (`=`) trước**, cột **khoảng (`>`, `<`, `BETWEEN`) sau**. Ngoài ra, có thể dùng **Covering Index** (`INCLUDE`) để PostgreSQL thực hiện **Index-Only Scan** (không cần quay lại bảng chính đọc heap page nếu Visibility Map xác nhận page đã `all-visible`) và **Partial Index** (`WHERE status = 'PENDING'`) để giảm kích thước index xuống chỉ còn một phần nhỏ.",
+        "Khi tối ưu truy vấn, luôn dùng `EXPLAIN (ANALYZE, BUFFERS)` để xem kế hoạch thực thi thực tế thay vì chỉ đoán: kiểm tra xem Planner chọn `Seq Scan`, `Index Scan` hay `Bitmap Heap Scan`, so sánh `estimated rows` với `actual rows` (nếu lệch lớn hãy chạy `ANALYZE` cập nhật thống kê) và xem số block đọc từ đĩa (`shared read`). Ở tầng ứng dụng, hãy cảnh giác lỗi kinh điển **N+1 Query** do ORM lười tải (lazy loading) gây ra hàng trăm truy vấn nhỏ trong vòng lặp. Cuối cùng, vì PostgreSQL dùng mô hình **process-per-connection** (~5–10 MB RAM mỗi kết nối cùng chi phí context switching), hệ thống lớn bắt buộc phải đặt **PgBouncer** phía trước ở chế độ **Transaction Pooling** để hàng nghìn client dùng chung vài chục kết nối DB thực."
+      ],
+      "keyPoints": [
+        "**Leftmost Prefix Rule**: Composite index `(tenant_id, status, created_at)` dùng tốt cho `WHERE tenant_id = ? AND status = ? ORDER BY created_at DESC`, nhưng kém hiệu quả nếu bỏ qua `tenant_id`.",
+        "**Tránh vô hiệu hóa Index**: Bọc hàm quanh cột đã index như `WHERE LOWER(email) = 'a@b.com'` hoặc `WHERE created_at + interval '1 day' > now()` sẽ khiến DB phải **Seq Scan** (trừ khi tạo Expression/Functional Index).",
+        "**`EXPLAIN (ANALYZE, BUFFERS)`**: Hiển thị thời gian thực thi thật, số dòng thực tế so với ước lượng và số buffer hit/read; lưu ý lệnh này thực sự chạy truy vấn (cần bọc trong `BEGIN; ... ROLLBACK;` nếu là `UPDATE`/`DELETE`).",
+        "**N+1 Query Problem**: Xảy ra khi 1 truy vấn lấy N bản ghi cha, rồi vòng lặp chạy thêm N truy vấn lấy con; khắc phục bằng `JOIN`, truy vấn lô `WHERE parent_id = ANY($1)` hoặc DataLoader.",
+        "**PgBouncer Transaction Pooling**: Tái sử dụng kết nối PostgreSQL ngay khi transaction kết thúc, nhưng cần lưu ý hạn chế với các tính năng gắn chặt session như `LISTEN/NOTIFY` hoặc `SET` biến session lâu dài."
+      ],
+      "table": {
+        "headers": [
+          "Loại Index",
+          "Cấu trúc",
+          "Phù hợp nhất cho",
+          "Lưu ý thực tế"
+        ],
+        "rows": [
+          [
+            "B-Tree (mặc định)",
+            "Cây cân bằng",
+            "`=`, `<`, `<=`, `>`, `>=`, `BETWEEN`, `ORDER BY`, `LIKE 'abc%'`",
+            "Đa dụng nhất; hỗ trợ UNIQUE và Index-Only Scan"
+          ],
+          [
+            "Hash",
+            "Bảng băm",
+            "Chỉ so sánh bằng (`=`) trên giá trị dài (URL, UUID)",
+            "Không hỗ trợ range hay `ORDER BY`; WAL-logged từ PG 10+"
+          ],
+          [
+            "GIN",
+            "Inverted Index",
+            "`JSONB` (`@>`), `ARRAY`, Full-Text Search (`tsvector`)",
+            "Đọc cực nhanh nhưng ghi chậm hơn B-Tree, tốn dung lượng"
+          ],
+          [
+            "GiST",
+            "Balanced Search Tree",
+            "Dữ liệu hình học/PostGIS, `range`, KNN nearest-neighbor",
+            "Có thể là lossy index (cần recheck trên heap)"
+          ],
+          [
+            "BRIN",
+            "Block Range Index",
+            "Bảng append-only cực lớn (log, time-series theo `created_at`)",
+            "Kích thước nhỏ hơn B-Tree hàng trăm lần nhưng chỉ tốt khi dữ liệu sắp xếp vật lý"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "sql",
+        "title": "Tạo Index không khóa ghi (CONCURRENTLY), Partial/Covering Index & Phân tích EXPLAIN",
+        "snippet": "-- 1. Tạo Composite + Partial + Covering Index không block ghi trên production\nCREATE INDEX CONCURRENTLY idx_orders_pending_lookup\nON orders (tenant_id, created_at DESC)\nINCLUDE (total_amount, currency)\nWHERE status = 'PENDING';\n\n-- 2. Phân tích kế hoạch thực thi kèm thống kê I/O Buffers\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT id, total_amount, currency\nFROM orders\nWHERE tenant_id = 42 AND status = 'PENDING'\nORDER BY created_at DESC\nLIMIT 50;\n\n-- 3. Cấu hình PgBouncer Transaction Pooling (pgbouncer.ini)\n-- [pgbouncer]\n-- pool_mode = transaction\n-- max_client_conn = 5000\n-- default_pool_size = 50\n-- reserve_pool_size = 10"
+      },
+      "callout": {
+        "type": "tip",
+        "title": "Luôn dùng `CREATE INDEX CONCURRENTLY` trên bảng đang chạy Production",
+        "text": "Lệnh `CREATE INDEX` thông thường giữ khóa `SHARE`, chặn đứng mọi lệnh `INSERT`, `UPDATE`, `DELETE` trong suốt quá trình quét bảng. `CREATE INDEX CONCURRENTLY` cho phép đọc và ghi tiếp tục bình thường (tuy chạy lâu hơn và không chạy được bên trong một transaction block)."
+      }
+    },
+    {
+      "id": "database-scaling-ha",
+      "title": "6. Database Scaling & High Availability",
+      "summary": "Chiến lược mở rộng DB (Vertical vs Horizontal), kiến trúc Primary-Replica với Streaming Replication, phân biệt Partitioning vs Sharding, Read/Write Splitting và định lý CAP.",
+      "content": [
+        "Khi cơ sở dữ liệu chạm ngưỡng CPU, RAM hoặc IOPS, hướng đầu tiên và đơn giản nhất là **Vertical Scaling** (nâng cấp phần cứng máy chủ mạnh hơn) vì không cần sửa code ứng dụng. Tuy nhiên scale-up có giới hạn trần phần cứng, chi phí tăng phi tuyến và vẫn tồn tại **Single Point of Failure (SPOF)**. Để vừa tăng khả năng chịu tải đọc vừa đảm bảo **High Availability (HA)**, ta triển khai kiến trúc **Primary-Replica** thông qua **Streaming Replication** (Primary liên tục gửi WAL records tới các Standby Replica). **Asynchronous Replication** cho độ trễ ghi thấp nhất nhưng có thể mất vài transaction gần nhất nếu Primary chết đột ngột (RPO > 0) và phát sinh **Replication Lag**; còn **Synchronous Replication** đảm bảo không mất dữ liệu (RPO = 0) nhưng đánh đổi bằng độ trễ ghi cao hơn và nguy cơ treo ghi nếu replica gặp sự cố.",
+        "Để tự động failover mà không bị **Split-Brain** (hai node cùng nhận mình là Primary dẫn đến phân mảnh dữ liệu không thể gộp), các cụm PostgreSQL HA dùng công cụ như **Patroni** kết hợp kho đồng thuận phân tán (**etcd** hoặc **Consul**, dùng thuật toán Raft) giữ leader lock (TTL lease) cùng cơ chế fencing. Khi kích thước một bảng phình lên hàng trăm triệu dòng, kỹ sư cần phân biệt rõ **Partitioning** (chia nhỏ một bảng lớn thành nhiều bảng con theo Range/List/Hash **trên cùng một cụm DB**, giúp tăng tốc truy vấn nhờ **Partition Pruning** và dễ xóa dữ liệu cũ bằng `DROP TABLE` thay vì `DELETE` gây bloat) với **Sharding** (phân tán dữ liệu sang **nhiều máy chủ độc lập** theo Shard Key để mở rộng cả tải ghi lẫn dung lượng lưu trữ).",
+        "Trong hệ thống phân tán, **Định lý CAP** khẳng định khi xảy ra **Network Partition (P)** — sự cố chia cắt mạng không thể tránh khỏi — hệ thống buộc phải chọn giữa **Consistency (C)** (từ chối request hoặc block để đảm bảo mọi node trả về dữ liệu mới nhất, ví dụ etcd/ZooKeeper/Postgres Sync) hoặc **Availability (A)** (vẫn trả về kết quả từ node còn sống dù dữ liệu có thể hơi cũ, ví dụ Cassandra/DynamoDB ở chế độ eventual consistency). Hiểu đúng CAP giúp kiến trúc sư thiết kế **Read/Write Splitting** an toàn, đặc biệt là xử lý tình huống người dùng vừa ghi xong đọc lại ngay (**Read-Your-Own-Writes**) không bị đọc phải dữ liệu cũ do Replication Lag."
+      ],
+      "keyPoints": [
+        "**Streaming Replication (Sync vs Async)**: Async cho tốc độ ghi nhanh nhất nhưng có Replication Lag & rủi ro mất ít dữ liệu khi failover; Sync đảm bảo RPO = 0 nhưng tăng độ trễ mỗi `COMMIT`.",
+        "**High Availability & Chống Split-Brain**: Dùng **Patroni + etcd (3 hoặc 5 node quorum)** để bầu chọn Primary duy nhất; tuyệt đối không chạy cụm đồng thuận 2 node vì không có đa số khi đứt mạng.",
+        "**Partitioning vs Sharding**: Partitioning diễn ra trong 1 DB instance (tối ưu quản trị, Partition Pruning, xóa dữ liệu theo tháng tức thì); Sharding phân tán ra nhiều DB server độc lập (tăng năng lực ghi nhưng mất JOIN/transaction xuyên shard).",
+        "**Chọn Shard Key sai gây Hot Spot**: Nếu shard theo `created_at`, mọi lệnh ghi mới đều dồn vào 1 shard duy nhất; nên chọn shard key phân bố đều như `hash(tenant_id)` hoặc `hash(user_id)`.",
+        "**Read/Write Splitting & Replication Lag**: Định tuyến truy vấn báo cáo/đọc nặng sang Replica, nhưng các luồng quan trọng vừa ghi xong cần đọc lại ngay phải ép đọc từ Primary hoặc bám dính phiên tạm thời."
+      ],
+      "code": {
+        "lang": "sql",
+        "title": "PostgreSQL Declarative Range Partitioning & Giám sát Replication Lag",
+        "snippet": "-- 1. Tạo bảng Partitioned theo tháng giúp Partition Pruning & drop dữ liệu cũ tức thì\nCREATE TABLE audit_events (\n    id          BIGINT GENERATED ALWAYS AS IDENTITY,\n    tenant_id   INT NOT NULL,\n    event_type  TEXT NOT NULL,\n    created_at  TIMESTAMPTZ NOT NULL,\n    PRIMARY KEY (id, created_at)\n) PARTITION BY RANGE (created_at);\n\nCREATE TABLE audit_events_2026_11 PARTITION OF audit_events\n    FOR VALUES FROM ('2026-11-01') TO ('2026-12-01');\nCREATE TABLE audit_events_2026_12 PARTITION OF audit_events\n    FOR VALUES FROM ('2026-12-01') TO ('2027-01-01');\n\n-- 2. Kiểm tra Replication Lag trên Primary (tính theo bytes và thời gian)\nSELECT client_addr, state, sync_state,\n       pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn) AS lag_bytes,\n       replay_lag\nFROM pg_stat_replication;"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Bẫy Replication Lag trong tính năng Read-Your-Own-Writes",
+        "text": "Nếu người dùng vừa cập nhật hồ sơ cá nhân (ghi vào Primary) và trang web lập tức gọi API tải lại hồ sơ (định tuyến vào Read Replica đang trễ 200ms), họ sẽ thấy dữ liệu cũ chưa đổi! Giải pháp phổ biến là định tuyến request đọc của chính user đó về Primary trong vài giây sau khi ghi, hoặc kiểm tra LSN/version trước khi đọc từ Replica."
+      }
+    },
+    {
+      "id": "caching-redis",
+      "title": "7. Caching Strategies & Redis trong Production",
+      "summary": "Làm chủ các chiến lược Caching (Cache-Aside, Write-Through, Write-Behind), cấu trúc dữ liệu Redis, chính sách Eviction, Persistence (RDB/AOF), Distributed Lock và xử lý sự cố Cache Stampede/Penetration/Avalanche.",
+      "content": [
+        "**Caching** lưu bản sao dữ liệu nóng trong RAM (như **Redis** hoặc Memcached) để rút ngắn độ trễ từ hàng chục mili-giây xuống dưới 1ms và giảm tải cho database chính. **Cache-Aside (Lazy Loading)** là chiến lược phổ biến nhất: ứng dụng đọc cache trước, nếu cache miss thì truy vấn DB rồi nạp lại vào cache; khi ghi sẽ cập nhật DB rồi xóa (invalidate) key tương ứng trong cache. Ngoài ra còn có **Write-Through** (ghi đồng bộ vào cả cache và DB giúp cache luôn mới nhưng tăng độ trễ ghi) và **Write-Behind/Write-Back** (ghi vào cache trước, flush xuống DB bất đồng bộ theo lô — tốc độ ghi siêu nhanh nhưng có nguy cơ mất dữ liệu nếu cache sập trước khi flush).",
+        "Redis nổi tiếng nhờ tốc độ cực cao với mô hình **single-threaded event loop** (I/O multiplexing, bổ sung threaded I/O cho đọc/ghi socket từ Redis 6) tránh overhead khóa lock, đồng thời cung cấp hệ cấu trúc dữ liệu phong phú: `String` (counter, session, rate limit), `Hash` (lưu object nhiều thuộc tính), `List` (hàng đợi/timeline), `Set` (tập phần tử duy nhất, giao/hợp), **Sorted Set (`ZSET`)** (bảng xếp hạng leaderboard, sliding window rate limiter theo timestamp) và **Stream** (event log có consumer groups). Về lưu trữ bền vững, **RDB** chụp snapshot định kỳ qua `fork()` (tốn ít dung lượng, khôi phục nhanh nhưng có thể mất dữ liệu từ lần chụp gần nhất), còn **AOF** ghi từng lệnh thay đổi dữ liệu (`appendfsync everysec` chỉ mất tối đa ~1 giây dữ liệu); production thường bật kết hợp cả hai (**RDB + AOF**).",
+        "Khi vận hành Redis ở quy mô lớn, cần thiết lập `maxmemory` và **Eviction Policy** phù hợp (`allkeys-lru` hoặc `allkeys-lfu` cho cache thuần túy; `volatile-ttl` khi trộn key có TTL và key vĩnh viễn; `noeviction` khi dùng Redis làm queue/broker không được phép tự xóa dữ liệu). Kỹ sư cũng phải phòng thủ trước 3 lỗi kinh điển: **Cache Stampede / Thundering Herd** (một hot key hết hạn khiến hàng nghìn request cùng dồn xuống DB — khắc phục bằng mutex lock hoặc jitter TTL), **Cache Penetration** (request liên tục hỏi ID không tồn tại xuyên thẳng qua cache xuống DB — khắc phục bằng **Bloom Filter** hoặc cache giá trị rỗng TTL ngắn), và **Cache Avalanche** (hàng loạt key cùng hết hạn một lúc hoặc cụm Redis chết — khắc phục bằng cộng thêm TTL ngẫu nhiên và Circuit Breaker)."
+      ],
+      "keyPoints": [
+        "**Cache-Aside**: Khi cập nhật DB, nên **xóa (delete) key trong cache** thay vì cập nhật đè vào cache để giảm thiểu race condition giữa hai luồng ghi đồng thời.",
+        "**Redis Data Structures**: Dùng `ZSET` cho Leaderboard & Sliding Window Rate Limit; `Hash` tiết kiệm RAM hơn nhiều key `String` nhỏ rời rạc; `Stream` cho message queue có acknowledgment.",
+        "**Eviction Policies**: `allkeys-lru` loại bỏ key ít dùng gần đây nhất trên toàn bộ key; `allkeys-lfu` loại bỏ key ít tần suất truy cập nhất; `noeviction` trả lỗi OOM khi đầy RAM.",
+        "**RDB vs AOF**: RDB khôi phục nhanh, file gọn nhưng RPO lớn hơn (vài phút); AOF (`everysec`) bền vững cao hơn (RPO ~1s) nhưng file lớn hơn và cần cơ chế rewrite định kỳ.",
+        "**Distributed Lock chuẩn với Redis**: Tạo lock nguyên tử bằng `SET lock_key unique_token NX PX 10000`, và chỉ giải phóng lock bằng **Lua script** kiểm tra đúng `unique_token` trước khi `DEL` để không xóa nhầm lock của tiến trình khác."
+      ],
+      "table": {
+        "headers": [
+          "Chiến lược Cache",
+          "Cách hoạt động",
+          "Ưu điểm",
+          "Nhược điểm / Rủi ro"
+        ],
+        "rows": [
+          [
+            "Cache-Aside (Lazy Loading)",
+            "App đọc cache; miss → đọc DB → ghi cache. Ghi DB → xóa cache",
+            "Chỉ cache dữ liệu thực sự được đọc; chịu lỗi khi cache sập",
+            "Cache miss lần đầu chậm; có thể stale nhẹ nếu không invalidate kỹ"
+          ],
+          [
+            "Write-Through",
+            "App ghi vào Cache, Cache ghi đồng bộ xuống DB ngay",
+            "Dữ liệu giữa Cache và DB luôn đồng bộ; ít cache miss",
+            "Tăng độ trễ mọi thao tác ghi; tốn RAM cho dữ liệu ghi xong ít đọc"
+          ],
+          [
+            "Write-Behind (Write-Back)",
+            "App ghi vào Cache xong trả về ngay; nền flush batch xuống DB",
+            "Thông lượng ghi cực cao, gom nhiều update thành 1 lệnh DB",
+            "Rủi ro mất dữ liệu nếu Redis crash trước khi flush; phức tạp triển khai"
+          ],
+          [
+            "Read-Through",
+            "App chỉ gọi Cache; Cache tự biết cách nạp từ DB khi miss",
+            "Code ứng dụng gọn gàng, tách biệt tầng lưu trữ",
+            "Phụ thuộc thư viện/proxy cache hỗ trợ loader plugin"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "lua",
+        "title": "Distributed Lock an toàn trên Redis (Acquire & Atomic Release bằng Lua Script)",
+        "snippet": "-- 1. Acquire Lock (chạy trực tiếp bằng Redis command):\n-- SET lock:order:98765 \"worker-a:uuid-4f8b\" NX PX 15000\n\n-- 2. Release Lock an toàn bằng Lua Script (chạy nguyên tử trên Redis single-thread)\n-- Chỉ xóa key nếu giá trị khớp đúng owner token để tránh xóa nhầm lock đã hết hạn và bị worker khác chiếm!\nif redis.call(\"GET\", KEYS[1]) == ARGV[1] then\n    return redis.call(\"DEL\", KEYS[1])\nelse\n    return 0\nend"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Không bao giờ chạy lệnh `KEYS *` trên Redis Production",
+        "text": "Vì Redis xử lý lệnh trên một luồng chính duy nhất, lệnh `KEYS *` có độ phức tạp `O(N)` sẽ khóa cứng toàn bộ server Redis trong nhiều giây nếu có hàng triệu key, khiến toàn bộ microservice timeout hàng loạt. Luôn sử dụng lệnh **`SCAN`** (duyệt theo cursor từng lô nhỏ không block lâu)."
+      }
+    },
+    {
+      "id": "database-devops-ops",
+      "title": "8. Database Operations trong DevOps",
+      "summary": "Thực hành vận hành cơ sở dữ liệu chuyên nghiệp: Zero-downtime Schema Migrations (Expand-and-Contract), công cụ Flyway/Liquibase, Backup & PITR, giám sát `pg_stat_statements` và bảo mật kết nối DB.",
+      "content": [
+        "Thay đổi schema trên database production đang có hàng nghìn request/giây là một trong những thao tác rủi ro cao nhất của DevOps/SRE. Một lệnh `ALTER TABLE` tưởng chừng vô hại (như đổi kiểu dữ liệu cột, thêm ràng buộc `NOT NULL` quét toàn bảng, hoặc đổi tên cột đang được bản code cũ đọc) có thể yêu cầu khóa **`ACCESS EXCLUSIVE`**, tạo hàng đợi lock chặn đứng toàn bộ truy vấn phía sau và gây downtime ngay lập tức. Quy chuẩn vàng là áp dụng mẫu **Expand-and-Contract (Parallel Change)**: bước 1 (Expand) thêm cột/bảng mới tương thích ngược và ghi song song (dual-write); bước 2 (Migrate) backfill dữ liệu cũ theo từng lô nhỏ để tránh bloat và lock dài; bước 3 (Contract) chỉ xóa cột cũ sau khi toàn bộ phiên bản ứng dụng cũ đã được thay thế hoàn toàn.",
+        "Mọi thay đổi schema cần được quản lý bằng mã nguồn (Database-as-Code) qua công cụ như **Flyway** hoặc **Liquibase** tích hợp vào pipeline CI/CD, lưu lịch sử phiên bản và checksum để đảm bảo môi trường dev, staging, production đồng nhất tuyệt đối. Song song đó, chiến lược **Backup & Disaster Recovery** phải được thiết kế theo hai chỉ số **RPO** (Recovery Point Objective — lượng dữ liệu tối đa chấp nhận mất) và **RTO** (Recovery Time Objective — thời gian tối đa để khôi phục). Thay vì chỉ dùng logical backup (`pg_dump`) gây RPO lớn theo chu kỳ ngày, hệ thống production kết hợp physical base backup (`pg_basebackup` / **pgBackRest** / **WAL-G**) với **WAL Archiving** liên tục lên Object Storage (S3/GCS) để đạt **Point-in-Time Recovery (PITR)** — khôi phục database về đúng một giây cụ thể trước khi xảy ra sự cố xóa nhầm dữ liệu.",
+        "Để chủ động phát hiện suy giảm hiệu năng, kỹ sư vận hành bật extension **`pg_stat_statements`** (tổng hợp số lần gọi, tổng thời gian thực thi `total_exec_time`, thời gian trung bình và số block đọc đĩa của mọi câu truy vấn đã chuẩn hóa) kết hợp `log_min_duration_statement` và theo dõi lock qua `pg_locks`/`pg_stat_activity`. Về bảo mật, cơ sở dữ liệu bắt buộc phải nằm trong **Private Subnet** không mở public IP, mã hóa đường truyền bằng TLS với `sslmode=verify-full` (xác thực cả chứng chỉ CA lẫn hostname để chống MITM), áp dụng nguyên tắc **Least Privilege** (tách riêng role chạy migration có quyền DDL và role ứng dụng chỉ có `SELECT/INSERT/UPDATE/DELETE`), cùng xoay vòng mật khẩu tự động bằng **HashiCorp Vault** hoặc AWS Secrets Manager."
+      ],
+      "keyPoints": [
+        "**Expand-and-Contract Pattern**: Đảm bảo zero-downtime khi rolling update (hai phiên bản code cũ & mới cùng chạy song song) bằng cách tách thay đổi phá vỡ (breaking change) thành 3 giai đoạn tương thích ngược.",
+        "**Tránh Lock Queue Explosion**: Luôn đặt `SET lock_timeout = '2s';` trước khi chạy DDL migration; nếu không lấy được lock trong 2 giây thì fail sớm và retry, tránh chặn toàn bộ truy vấn đang chờ phía sau.",
+        "**Thêm `NOT NULL` không khóa lâu**: Dùng `ADD CONSTRAINT ... CHECK (col IS NOT NULL) NOT VALID;` (nhanh tức thì) rồi chạy `VALIDATE CONSTRAINT` (chỉ giữ `SHARE UPDATE EXCLUSIVE`, không chặn đọc/ghi).",
+        "**PITR (Point-in-Time Recovery)**: Kết hợp Base Backup định kỳ + lưu trữ WAL liên tục lên S3 (via pgBackRest/WAL-G) để khôi phục DB về đúng thời điểm trước sự cố `DROP TABLE` hay lỗi dữ liệu.",
+        "**`pg_stat_statements` & Bảo mật**: Theo dõi top query theo `total_exec_time` (tổng tải hệ thống), bắt buộc TLS `verify-full`, tách quyền Migration vs App Role và quản lý secrets động."
+      ],
+      "code": {
+        "lang": "sql",
+        "title": "Zero-Downtime Constraint Migration & Truy vấn Top Slow Queries bằng pg_stat_statements",
+        "snippet": "-- 1. Thêm ràng buộc NOT NULL an toàn trên bảng hàng trăm triệu dòng không block đọc/ghi\nSET lock_timeout = '3s';\n\n-- Bước A: Tạo constraint với NOT VALID (chỉ giữ ACCESS EXCLUSIVE trong vài mili-giây)\nALTER TABLE users\nADD CONSTRAINT users_email_not_null CHECK (email IS NOT NULL) NOT VALID;\n\n-- Bước B: Quét xác thực dữ liệu nền (chỉ giữ SHARE UPDATE EXCLUSIVE, cho phép đọc/ghi bình thường)\nALTER TABLE users VALIDATE CONSTRAINT users_email_not_null;\n\n-- 2. Tìm Top 10 truy vấn tiêu tốn nhiều thời gian CPU/I/O nhất hệ thống\nSELECT calls,\n       round(total_exec_time::numeric, 2) AS total_ms,\n       round(mean_exec_time::numeric, 2)  AS mean_ms,\n       rows,\n       left(query, 100) AS query_sample\nFROM pg_stat_statements\nORDER BY total_exec_time DESC\nLIMIT 10;"
+      },
+      "callout": {
+        "type": "info",
+        "title": "Quy tắc vàng về Backup: Chưa test khôi phục = Chưa có Backup",
+        "text": "Rất nhiều sự cố mất dữ liệu nghiêm trọng xảy ra dù hệ thống có cronjob backup hằng ngày — do file backup bị lỗi, thiếu WAL segment, sai khóa giải mã KMS hoặc mất hàng giờ vượt quá RTO. Hãy tự động hóa quy trình **Restore Drill** định kỳ (hằng tuần/tháng) lên môi trường staging để xác minh cả tính toàn vẹn dữ liệu lẫn thời gian RTO thực tế."
+      }
+    }
+  ],
+  "questions": [
+    {
+      "id": 1,
+      "question": "Sự khác biệt cốt lõi giữa Forward Proxy và Reverse Proxy là gì?",
+      "options": [
+        "Forward Proxy đứng trước server để ẩn địa chỉ IP backend, còn Reverse Proxy đứng phía client",
+        "Forward Proxy đại diện cho client truy cập ra ngoài, còn Reverse Proxy đại diện cho backend server tiếp nhận request từ bên ngoài",
+        "Forward Proxy chỉ hoạt động với giao thức HTTPS, còn Reverse Proxy chỉ hoạt động với HTTP/1.1",
+        "Forward Proxy không thể cache dữ liệu, còn Reverse Proxy luôn lưu toàn bộ database trong RAM"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Forward Proxy đứng về phía client để kiểm soát truy cập outbound hoặc ẩn IP client; Reverse Proxy đứng trước các backend server để tiếp nhận request thay mặt server, giúp che giấu hạ tầng nội bộ, cân bằng tải và thực hiện TLS termination.",
+      "category": "Reverse Proxy & Nginx"
+    },
+    {
+      "id": 2,
+      "question": "Khi nào bạn nên ưu tiên sử dụng Layer 4 Load Balancer (như AWS NLB) thay vì Layer 7 Load Balancer (như AWS ALB / Nginx HTTP)?",
+      "options": [
+        "Khi cần định tuyến request dựa trên URL path `/api/v1` và HTTP cookie",
+        "Khi cần thực hiện WAF, chặn SQL Injection trong HTTP body và nén gzip",
+        "Khi cần thông lượng cực lớn, độ trễ cực thấp ở tầng TCP/UDP hoặc cân bằng tải giao thức không phải HTTP (như cơ sở dữ liệu, MQTT)",
+        "Khi muốn thực hiện A/B testing theo header `X-Beta-User` mà không sửa ứng dụng"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "L4 Load Balancer định tuyến gói tin chỉ dựa trên IP và Port ở tầng Transport (TCP/UDP) mà không giải mã payload ứng dụng, nên đạt độ trễ cực thấp, thông lượng cao và hoạt động với mọi giao thức TCP/UDP.",
+      "category": "Reverse Proxy & Nginx"
+    },
+    {
+      "id": 3,
+      "question": "Trong cấu hình Nginx `upstream`, thuật toán cân bằng tải nào phù hợp nhất khi các request API có thời gian xử lý chênh lệch rất lớn (từ 10ms đến 15 giây)?",
+      "options": [
+        "Least Connections (`least_conn`)",
+        "Round Robin mặc định",
+        "IP Hash (`ip_hash`)",
+        "Random không trọng số"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "`least_conn` gửi request mới tới backend có số kết nối đang xử lý ít nhất, tránh tình trạng một server bị dồn nhiều request nặng trong khi server khác rảnh rỗi như khi dùng Round Robin.",
+      "category": "Reverse Proxy & Nginx"
+    },
+    {
+      "id": 4,
+      "question": "Nếu chỉ thêm `keepalive 64;` vào block `upstream` của Nginx mà quên cấu hình gì trong `location`, Nginx vẫn sẽ đóng kết nối tới backend sau mỗi request?",
+      "options": [
+        "Quên bật `gzip on;` và `tcp_nodelay on;`",
+        "Quên đặt `proxy_buffering off;` và `keepalive_timeout 0;`",
+        "Quên khai báo `listen 443 ssl http2;` trong block `server`",
+        "Quên đặt `proxy_http_version 1.1;` và `proxy_set_header Connection \"\";`"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Mặc định `proxy_pass` dùng HTTP/1.0 và gửi header `Connection: close` tới upstream. Phải đặt `proxy_http_version 1.1;` và xóa header `Connection` thành rỗng (`\"\"`) thì kết nối keepalive tới upstream mới thực sự được tái sử dụng.",
+      "category": "Reverse Proxy & Nginx"
+    },
+    {
+      "id": 5,
+      "question": "Trong Nginx, mục đích chính của SSL/TLS Termination tại Reverse Proxy là gì?",
+      "options": [
+        "Loại bỏ hoàn toàn nhu cầu mua hoặc gia hạn chứng chỉ TLS cho tên miền",
+        "Bắt buộc mọi giao tiếp nội bộ giữa Nginx và backend phải chạy qua UDP thay vì TCP",
+        "Tập trung quản lý chứng chỉ số tại một điểm và giảm tải CPU giải mã TLS cho các backend server phía sau",
+        "Tăng kích thước header HTTP để ngăn chặn tấn công DDoS tầng ứng dụng"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "TLS Termination giải mã kết nối HTTPS ngay tại biên (Reverse Proxy), giúp tập trung quản lý/gia hạn chứng chỉ ở một nơi, giảm tải CPU cho ứng dụng backend và cho phép proxy kiểm tra/định tuyến nội dung HTTP.",
+      "category": "Reverse Proxy & Nginx"
+    },
+    {
+      "id": 6,
+      "question": "Trong cấu hình rate limiting của Nginx: `limit_req zone=api_limit burst=20 nodelay;`, tham số `nodelay` có tác dụng gì?",
+      "options": [
+        "Cho phép các request nằm trong ngưỡng `burst=20` được chuyển tiếp xử lý ngay lập tức thay vì bị làm chậm (delay) theo từng nhịp `rate`",
+        "Từ chối ngay tất cả request vượt quá `rate` mà không dùng hàng đợi `burst`",
+        "Bỏ qua hoàn toàn giới hạn `rate`, cho phép không giới hạn request khi có `burst`",
+        "Tự động tăng gấp đôi bộ nhớ `zone` khi lưu lượng vượt quá 20 request/giây"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Không có `nodelay`, các request nằm trong `burst` sẽ bị Nginx giữ lại và xả từ từ theo tốc độ `rate` (gây tăng độ trễ). Với `nodelay`, tối đa 20 request burst được chuyển tiếp ngay lập tức trong khi vẫn tiêu thụ slot trong bucket, còn request vượt quá burst sẽ nhận lỗi `503`/`429`.",
+      "category": "Reverse Proxy & Nginx"
+    },
+    {
+      "id": 7,
+      "question": "Khi ứng dụng backend đứng sau Nginx Reverse Proxy, vì sao hàm đọc IP client của backend thường chỉ thấy IP `127.0.0.1` hoặc IP nội bộ của Nginx nếu không cấu hình thêm?",
+      "options": [
+        "Vì tường lửa Linux chặn việc truyền địa chỉ IP công khai sang container",
+        "Vì giao thức HTTP/2 mặc định xóa bỏ toàn bộ địa chỉ IP nguồn trên tầng mạng",
+        "Vì Nginx luôn mã hóa địa chỉ IP client bằng SHA-256 trước khi chuyển tiếp",
+        "Vì kết nối TCP tới backend được khởi tạo trực tiếp bởi Nginx; backend cần đọc header `X-Forwarded-For` hoặc `X-Real-IP` do Nginx truyền vào"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "Reverse Proxy tạo một kết nối TCP riêng tới backend nên IP nguồn tầng TCP là IP của Nginx. Do đó cần cấu hình `proxy_set_header X-Real-IP $remote_addr;` và `X-Forwarded-For` (đồng thời chỉ tin tưởng header này từ proxy tin cậy để chống giả mạo).",
+      "category": "Reverse Proxy & Nginx"
+    },
+    {
+      "id": 8,
+      "question": "Hạn chế lớn nhất của thuật toán cân bằng tải `IP Hash` trong môi trường người dùng thực tế là gì?",
+      "options": [
+        "Không thể hoạt động với giao thức HTTPS",
+        "Có thể gây lệch tải nghiêm trọng khi hàng nghìn người dùng cùng chia sẻ một IP công khai phía sau Corporate NAT hoặc mạng di động CGNAT",
+        "Không hỗ trợ nhiều hơn 2 backend server trong một nhóm upstream",
+        "Tốn nhiều CPU để giải mã payload JSON hơn các thuật toán khác"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "`ip_hash` ánh xạ địa chỉ IP client sang một backend cố định. Nếu nhiều người dùng đi qua cùng một văn phòng/NAT gateway, toàn bộ traffic của họ sẽ đổ dồn vào đúng 1 backend server gây quá tải cục bộ.",
+      "category": "Reverse Proxy & Nginx"
+    },
+    {
+      "id": 9,
+      "question": "Tại sao không nên bật nén `gzip` hoặc `brotli` trên Nginx cho các file ảnh JPEG/PNG, video MP4 hoặc file ZIP?",
+      "options": [
+        "Các định dạng này vốn đã được nén sẵn nên nén lại tốn nhiều CPU mà kích thước giảm không đáng kể (thậm chí phình to thêm)",
+        "Trình duyệt không hỗ trợ giải nén đối với tài nguyên tĩnh có kích thước trên 1MB",
+        "Nginx sẽ làm hỏng checksum của file nhị phân khi đi qua module `gzip`",
+        "Brotli chỉ hỗ trợ nén HTML thuần và không thể nén CSS hay JSON"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "JPEG, PNG, MP4, WebP, ZIP đã sử dụng thuật toán nén tối ưu riêng. Nén thêm bằng gzip/brotli vừa lãng phí CPU vừa tăng độ trễ phản hồi mà gần như không giảm dung lượng.",
+      "category": "Reverse Proxy & Nginx"
+    },
+    {
+      "id": 10,
+      "question": "Trong cụm Nginx phục vụ lưu lượng cao, bạn thấy lượng lớn lỗi `502 Bad Gateway` hoặc `Cannot assign requested address` khi gọi upstream trong log. Nguyên nhân rất phổ biến là gì?",
+      "options": [
+        "Chứng chỉ TLS phía client bị hết hạn",
+        "Thuật toán `least_conn` bị deadlock khi một upstream trả về mã `404`",
+        "Kích thước `gzip_min_length` đặt quá nhỏ dưới 1024 bytes",
+        "Cạn kiệt ephemeral ports (nhiều socket ở trạng thái `TIME_WAIT`) do không bật upstream keepalive"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Khi Nginx mở và đóng kết nối TCP mới tới upstream cho từng request, mỗi kết nối đóng lại ở lại trạng thái `TIME_WAIT` khoảng 60s. Ở mức vài nghìn RPS, dải ephemeral ports nhanh chóng bị cạn kiệt dẫn tới lỗi `Cannot assign requested address`.",
+      "category": "Reverse Proxy & Nginx"
+    },
+    {
+      "id": 11,
+      "question": "Sự khác biệt giữa lỗi `502 Bad Gateway` và `504 Gateway Timeout` trả về từ Nginx Reverse Proxy là gì?",
+      "options": [
+        "`502` chỉ xảy ra với L4 Load Balancer; `504` chỉ xảy ra với L7 Load Balancer",
+        "`502` nghĩa là backend trả phản hồi không hợp lệ hoặc từ chối/ngắt kết nối; `504` nghĩa là backend không kịp trả phản hồi trong thời gian `proxy_read_timeout`",
+        "`502` là lỗi do client gửi sai cú pháp JSON; `504` là lỗi do hết dung lượng đĩa trên client",
+        "`502` do vượt ngưỡng `limit_req`; `504` do chứng chỉ SSL hết hạn"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "`502 Bad Gateway` xảy ra khi upstream chết, refuse connection hoặc trả response hỏng; còn `504 Gateway Timeout` xảy ra khi Nginx kết nối được nhưng chờ quá thời hạn (`proxy_read_timeout`/`proxy_connect_timeout`) mà upstream chưa trả dữ liệu.",
+      "category": "Reverse Proxy & Nginx"
+    },
+    {
+      "id": 12,
+      "question": "Trong Nginx upstream, cặp tham số `max_fails=3 fail_timeout=30s` thực hiện cơ chế gì?",
+      "options": [
+        "Tự động khởi động lại tiến trình backend sau 3 lần lỗi liên tiếp",
+        "Gửi gói tin HTTP `/healthz` chủ động mỗi 30 giây tới backend ngay cả khi không có traffic",
+        "Passive health check: nếu 3 request thực tế liên tiếp tới server đó thất bại trong vòng 30 giây, Nginx đánh dấu server đó là không khả dụng trong 30 giây tiếp theo",
+        "Giới hạn mỗi client tối đa 3 request trong mỗi khung 30 giây"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Nginx Open Source dùng passive health check qua `max_fails` và `fail_timeout` dựa trên lưu lượng thực. Khi server vượt số lỗi trong cửa sổ `fail_timeout`, Nginx tạm ngừng gửi traffic sang đó trong khoảng `fail_timeout` rồi mới thử gửi lại.",
+      "category": "Reverse Proxy & Nginx"
+    },
+    {
+      "id": 13,
+      "question": "So với `gzip`, ưu điểm và lưu ý chính khi triển khai nén `brotli` trên Nginx là gì?",
+      "options": [
+        "Brotli hoạt động được trên cả HTTP không mã hóa lẫn HTTPS mà không cần trình duyệt hỗ trợ",
+        "Brotli luôn nén nhanh hơn gzip ở mọi mức độ (level 1 đến 11) cho nội dung động",
+        "Brotli chỉ nén được file hình ảnh và font chữ, không nén được JSON API",
+        "Brotli đạt tỷ lệ nén cao hơn gzip 15–25% cho text/JS/JSON nhưng chỉ được trình duyệt hỗ trợ qua HTTPS và mức nén động nên đặt vừa phải (level 4–6) để tránh tốn CPU"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Brotli cho tỷ lệ nén vượt trội so với gzip, nhưng mức nén cao (level 9–11) tốn CPU rất lớn nên chỉ nên dùng để nén trước (pre-compress static assets), còn response động chỉ nên dùng level 4–5 qua HTTPS.",
+      "category": "Reverse Proxy & Nginx"
+    },
+    {
+      "id": 14,
+      "question": "Vì sao gRPC thường có hiệu năng cao hơn REST (JSON trên HTTP/1.1) trong giao tiếp nội bộ giữa các microservice?",
+      "options": [
+        "Vì gRPC sử dụng giao thức UDP không cần bắt tay kết nối và không mã hóa TLS",
+        "Vì gRPC chạy trên HTTP/2 (hỗ trợ multiplexing, nén header HPACK) và tuần tự hóa nhị phân gọn nhẹ bằng Protocol Buffers",
+        "Vì gRPC bỏ qua hoàn toàn tầng Load Balancer và gọi trực tiếp vào database của service khác",
+        "Vì gRPC tự động lưu cache mọi phản hồi vào trình duyệt người dùng"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "gRPC tận dụng HTTP/2 cho phép nhiều stream song song trên cùng một kết nối TCP và dùng Protocol Buffers dạng nhị phân có schema chặt chẽ, giúp giảm kích thước payload và thời gian serialize/deserialize so với JSON text.",
+      "category": "API & Gateway"
+    },
+    {
+      "id": 15,
+      "question": "Một hệ thống dùng gRPC nội bộ trên Kubernetes nhưng nhận thấy mọi request chỉ đổ dồn về 1 Pod duy nhất sau khi scale lên 5 Pod. Nguyên nhân kỹ thuật cốt lõi là gì?",
+      "options": [
+        "Protocol Buffers chỉ hỗ trợ tối đa một địa chỉ IP đích trên mỗi service",
+        "Kubernetes không cho phép Pod lắng nghe đồng thời trên cùng một port HTTP/2",
+        "gRPC chạy trên kết nối HTTP/2 sống lâu (long-lived TCP connection), nên L4 Load Balancer mặc định của Kubernetes Service (`kube-proxy`) chỉ cân bằng tải theo từng kết nối TCP thay vì từng RPC request",
+        "CORS preflight chặn client mở kết nối tới các Pod mới được scale"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "HTTP/2 ghép nhiều RPC request vào chung một kết nối TCP bền vững. L4 load balancer (`kube-proxy`) chỉ chọn 1 Pod khi kết nối TCP được thiết lập. Khắc phục bằng L7 Load Balancer (Envoy/Istio/Linkerd) hoặc client-side load balancing với Headless Service.",
+      "category": "API & Gateway"
+    },
+    {
+      "id": 16,
+      "question": "Ưu điểm nổi bật của GraphQL so với REST API truyền thống là gì, và thách thức lớn đi kèm khi vận hành production là gì?",
+      "options": [
+        "Ưu điểm là client lấy đúng trường dữ liệu cần thiết (giải quyết over-fetching/under-fetching); thách thức là khó dùng HTTP caching, dễ bị N+1 query và truy vấn lồng nhau quá sâu gây DoS",
+        "Ưu điểm là hỗ trợ HTTP CDN cache tự động tốt hơn REST; thách thức là không thể truyền header xác thực",
+        "Ưu điểm là dùng payload nhị phân nhỏ hơn Protobuf; thách thức là không chạy được trên trình duyệt",
+        "Ưu điểm là tự động đảm bảo ACID transaction xuyên microservice; thách thức là không hỗ trợ JSON"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "GraphQL giúp client linh hoạt định nghĩa dữ liệu cần lấy trong 1 request, nhưng vì phần lớn đi qua 1 endpoint `POST /graphql` nên khó cache ở CDN, dễ gặp N+1 nếu thiếu DataLoader và cần giới hạn query depth/complexity chống DoS.",
+      "category": "API & Gateway"
+    },
+    {
+      "id": 17,
+      "question": "Trong thiết kế API thanh toán (`POST /v1/charges`), làm thế nào để đảm bảo an toàn khi client gặp timeout và thực hiện retry?",
+      "options": [
+        "Chuyển API thanh toán sang phương thức `GET` để trình duyệt tự cache",
+        "Yêu cầu client gửi kèm header `Idempotency-Key` duy nhất cho mỗi giao dịch; server kiểm tra/lưu key này cùng kết quả (trong DB unique constraint hoặc Redis) để trả lại kết quả cũ nếu nhận trùng",
+        "Tắt hoàn toàn cơ chế retry ở phía client và API Gateway",
+        "Dựa vào địa chỉ IP của client để chặn mọi request thứ hai trong vòng 1 giờ"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "`POST` vốn không tự idempotent. Dùng `Idempotency-Key` (do client sinh ra, thường là UUID) giúp server nhận diện các lần gọi lại của cùng một ý định giao dịch và tránh trừ tiền nhiều lần.",
+      "category": "API & Gateway"
+    },
+    {
+      "id": 18,
+      "question": "Theo đặc tả HTTP, tập hợp các phương thức nào sau đây đều có tính Idempotent (gọi lặp lại nhiều lần tạo ra trạng thái tài nguyên giống như gọi một lần)?",
+      "options": [
+        "`POST`, `PATCH`, `CONNECT`",
+        "Chỉ duy nhất `GET` và `OPTIONS`",
+        "`GET`, `PUT`, `DELETE`, `HEAD`",
+        "Tất cả mọi phương thức HTTP trừ `DELETE`"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "`GET`, `HEAD`, `OPTIONS` vừa safe vừa idempotent; `PUT` (thay thế toàn bộ tài nguyên) và `DELETE` (xóa tài nguyên) có tính idempotent; trong khi `POST` và (thường là) `PATCH` không đảm bảo idempotent.",
+      "category": "API & Gateway"
+    },
+    {
+      "id": 19,
+      "question": "Hạn chế chính của thuật toán Rate Limiting kiểu Fixed Window Counter (cửa sổ cố định theo từng phút) là gì?",
+      "options": [
+        "Cho phép lưu lượng vượt tới gấp đôi giới hạn trong thời gian ngắn tại ranh giới chuyển giao giữa hai cửa sổ liên tiếp",
+        "Không thể áp dụng trên Redis vì Redis không hỗ trợ lệnh `INCR`",
+        "Tốn quá nhiều RAM để lưu từng timestamp của mọi request trong cửa sổ",
+        "Luôn từ chối cả các request hợp lệ đầu tiên ngay khi cửa sổ mới bắt đầu"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Nếu giới hạn là 100 req/phút, client có thể gửi 100 request lúc 00:59 và thêm 100 request nữa lúc 01:00 — tạo ra 200 request chỉ trong 2 giây. Sliding Window Counter hoặc Token Bucket khắc phục hiệu quả hiện tượng này.",
+      "category": "API & Gateway"
+    },
+    {
+      "id": 20,
+      "question": "Sự khác biệt chính giữa thuật toán Token Bucket và Leaky Bucket trong Rate Limiting là gì?",
+      "options": [
+        "Hai thuật toán hoàn toàn giống nhau, chỉ khác tên gọi giữa AWS và Google Cloud",
+        "Leaky Bucket cho phép burst không giới hạn còn Token Bucket chặn mọi burst",
+        "Token Bucket chỉ dùng cho tầng L4 TCP, còn Leaky Bucket chỉ dùng cho GraphQL",
+        "Token Bucket cho phép các đợt burst ngắn hạn nếu còn token tích lũy; Leaky Bucket làm mượt lưu lượng đầu ra ở tốc độ cố định (không cho burst ra downstream)"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Token Bucket nạp token theo tốc độ ổn định tới dung lượng tối đa, cho phép tiêu thụ nhiều token cùng lúc để đáp ứng burst ngắn; Leaky Bucket xả request ra khỏi hàng đợi ở nhịp đều đặn cố định.",
+      "category": "API & Gateway"
+    },
+    {
+      "id": 21,
+      "question": "Trong mẫu thiết kế Circuit Breaker, trạng thái `Half-Open` dùng để làm gì?",
+      "options": [
+        "Chặn vĩnh viễn toàn bộ lưu lượng cho tới khi kỹ sư can thiệp khởi động lại dịch vụ bằng tay",
+        "Giảm một nửa kích thước payload JSON để tiết kiệm băng thông mạng",
+        "Sau thời gian chờ `Open`, cho phép một lượng nhỏ request thử nghiệm đi qua để kiểm tra xem downstream đã hồi phục chưa trước khi đóng mạch lại (`Closed`) hoặc mở lại (`Open`)",
+        "Chuyển toàn bộ request sang cơ sở dữ liệu dự phòng mãi mãi"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "Circuit Breaker có 3 trạng thái: `Closed` (bình thường), `Open` (ngắt nhanh fail-fast khi lỗi vượt ngưỡng) và `Half-Open` (thả một vài request thăm dò: thành công → `Closed`, thất bại → quay lại `Open`).",
+      "category": "API & Gateway"
+    },
+    {
+      "id": 22,
+      "question": "Khi cấu hình Retry giữa các service, tại sao phải thêm yếu tố **Jitter** (độ trễ ngẫu nhiên) vào **Exponential Backoff**?",
+      "options": [
+        "Để phá vỡ sự đồng bộ khi hàng nghìn client cùng bị lỗi và retry vào đúng cùng một giây (tránh hiệu ứng Thundering Herd)",
+        "Để giảm số lần kiểm tra chữ ký JWT trên API Gateway",
+        "Để biến giao thức TCP thành bất đồng bộ giống UDP",
+        "Để đảm bảo request luôn quay lại đúng backend server cũ đã xử lý trước đó"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Nếu không có Jitter, tất cả client bị lỗi cùng lúc sẽ đồng loạt retry sau 1s, 2s, 4s... tạo thành các đỉnh tải đánh gục server đang cố gắng hồi phục. Jitter rải đều thời điểm retry ra theo thời gian.",
+      "category": "API & Gateway"
+    },
+    {
+      "id": 23,
+      "question": "Khi nào trình duyệt tự động gửi một **CORS Preflight Request** (`OPTIONS`) trước khi gửi request chính tới API?",
+      "options": [
+        "Bất kỳ khi nào gọi cùng domain (`same-origin`) bằng phương thức `GET`",
+        "Chỉ khi backend trả về mã trạng thái `500 Internal Server Error`",
+        "Chỉ khi API được gọi từ công cụ dòng lệnh `curl` hoặc Postman",
+        "Khi thực hiện cross-origin request không thuộc diện 'simple request' (ví dụ dùng `PUT`/`DELETE`, header tùy biến như `Authorization`, hoặc `Content-Type: application/json`)"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "CORS là cơ chế bảo vệ do trình duyệt thực thi (không áp dụng cho `curl`/server-to-server). Khi request cross-origin có phương thức khác `GET/HEAD/POST` hoặc header tùy biến như `Authorization`, `Content-Type: application/json`, trình duyệt gửi `OPTIONS` để hỏi server có cho phép không.",
+      "category": "API & Gateway"
+    },
+    {
+      "id": 24,
+      "question": "Nhận định nào sau đây là **SAI** về JSON Web Token (JWT) tiêu chuẩn (JWS)?",
+      "options": [
+        "Phần Payload của JWT chỉ được mã hóa Base64Url chứ không được mã hóa bí mật (encryption), nên bất kỳ ai cầm token đều đọc được nội dung",
+        "Payload của JWT được mã hóa AES-256 mặc định nên có thể lưu an toàn mật khẩu và số thẻ tín dụng của người dùng",
+        "Vì JWT không lưu trạng thái trên server (stateless), việc thu hồi (revoke) ngay lập tức một token chưa hết hạn đòi hỏi thêm cơ chế như blacklist trên Redis hoặc giữ TTL thật ngắn",
+        "Chữ ký (Signature) giúp server phát hiện nếu Payload bị kẻ tấn công sửa đổi"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "JWT thông thường (JWS) chỉ ký để chống giả mạo chứ không mã hóa nội dung (Base64Url giải mã dễ dàng). Không bao giờ đặt dữ liệu nhạy cảm như mật khẩu hay secret vào JWT payload.",
+      "category": "API & Gateway"
+    },
+    {
+      "id": 25,
+      "question": "Trong OAuth 2.0, luồng xác thực (Grant Type) nào được khuyến nghị cho giao tiếp tự động giữa hai backend microservice (machine-to-machine) không có người dùng tương tác?",
+      "options": [
+        "Client Credentials Grant",
+        "Implicit Grant",
+        "Authorization Code Grant có màn hình đăng nhập trình duyệt",
+        "Resource Owner Password Credentials (ROPC)"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "**Client Credentials Grant** được thiết kế riêng cho giao tiếp service-to-service, trong đó ứng dụng backend xác thực trực tiếp với Authorization Server bằng `client_id` và `client_secret` (hoặc private key JWT) để lấy Access Token.",
+      "category": "API & Gateway"
+    },
+    {
+      "id": 26,
+      "question": "Tại sao OAuth 2.0 cho ứng dụng SPA (Single Page Application) và Mobile App hiện đại bắt buộc dùng **Authorization Code Flow kèm PKCE** thay vì Implicit Flow?",
+      "options": [
+        "Vì PKCE cho phép lưu `client_secret` cố định trực tiếp trong mã nguồn JavaScript mà không lo bị lộ",
+        "Vì Implicit Flow chỉ hỗ trợ XML chứ không hỗ trợ JSON",
+        "Vì PKCE loại bỏ hoàn toàn yêu cầu sử dụng HTTPS",
+        "Vì Implicit Flow trả Access Token trực tiếp trên URL fragment dễ bị rò rỉ qua browser history/referer, còn PKCE dùng `code_verifier`/`code_challenge` động ngăn chặn kẻ tấn công đánh cắp authorization code"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Public client (SPA, Mobile) không thể giữ bí mật `client_secret`. PKCE sinh cặp `code_verifier` (bí mật tạm) và bản băm `code_challenge` cho mỗi lần đăng nhập để chống tấn công chặn bắt authorization code, thay thế hoàn toàn Implicit Flow vốn kém an toàn.",
+      "category": "API & Gateway"
+    },
+    {
+      "id": 27,
+      "question": "Tại sao nhiều kiến trúc sư kinh nghiệm khuyên bắt đầu sản phẩm mới bằng **Modular Monolith** thay vì tách ngay thành hàng chục Microservices?",
+      "options": [
+        "Vì Monolith không bao giờ cần cơ sở dữ liệu quan hệ",
+        "Vì ranh giới nghiệp vụ (bounded context) giai đoạn đầu chưa rõ ràng; tách quá sớm gây gánh nặng vận hành, độ trễ mạng, giao dịch phân tán và giảm tốc độ phát triển",
+        "Vì Microservices không thể triển khai được trên Kubernetes",
+        "Vì Monolith luôn chịu tải cao hơn Microservices ở mọi quy mô tổ chức"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Modular Monolith giữ mã nguồn phân chia rõ theo module nhưng triển khai chung một khối, tránh sớm các chi phí của hệ thống phân tán (mạng, Saga, tracing, CI/CD phức tạp) và vẫn dễ tách microservice sau này khi team và tải tăng.",
+      "category": "Microservices & Resilience"
+    },
+    {
+      "id": 28,
+      "question": "Trong kiến trúc Microservices, nguyên tắc **Database-per-Service** mang lại lợi ích gì và hạn chế gì?",
+      "options": [
+        "Cho phép tất cả service chạy câu lệnh `JOIN` trực tiếp xuyên database nhanh hơn",
+        "Giúp giảm số lượng bản sao lưu backup xuống chỉ còn duy nhất 1 file cho toàn công ty",
+        "Đảm bảo tính độc lập (loose coupling), tự do chọn công nghệ DB phù hợp từng service và tránh xung đột schema; nhưng không thể dùng trực tiếp ACID transaction hay SQL JOIN xuyên service",
+        "Tự động giải quyết bài toán Replication Lag trên PostgreSQL"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Mỗi service sở hữu DB riêng giúp đội ngũ tự do thay đổi schema và chọn DB tối ưu (SQL, NoSQL, Search) mà không làm hỏng service khác, đổi lại phải xử lý truy vấn tổng hợp (API Composition/CQRS) và nhất quán dữ liệu bằng Saga/Event.",
+      "category": "Microservices & Resilience"
+    },
+    {
+      "id": 29,
+      "question": "Sự khác biệt giữa **Client-Side Service Discovery** và **Server-Side Service Discovery** là gì?",
+      "options": [
+        "Client-side không bao giờ cần health check cho các backend instance",
+        "Client-side chỉ chạy trên trình duyệt web; Server-side chỉ chạy trên điện thoại di động",
+        "Server-side không cần Service Registry và phải hardcode IP tĩnh trong file `.env`",
+        "Client-side yêu cầu client tự truy vấn Service Registry (như Consul/Eureka) và tự chọn instance để gọi; Server-side chỉ cần client gọi một Load Balancer/Router (như Kubernetes Service/ALB) và thành phần này tự định tuyến tới instance khỏe mạnh"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Với Server-side discovery (như Kubernetes Service/Ingress), mã nguồn client đơn giản hơn vì không cần tích hợp thư viện registry/load balancing; với Client-side discovery, client bớt một network hop nhưng phải nhúng logic discovery cho từng ngôn ngữ lập trình.",
+      "category": "Microservices & Resilience"
+    },
+    {
+      "id": 30,
+      "question": "Trong **Saga Pattern** xử lý giao dịch phân tán (ví dụ: Tạo Đơn Hàng → Trừ Kho → Thanh Toán), điều gì xảy ra nếu bước Thanh Toán thất bại?",
+      "options": [
+        "Hệ thống dùng lệnh SQL `ROLLBACK` chung trên cả 3 database cùng lúc",
+        "Hệ thống thực thi các **Compensating Transactions** (giao dịch bù trừ như Hoàn trả tồn kho, Hủy đơn hàng) để đưa dữ liệu về trạng thái nhất quán cuối cùng (eventual consistency)",
+        "Hệ thống để nguyên tồn kho đã bị trừ và chờ người dùng tự báo bộ phận CSKH",
+        "Hệ thống khởi động lại toàn bộ cụm Kubernetes để xóa bộ nhớ tạm"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Vì mỗi bước trong Saga đã commit cục bộ trên DB riêng của nó, không thể rollback theo kiểu ACID truyền thống. Saga khôi phục trạng thái nghiệp vụ bằng chuỗi giao dịch bù trừ (compensating transactions) theo thứ tự ngược lại.",
+      "category": "Microservices & Resilience"
+    },
+    {
+      "id": 31,
+      "question": "Khi nào nên ưu tiên **Orchestration-based Saga** hơn **Choreography-based Saga**?",
+      "options": [
+        "Khi muốn giảm thiểu hoàn toàn việc ghi log trạng thái đơn hàng",
+        "Khi chỉ có đúng 2 service đơn giản và muốn tránh tạo thêm bất kỳ thành phần điều phối nào",
+        "Khi quy trình nghiệp vụ phức tạp gồm nhiều bước phụ thuộc lẫn nhau, cần điểm kiểm soát tập trung để dễ theo dõi trạng thái, xử lý lỗi và tránh vòng lặp sự kiện rối rắm",
+        "Khi không sử dụng bất kỳ cơ sở dữ liệu nào trong toàn bộ hệ thống"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Choreography (các service tự lắng nghe event nhau) gọn nhẹ cho luồng 2–3 bước, nhưng khi luồng có 5–10 bước rất khó theo dõi và dễ gây phụ thuộc vòng tròn. Orchestration dùng một bộ điều phối trung tâm (như Temporal, Camunda hoặc Orchestrator service) giúp luồng rõ ràng và dễ vận hành.",
+      "category": "Microservices & Resilience"
+    },
+    {
+      "id": 32,
+      "question": "**Transactional Outbox Pattern** giải quyết bài toán nghiêm trọng nào trong kiến trúc Event-Driven Microservices?",
+      "options": [
+        "Bài toán Dual-Write: khi ứng dụng cập nhật database thành công nhưng gặp lỗi mạng/crash ngay trước khi publish sự kiện sang Kafka/RabbitMQ, gây mất đồng bộ giữa DB và Message Broker",
+        "Bài toán N+1 query trong GraphQL",
+        "Bài toán nén ảnh tĩnh trên CDN bị chậm",
+        "Bài toán rò rỉ bộ nhớ của JVM khi chạy quá nhiều thread"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Thay vì ghi DB rồi gọi Kafka riêng rẽ (không có giao dịch chung), Outbox Pattern ghi dữ liệu nghiệp vụ và bản ghi event vào bảng `outbox` trong cùng 1 ACID transaction của DB. Sau đó CDC (Debezium) hoặc worker đọc bảng outbox đẩy lên broker với đảm bảo at-least-once.",
+      "category": "Microservices & Resilience"
+    },
+    {
+      "id": 33,
+      "question": "Khi áp dụng Transactional Outbox Pattern (đảm bảo giao hàng **at-least-once**), phía Consumer đọc sự kiện từ Kafka/RabbitMQ bắt buộc phải đảm bảo tính chất gì?",
+      "options": [
+        "Consumer phải chạy trên cùng máy chủ vật lý với cơ sở dữ liệu nguồn",
+        "Consumer phải được thiết kế **Idempotent** (chống xử lý trùng bằng `event_id` đã lưu) vì một sự kiện có thể được gửi lặp lại nếu relay crash sau khi gửi nhưng trước khi đánh dấu đã xử lý",
+        "Consumer phải sử dụng giao thức SOAP/XML",
+        "Consumer phải tắt hoàn toàn auto-commit và không bao giờ lưu trạng thái"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "Cơ chế Outbox relay bảo đảm không mất event (at-least-once), nhưng có thể phát trùng một event khi có lỗi mạng/crash giữa chừng. Vì vậy Consumer bắt buộc phải xử lý idempotent (ví dụ kiểm tra bảng `processed_events(event_id PRIMARY KEY)`).",
+      "category": "Microservices & Resilience"
+    },
+    {
+      "id": 34,
+      "question": "**Bulkhead Pattern** hoạt động theo nguyên lý nào để bảo vệ hệ thống microservice?",
+      "options": [
+        "Gộp tất cả mọi request vào chung một thread pool khổng lồ để tiết kiệm RAM",
+        "Tự động nhân đôi số lượng database primary mỗi khi CPU vượt 80%",
+        "Cô lập tài nguyên (thread pool, connection pool, semaphore) thành từng ngăn riêng cho mỗi downstream service, để một dependency bị chậm không làm cạn kiệt tài nguyên ảnh hưởng tới các tính năng khác",
+        "Mã hóa toàn bộ lưu lượng nội bộ bằng thuật toán RSA 4096-bit"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Lấy cảm hứng từ các khoang chống nước trên thân tàu thủy, Bulkhead giới hạn lượng thread/connection tối đa cho mỗi downstream. Nếu Recommendation Service treo, chỉ khoang tài nguyên của nó đầy, còn Checkout Service vẫn hoạt động bình thường.",
+      "category": "Microservices & Resilience"
+    },
+    {
+      "id": 35,
+      "question": "Ví dụ nào sau đây thể hiện đúng nhất tinh thần của **Graceful Degradation** trong vận hành backend?",
+      "options": [
+        "Khi dịch vụ Gợi Ý Cá Nhân Hóa bị lỗi hoặc timeout, trang chủ vẫn hiển thị bình thường bằng danh sách sản phẩm phổ biến lấy từ cache thay vì làm hỏng trải nghiệm mua hàng",
+        "Tự động tắt máy chủ database chính khi lưu lượng truy cập vượt quá dự kiến",
+        "Trả về trang lỗi `500 Internal Server Error` cho toàn bộ website ngay khi dịch vụ Gợi Ý Sản Phẩm bị timeout",
+        "Tăng timeout HTTP từ 3 giây lên 5 phút để chờ dịch vụ bị lỗi phản hồi"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Graceful Degradation ưu tiên giữ cho chức năng cốt lõi hoạt động mượt mà bằng cách chuyển sang phương án dự phòng (fallback từ cache, tắt tính năng phụ) khi thành phần không thiết yếu gặp sự cố.",
+      "category": "Microservices & Resilience"
+    },
+    {
+      "id": 36,
+      "question": "Trong Kubernetes, sự khác biệt hành động khi **Liveness Probe (`/healthz`)** thất bại so với **Readiness Probe (`/readyz`)** thất bại là gì?",
+      "options": [
+        "Liveness chỉ chạy một lần duy nhất lúc khởi động, còn Readiness chạy vĩnh viễn",
+        "Readiness thất bại làm xóa vĩnh viễn Deployment; Liveness thất bại chỉ ghi một dòng log cảnh báo",
+        "Cả hai probe đều thực hiện cùng hành động là restart Pod ngay lập tức",
+        "Liveness thất bại làm kubelet **khởi động lại (restart) container**; Readiness thất bại chỉ **gỡ Pod khỏi danh sách Endpoints của Service** (ngừng gửi traffic mới tới Pod đó)"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "Liveness dùng phát hiện tiến trình bị treo/deadlock cần restart; Readiness báo hiệu Pod tạm thời chưa sẵn sàng nhận traffic (đang warm-up, đang quá tải hoặc mất kết nối DB tạm thời) nên chỉ bị rút khỏi Load Balancer.",
+      "category": "Microservices & Resilience"
+    },
+    {
+      "id": 37,
+      "question": "Tại sao việc cho endpoint `/healthz` (Liveness Probe) thực hiện câu truy vấn `SELECT 1` tới PostgreSQL lại được xem là một anti-pattern nguy hiểm trên production?",
+      "options": [
+        "Vì PostgreSQL không hỗ trợ cú pháp `SELECT 1`",
+        "Vì `SELECT 1` luôn khóa toàn bộ database ở chế độ `ACCESS EXCLUSIVE`",
+        "Vì khi DB gặp sự cố thoáng qua, toàn bộ Pod backend sẽ đồng loạt fail liveness và bị restart hàng loạt, gây cơn bão khởi động lại (cascading failure) làm trầm trọng thêm sự cố",
+        "Vì Kubernetes không cho phép Liveness Probe trả về mã HTTP 200"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Restart Pod ứng dụng không hề giúp sửa lỗi của một database bên ngoài đang chập chờn. Liveness chỉ nên kiểm tra tình trạng nội tại của chính tiến trình; kiểm tra dependency nên đặt ở Readiness (hoặc cân nhắc kỹ để tránh gỡ toàn bộ Pod).",
+      "category": "Microservices & Resilience"
+    },
+    {
+      "id": 38,
+      "question": "Theo bộ nguyên tắc **12-Factor App**, cấu hình thay đổi theo môi trường (như database URL, API key, port) và log ứng dụng nên được xử lý như thế nào?",
+      "options": [
+        "Truyền cấu hình qua biến môi trường (environment variables / secret manager) tách biệt khỏi code, và xuất log như dòng sự kiện ra `stdout`/`stderr` để hạ tầng thu thập",
+        "Commit file cấu hình chứa mật khẩu production vào Git để dễ theo dõi, và ghi log xoay vòng vào file `/var/log/app.log` bên trong container",
+        "Hardcode địa chỉ IP database theo từng nhánh Git (`dev`, `staging`, `prod`) và lưu log vào bảng PostgreSQL",
+        "Đóng gói mỗi môi trường thành một Docker image khác nhau chứa sẵn file config riêng"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "12-Factor App yêu cầu 1 bản build duy nhất chạy trên mọi môi trường với Config tách rời qua Environment Variables (Factor III), ứng dụng stateless (Factor VI), và Logs xuất ra `stdout/stderr` (Factor XI) để agent thu thập tập trung.",
+      "category": "Microservices & Resilience"
+    },
+    {
+      "id": 39,
+      "question": "Trong quy trình **Graceful Shutdown** của một microservice trên Kubernetes, vì sao thường cần thêm một `preStop` hook `sleep 5` bên cạnh việc lắng nghe tín hiệu `SIGTERM` trong code?",
+      "options": [
+        "Để ép Kubernetes luôn dùng `SIGKILL` thay vì `SIGTERM`",
+        "Vì nhân Linux không thể gửi tín hiệu `SIGTERM` nếu không có lệnh `sleep`",
+        "Để kéo dài thời gian chạy migration database ngay trước khi tắt Pod",
+        "Vì Kubernetes xóa Pod khỏi `Endpoints`/`kube-proxy`/Ingress **bất đồng bộ song song** với việc gửi `SIGTERM`; chờ vài giây giúp ngừng hoàn toàn traffic mới trước khi app đóng port lắng nghe, tránh lỗi `502`"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Khi Pod chuyển sang `Terminating`, việc cập nhật iptables/IPVS trên các node và Envoy/Ingress diễn ra song song với gửi `SIGTERM`. Nếu app đóng server socket ngay lập tức, các request đang trên đường tới sẽ gặp lỗi `Connection Refused` / `502`.",
+      "category": "Microservices & Resilience"
+    },
+    {
+      "id": 40,
+      "question": "Trong 4 thuộc tính **ACID** của cơ sở dữ liệu quan hệ, thuộc tính **Durability** (Tính bền vững) đảm bảo điều gì?",
+      "options": [
+        "Mọi câu lệnh trong một transaction hoặc thành công hết hoặc bị hủy bỏ hoàn toàn",
+        "Một khi transaction đã nhận xác nhận `COMMIT`, dữ liệu thay đổi sẽ được lưu bền vững và không bị mất ngay cả khi server bị mất điện hoặc crash đột ngột",
+        "Các transaction chạy đồng thời không nhìn thấy dữ liệu chưa hoàn tất của nhau",
+        "Dữ liệu luôn tuân thủ mọi ràng buộc khóa ngoại (`FOREIGN KEY`) và kiểu dữ liệu"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Durability đảm bảo kết quả của transaction đã commit tồn tại vĩnh viễn sau sự cố sập nguồn/crash, thường đạt được bằng cách ghi và `fsync` vào Write-Ahead Log (WAL) trên ổ đĩa bền vững trước khi trả về `COMMIT`.",
+      "category": "PostgreSQL Internals"
+    },
+    {
+      "id": 41,
+      "question": "Trong PostgreSQL, cơ chế **MVCC (Multi-Version Concurrency Control)** giải quyết vấn đề tranh chấp đọc/ghi như thế nào?",
+      "options": [
+        "Lưu giữ nhiều phiên bản dòng (tuple) với thông tin `xmin`/`xmax`, giúp các truy vấn đọc thấy snapshot nhất quán mà **không block lệnh ghi**, và lệnh ghi **không block lệnh đọc**",
+        "Khóa toàn bộ bảng mỗi khi có câu lệnh `SELECT` để ngăn `UPDATE` chạy song song",
+        "Chuyển toàn bộ các lệnh `SELECT` sang đọc từ ổ đĩa dự phòng bên ngoài",
+        "Gộp tất cả các câu lệnh `UPDATE` chạy tuần tự trên một luồng đơn giống Redis"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "MVCC tạo phiên bản tuple mới thay vì ghi đè tại chỗ. Mỗi transaction chỉ nhìn thấy các phiên bản phù hợp với snapshot của nó, nên reader không chặn writer và writer không chặn reader (chỉ writer vs writer trên cùng dòng mới phải chờ khóa dòng).",
+      "category": "PostgreSQL Internals"
+    },
+    {
+      "id": 42,
+      "question": "Mức cách ly (Isolation Level) mặc định của PostgreSQL là gì, và hiện tượng bất thường (anomaly) nào KHÔNG BAO GIỜ xảy ra ở mức này?",
+      "options": [
+        "Mặc định là `Serializable`; không có bất kỳ anomaly nào xảy ra",
+        "Mặc định là `Read Uncommitted`; có thể xảy ra Dirty Read",
+        "Mặc định là `Repeatable Read`; chỉ có thể xảy ra Dirty Read",
+        "Mặc định là `Read Committed`; hiện tượng **Dirty Read** (đọc dữ liệu chưa commit của transaction khác) không bao giờ xảy ra"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "PostgreSQL mặc định sử dụng `Read Committed` (thậm chí ngay cả khi bạn cấu hình `Read Uncommitted`, PostgreSQL vẫn hành xử như `Read Committed`), do đó Dirty Read hoàn toàn không xảy ra trong PostgreSQL.",
+      "category": "PostgreSQL Internals"
+    },
+    {
+      "id": 43,
+      "question": "Hiện tượng **Write Skew** có thể xảy ra ở mức cách ly nào của PostgreSQL, và cách khắc phục triệt để là gì?",
+      "options": [
+        "Chỉ xảy ra ở `Serializable` do khóa quá chặt; khắc phục bằng cách hạ xuống `Read Committed`",
+        "Có thể xảy ra ở `Repeatable Read` (Snapshot Isolation) khi hai transaction đọc dữ liệu chồng chéo rồi cùng cập nhật hai dòng khác nhau làm vi phạm bất biến nghiệp vụ; khắc phục bằng `Serializable` (SSI) kèm logic retry lỗi `40001` hoặc dùng khóa tường minh (`SELECT ... FOR UPDATE`)",
+        "Chỉ xảy ra khi dùng câu lệnh `SELECT` không có `WHERE`; khắc phục bằng cách thêm `LIMIT 1`",
+        "Không bao giờ xảy ra ở `Repeatable Read` vì Snapshot Isolation đã tương đương `Serializable`"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "Ví dụ kinh điển: quy định phải có ít nhất 1 bác sĩ trực, hai bác sĩ A và B cùng thấy đang có 2 người trực trong snapshot của mình và đồng thời cập nhật trạng thái bản thân sang nghỉ phép → còn 0 bác sĩ trực! `Repeatable Read` không ngăn được Write Skew; phải dùng `Serializable` hoặc khóa tường minh.",
+      "category": "PostgreSQL Internals"
+    },
+    {
+      "id": 44,
+      "question": "Tại sao ghi dữ liệu vào **WAL (Write-Ahead Logging)** trước khi trả về `COMMIT` lại vừa đảm bảo an toàn vừa nhanh hơn ghi thẳng vào các file bảng dữ liệu (heap files)?",
+      "options": [
+        "Vì WAL chỉ lưu trong RAM và không bao giờ ghi xuống ổ đĩa",
+        "Vì WAL bỏ qua toàn bộ việc kiểm tra kiểu dữ liệu và ràng buộc bảng",
+        "Vì ghi WAL là thao tác **ghi tuần tự (sequential I/O)** nối đuôi vào một file log, nhanh hơn rất nhiều so với ghi ngẫu nhiên (random I/O) rải rác trên nhiều data page và index page",
+        "Vì WAL tự động nén dữ liệu bằng thuật toán Brotli trước khi gửi qua mạng"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Một transaction có thể sửa nhiều bảng và nhiều index nằm rải rác trên đĩa (random I/O rất chậm). WAL chỉ cần append tuần tự các thay đổi xuống log rồi `fsync`, còn các dirty page trong `shared_buffers` được flush xuống đĩa gom lô sau đó bởi background writer và checkpointer.",
+      "category": "PostgreSQL Internals"
+    },
+    {
+      "id": 45,
+      "question": "Trong PostgreSQL, **Dead Tuples** sinh ra từ đâu và chúng gây ra hệ quả gì nếu không được dọn dẹp?",
+      "options": [
+        "Sinh ra từ các câu lệnh `SELECT` bị timeout, làm tăng độ trễ mạng",
+        "Sinh ra khi bật chế độ `synchronous_commit = on`",
+        "Sinh ra khi tạo quá nhiều cột `VARCHAR` trên một bảng",
+        "Sinh ra từ các bản ghi cũ bị đánh dấu xóa/thay thế bởi `UPDATE` và `DELETE` theo cơ chế MVCC; nếu không dọn sẽ gây phình dung lượng bảng & index (**Bloat**), làm chậm truy vấn và tiêu tốn RAM cache"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Do MVCC giữ lại phiên bản cũ khi `UPDATE`/`DELETE`, sau khi không còn transaction nào cần đọc phiên bản cũ nữa, chúng trở thành dead tuples. Nếu Autovacuum không theo kịp, bảng và index bị bloat, phải quét nhiều page rác hơn khiến truy vấn chậm đi rõ rệt.",
+      "category": "PostgreSQL Internals"
+    },
+    {
+      "id": 46,
+      "question": "Sự khác biệt quan trọng giữa lệnh `VACUUM` thông thường và `VACUUM FULL` trong PostgreSQL là gì?",
+      "options": [
+        "`VACUUM` thông thường xóa sạch toàn bộ dữ liệu trong bảng giống `TRUNCATE`, còn `VACUUM FULL` chỉ dọn index",
+        "`VACUUM` thông thường chạy online không chặn đọc/ghi và đánh dấu không gian dead tuples để PostgreSQL tái sử dụng (ít khi trả dung lượng về OS); `VACUUM FULL` viết lại toàn bộ bảng để trả dung lượng về OS nhưng giữ khóa `ACCESS EXCLUSIVE` chặn mọi đọc/ghi",
+        "`VACUUM FULL` chạy nhanh hơn và không khóa bảng nên luôn được khuyến nghị chạy hằng giờ trên production",
+        "Hai lệnh giống hệt nhau, `VACUUM FULL` chỉ chạy thêm lệnh `ANALYZE`"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "`VACUUM` chuẩn thân thiện với production nhưng không thu nhỏ kích thước file trên OS (trừ trang trống ở cuối file). `VACUUM FULL` thu nhỏ file nhưng khóa cứng toàn bảng gây downtime; trên production nên dùng công cụ **`pg_repack`** để thu hồi bloat online.",
+      "category": "PostgreSQL Internals"
+    },
+    {
+      "id": 47,
+      "question": "Tại sao một kết nối ở trạng thái `idle in transaction` kéo dài nhiều giờ trên PostgreSQL lại cực kỳ nguy hiểm cho hiệu năng toàn database?",
+      "options": [
+        "Vì nó chiếm 100% CPU của toàn bộ máy chủ",
+        "Vì nó tự động xóa các bản ghi WAL đang lưu trữ trên S3",
+        "Vì snapshot cũ của transaction treo đó ngăn cản **Autovacuum** dọn dẹp các dead tuples phát sinh sau thời điểm nó bắt đầu, dẫn đến table/index bloat tăng vọt trên toàn cụm",
+        "Vì nó tự động hạ mức cô lập của mọi transaction khác xuống `Read Uncommitted`"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "VACUUM không được phép xóa bất kỳ dead tuple nào mà một transaction đang mở vẫn có thể cần nhìn thấy. Do đó một phiên `idle in transaction` bỏ quên (thường do lỗi app mở transaction rồi quên commit/rollback) sẽ kìm hãm VACUUM gây bloat nghiêm trọng. Nên đặt `idle_in_transaction_session_timeout`.",
+      "category": "PostgreSQL Internals"
+    },
+    {
+      "id": 48,
+      "question": "Sự cố **Transaction ID (XID) Wraparound** trong PostgreSQL là gì và cơ chế nào giúp ngăn chặn nó?",
+      "options": [
+        "Vì XID của PostgreSQL là số nguyên 32-bit quay vòng (~2 tỷ XID hữu dụng), nếu các tuple quá cũ không được `VACUUM` đánh dấu đóng băng (**freeze**), dữ liệu cũ có thể đột ngột trở thành 'ở tương lai' và biến mất khỏi tầm nhìn; PostgreSQL sẽ buộc dừng ghi để tự bảo vệ",
+        "Là lỗi tràn bộ nhớ khi một câu `INSERT` chèn quá 1 triệu dòng; ngăn chặn bằng cách tăng `work_mem`",
+        "Là lỗi xảy ra khi tên bảng dài quá 63 ký tự",
+        "Là lỗi đồng bộ đồng hồ NTP giữa Primary và Replica"
+      ],
+      "answer": 0,
+      "difficulty": "advanced",
+      "explanation": "PostgreSQL dùng XID 32-bit theo không gian vòng tròn. `VACUUM` (đặc biệt là aggressive autovacuum khi tuổi XID chạm `autovacuum_freeze_max_age`) đánh dấu các dòng cũ là `frozen` để chúng luôn hiển thị với mọi transaction và tránh wraparound.",
+      "category": "PostgreSQL Internals"
+    },
+    {
+      "id": 49,
+      "question": "Trong PostgreSQL, tiến trình **Checkpoint** làm nhiệm vụ gì?",
+      "options": [
+        "Xóa toàn bộ các dòng đã commit để giải phóng đĩa cứng",
+        "Ghi (flush) tất cả các data page đã bị sửa đổi (dirty buffers) từ RAM (`shared_buffers`) xuống file dữ liệu trên đĩa và ghi nhận mốc an toàn, giúp rút ngắn thời gian khôi phục sau crash và cho phép tái sử dụng các file WAL cũ",
+        "Tự động tạo B-Tree index cho mọi cột khóa ngoại trong database",
+        "Ngắt toàn bộ kết nối client đang chạy câu truy vấn chậm hơn 5 giây"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Checkpoint đồng bộ dirty buffers từ RAM xuống data files trên đĩa. Nhờ có mốc checkpoint, nếu DB crash thì PostgreSQL chỉ cần replay WAL từ mốc checkpoint gần nhất thay vì từ đầu, đồng thời tái sử dụng/xóa bớt các WAL segment cũ.",
+      "category": "PostgreSQL Internals"
+    },
+    {
+      "id": 50,
+      "question": "Nếu thiết lập `synchronous_commit = off` trong PostgreSQL (trong khi vẫn giữ `fsync = on`), đánh đổi thực tế xảy ra là gì?",
+      "options": [
+        "Mọi câu lệnh `SELECT` sẽ trả về dữ liệu chưa commit (Dirty Read)",
+        "Database sẽ bị hỏng toàn bộ cấu trúc file dữ liệu ngay khi mất điện",
+        "Tăng tốc độ ghi (`COMMIT` trả về nhanh hơn vì không chờ `fsync` WAL ngay lập tức), database vẫn toàn vẹn không bị corrupt nếu crash, nhưng có thể mất một vài transaction mới commit trong khoảng vài trăm mili-giây cuối trước lúc crash",
+        "Vô hiệu hóa hoàn toàn cơ chế Streaming Replication sang các Replica"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "Khác với `fsync = off` (cực kỳ nguy hiểm vì dễ gây corrupt DB), `synchronous_commit = off` vẫn bảo toàn tính nhất quán cấu trúc DB khi crash và chỉ chấp nhận cửa sổ nhỏ mất dữ liệu cuối cùng (vài trăm ms, tùy `wal_writer_delay`) để đổi lấy thông lượng ghi cao hơn cho dữ liệu không quá tối quan trọng (như log, analytics).",
+      "category": "PostgreSQL Internals"
+    },
+    {
+      "id": 51,
+      "question": "Khi xây dựng hàng đợi công việc (job queue) trên bảng PostgreSQL có nhiều worker cùng lấy việc song song, cú pháp nào giúp tránh hai worker tranh chấp hoặc block chờ nhau trên cùng một dòng?",
+      "options": [
+        "`SELECT ... FROM jobs WHERE status = 'queued' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED`",
+        "`LOCK TABLE jobs IN ACCESS EXCLUSIVE MODE` trước mỗi lần lấy việc",
+        "`SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED`",
+        "`SELECT ... ORDER BY id LIMIT 1` không dùng khóa"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "`FOR UPDATE SKIP LOCKED` khóa dòng được chọn cho worker hiện tại và bỏ qua ngay các dòng đang bị worker khác khóa mà không phải chờ, giúp nhiều worker xử lý song song cực kỳ hiệu quả.",
+      "category": "PostgreSQL Internals"
+    },
+    {
+      "id": 52,
+      "question": "Điều gì xảy ra khi hai transaction trên PostgreSQL gây ra **Deadlock** (Transaction A khóa dòng 1 chờ dòng 2; Transaction B khóa dòng 2 chờ dòng 1)?",
+      "options": [
+        "Cả hai transaction bị treo vĩnh viễn cho đến khi DBA khởi động lại máy chủ PostgreSQL",
+        "PostgreSQL tự động mở rộng bảng để nhân đôi hai dòng đang bị khóa",
+        "PostgreSQL tự động chuyển cả hai transaction sang chế độ chỉ đọc (read-only)",
+        "Sau khoảng thời gian `deadlock_timeout` (mặc định 1s), bộ phát hiện deadlock của PostgreSQL tự động hủy (abort/rollback) một trong hai transaction với mã lỗi `40P01` để transaction còn lại hoàn tất"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "PostgreSQL có cơ chế deadlock detector tích hợp; khi phát hiện chu trình chờ khóa sau `deadlock_timeout`, nó chủ động rollback một transaction để giải phóng khóa cho transaction kia, và ứng dụng nên sắp xếp thứ tự khóa nhất quán (ví dụ theo `id` tăng dần) để phòng tránh deadlock.",
+      "category": "PostgreSQL Internals"
+    },
+    {
+      "id": 53,
+      "question": "Loại Index nào trong PostgreSQL phù hợp nhất để truy vấn dữ liệu bên trong cột `JSONB` (như toán tử `@>`), cột mảng (`ARRAY`) hoặc tìm kiếm toàn văn (Full-Text Search `tsvector`)?",
+      "options": [
+        "Hash Index",
+        "BRIN Index",
+        "GIN (Generalized Inverted Index)",
+        "B-Tree Index thông thường"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "GIN (Generalized Inverted Index) lập chỉ mục từng khóa/phần tử con bên trong giá trị phức hợp như JSONB, mảng và từ khóa văn bản (`tsvector`), giúp truy vấn chứa phần tử cực nhanh.",
+      "category": "SQL Indexing & Optimization"
+    },
+    {
+      "id": 54,
+      "question": "Cho bảng `orders` có Composite B-Tree Index trên `(customer_id, status, created_at)`. Câu truy vấn nào sau đây **KHÔNG** tận dụng hiệu quả quy tắc **Leftmost Prefix Rule** của index này?",
+      "options": [
+        "`WHERE status = 'PAID' AND created_at > '2026-01-01'` (bỏ qua cột đầu tiên `customer_id`)",
+        "`WHERE customer_id = 100`",
+        "`WHERE customer_id = 100 AND status = 'PAID' ORDER BY created_at DESC`",
+        "`WHERE customer_id = 100 AND status = 'PAID'`"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Composite B-Tree index được sắp xếp trước tiên theo `customer_id`, rồi mới tới `status` và `created_at`. Nếu điều kiện `WHERE` thiếu cột đứng đầu (`customer_id`), PostgreSQL không thể duyệt nhanh từ gốc cây B-Tree cho `status` và `created_at`.",
+      "category": "SQL Indexing & Optimization"
+    },
+    {
+      "id": 55,
+      "question": "Khi thiết kế Composite Index cho truy vấn `WHERE tenant_id = 5 AND created_at >= '2026-01-01' AND status = 'ACTIVE'`, thứ tự cột nào trong index tối ưu nhất?",
+      "options": [
+        "`(created_at, tenant_id, status)` — đặt cột so sánh khoảng lên đầu",
+        "Nên tạo 3 Hash Index riêng lẻ cho từng cột thay vì Composite B-Tree Index",
+        "Thứ tự các cột trong Composite Index không hề ảnh hưởng tới hiệu năng truy vấn",
+        "`(tenant_id, status, created_at)` — đặt các cột so sánh bằng (`=`) trước, cột so sánh khoảng (`>=`) sau cùng"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Quy tắc Equality-Before-Range: các cột lọc bằng (`=`) giúp thu hẹp chính xác một nhánh nhỏ trên B-Tree, sau đó cột range (`>=`, `BETWEEN`) nằm cuối cùng có thể quét liên tục trên nhánh đó.",
+      "category": "SQL Indexing & Optimization"
+    },
+    {
+      "id": 56,
+      "question": "Tại sao câu truy vấn `SELECT * FROM users WHERE LOWER(email) = 'devops@example.com'` thường phải chạy **Seq Scan** dù cột `email` đã có B-Tree Index?",
+      "options": [
+        "Vì B-Tree Index không hỗ trợ kiểu dữ liệu văn bản (`TEXT`/`VARCHAR`)",
+        "Vì việc bọc hàm `LOWER()` quanh cột khiến giá trị biến đổi không khớp với cây index gốc; cần tạo Expression Index `CREATE INDEX ON users (LOWER(email))` hoặc dùng kiểu `citext`",
+        "Vì dấu `=` chỉ hoạt động với Hash Index",
+        "Vì PostgreSQL chỉ dùng index khi có mệnh đề `ORDER BY`"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Áp dụng hàm hoặc phép toán lên cột được đánh index sẽ vô hiệu hóa index B-Tree chuẩn trên cột đó. Giải pháp là viết lại điều kiện không biến đổi cột, hoặc tạo Functional/Expression Index trên chính `LOWER(email)`.",
+      "category": "SQL Indexing & Optimization"
+    },
+    {
+      "id": 57,
+      "question": "Index kiểu **BRIN (Block Range Index)** phát huy sức mạnh vượt trội nhất trong kịch bản nào?",
+      "options": [
+        "Bảng log hoặc dữ liệu time-series hàng trăm GB chỉ chèn nối đuôi (append-only) theo cột `created_at` có sự tương quan chặt giữa giá trị và vị trí vật lý trên đĩa",
+        "Truy vấn tìm kiếm địa lý PostGIS gần nhất trong bán kính 5km",
+        "Truy vấn so sánh bằng chính xác trên cột `email` có độ chọn lọc cao",
+        "Bảng nhỏ vài nghìn dòng nhưng có giá trị khóa chính UUIDv4 ngẫu nhiên hoàn toàn"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "BRIN chỉ lưu giá trị min/max của từng khối trang liên tiếp trên đĩa (nên kích thước siêu nhỏ, tính bằng KB thay vì hàng chục GB như B-Tree), cực kỳ hiệu quả cho bảng append-only sắp xếp tự nhiên theo thời gian.",
+      "category": "SQL Indexing & Optimization"
+    },
+    {
+      "id": 58,
+      "question": "Mục đích của mệnh đề `INCLUDE` trong PostgreSQL (ví dụ: `CREATE INDEX idx ON orders (customer_id) INCLUDE (total_amount)`) là gì?",
+      "options": [
+        "Bắt buộc cột `total_amount` phải có giá trị `UNIQUE`",
+        "Sao chép cột `total_amount` sang tất cả các bảng khác trong cùng schema",
+        "Tự động nén cột `total_amount` bằng thuật toán gzip",
+        "Tạo **Covering Index** chứa thêm cột payload ở lá cây index để PostgreSQL thực hiện **Index-Only Scan** mà không cần truy cập bảng chính (heap), trong khi vẫn giữ khóa sắp xếp gọn nhẹ"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Covering Index với `INCLUDE` cho phép truy vấn chỉ cần đọc dữ liệu từ index (Index-Only Scan) khi các cột trong `SELECT` đều nằm trong index và Visibility Map đánh dấu page đã all-visible, giảm mạnh random I/O đọc heap.",
+      "category": "SQL Indexing & Optimization"
+    },
+    {
+      "id": 59,
+      "question": "Khi chạy `EXPLAIN ANALYZE` trên một câu truy vấn, bạn cần đặc biệt lưu ý điều gì nếu đó là câu lệnh `UPDATE` hoặc `DELETE`?",
+      "options": [
+        "`EXPLAIN ANALYZE` chỉ dự đoán kế hoạch chứ không thực thi câu lệnh nên hoàn toàn vô hại",
+        "`EXPLAIN ANALYZE` **thực sự thực thi** câu lệnh và sửa/xóa dữ liệu thật trên database; cần bọc nó trong `BEGIN; EXPLAIN ANALYZE ...; ROLLBACK;` để tránh thay đổi dữ liệu ngoài ý muốn",
+        "`EXPLAIN ANALYZE` không thể chạy trên các câu lệnh `UPDATE` và `DELETE`",
+        "`EXPLAIN ANALYZE` tự động tạo thêm index mới nếu thấy truy vấn chạy chậm"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Khác với `EXPLAIN` thuần (chỉ ước lượng kế hoạch), `EXPLAIN ANALYZE` chạy thật câu lệnh để đo thời gian và số dòng thực tế. Nếu dùng với `INSERT`/`UPDATE`/`DELETE` mà không bọc trong `BEGIN; ... ROLLBACK;`, dữ liệu production sẽ bị thay đổi thật.",
+      "category": "SQL Indexing & Optimization"
+    },
+    {
+      "id": 60,
+      "question": "Khi đọc kết quả `EXPLAIN ANALYZE`, tại sao đôi khi PostgreSQL chọn **Seq Scan** thay vì **Index Scan** dù cột trong `WHERE` đã có index hợp lệ?",
+      "options": [
+        "Vì PostgreSQL bị lỗi không nhận diện được B-Tree Index trên bảng nhỏ",
+        "Vì `Seq Scan` luôn chậm hơn `Index Scan` trong mọi tình huống không ngoại lệ",
+        "Vì bảng quá nhỏ hoặc truy vấn trả về tỷ lệ dòng lớn (ví dụ > 15–20% số dòng bảng), khi đó đọc tuần tự cả bảng (`Seq Scan`) tốn ít I/O và nhanh hơn nhiều so với random I/O qua index rồi nhảy vào heap",
+        "Vì `Index Scan` chỉ hoạt động khi có từ 2 bảng `JOIN` trở lên"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Query Planner tính toán chi phí dựa trên thống kê (`pg_statistic`). Đọc tuần tự toàn bộ bảng nhỏ hoặc khi selectivity thấp nhanh hơn đọc index cộng hàng loạt bước nhảy ngẫu nhiên tới từng trang dữ liệu trên heap.",
+      "category": "SQL Indexing & Optimization"
+    },
+    {
+      "id": 61,
+      "question": "Nếu kết quả `EXPLAIN ANALYZE` cho thấy `estimated rows=10` nhưng `actual rows=500000`, dẫn đến Planner chọn thuật toán Nested Loop siêu chậm thay vì Hash Join, nguyên nhân và hướng xử lý đầu tiên là gì?",
+      "options": [
+        "Do ổ cứng SSD bị đầy 100%; cần chạy `VACUUM FULL`",
+        "Do chưa bật `synchronous_commit = off`",
+        "Do thiếu kết nối trong PgBouncer; cần tăng `max_connections` lên 10.000",
+        "Do thống kê phân bố dữ liệu của bảng (`pg_statistic`) bị cũ/lệch sau đợt nạp dữ liệu lớn; cần chạy `ANALYZE table_name;` (hoặc tạo Extended Statistics nếu các cột tương quan nhau)"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Query Planner dựa vào thống kê do `ANALYZE` thu thập để ước lượng cardinality. Nếu ước lượng sai lệch nhiều bậc độ lớn, Planner dễ chọn sai chiến lược Join (ví dụ Nested Loop trên 500k dòng). Chạy `ANALYZE` cập nhật lại thống kê ngay lập tức.",
+      "category": "SQL Indexing & Optimization"
+    },
+    {
+      "id": 62,
+      "question": "**N+1 Query Problem** trong ứng dụng backend dùng ORM là gì và giải pháp khắc phục chuẩn là gì?",
+      "options": [
+        "Lỗi khi database có nhiều hơn N+1 bảng trong cùng một schema; khắc phục bằng gộp bảng",
+        "Lỗi khi một trang chạy 1 truy vấn lấy danh sách N bản ghi cha (ví dụ 50 bài viết), rồi vòng lặp lại phát sinh thêm N truy vấn riêng lẻ lấy dữ liệu con (tác giả của từng bài); khắc phục bằng Eager Loading (`JOIN` hoặc truy vấn lô `WHERE id = ANY(...)` / DataLoader)",
+        "Lỗi khi tạo nhiều hơn N+1 index trên một bảng; khắc phục bằng xóa khóa chính",
+        "Lỗi khi câu `SELECT` có nhiều hơn N+1 điều kiện `AND`"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "N+1 query tạo ra hàng trăm round-trip mạng thừa thãi tới DB cho một API request đơn giản, đẩy độ trễ tăng vọt. Khắc phục bằng eager loading (`JOIN` hoặc 1 truy vấn `IN`/`ANY` lấy tất cả bản ghi con cùng lúc).",
+      "category": "SQL Indexing & Optimization"
+    },
+    {
+      "id": 63,
+      "question": "Tại sao một hệ thống có 3.000 Pod/worker ứng dụng kết nối trực tiếp tới PostgreSQL (đặt `max_connections = 5000`) thường gặp suy giảm hiệu năng nghiêm trọng và nên dùng **PgBouncer**?",
+      "options": [
+        "Vì PgBouncer tự động chuyển mọi câu lệnh SQL sang chạy trên Redis",
+        "Vì PostgreSQL không hỗ trợ quá 100 kết nối TCP đồng thời trên hệ điều hành Linux",
+        "Vì PostgreSQL dùng mô hình **process-per-connection** (mỗi kết nối sinh 1 OS process riêng tốn nhiều RAM, quản lý snapshot/lock contention và context switching CPU); PgBouncer gom hàng nghìn kết nối client vào vài chục kết nối DB thực",
+        "Vì PostgreSQL chỉ cho phép 1 kết nối đọc tại một thời điểm nếu không có PgBouncer"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Mỗi kết nối PostgreSQL tạo một tiến trình backend riêng tiêu tốn RAM và làm tăng tranh chấp bộ nhớ dùng chung/quét mảng `PGPROC` khi tính snapshot MVCC. Dùng PgBouncer giúp giữ số kết nối thực tới PostgreSQL nhỏ và tối ưu theo số CPU cores.",
+      "category": "SQL Indexing & Optimization"
+    },
+    {
+      "id": 64,
+      "question": "Khi chuyển PgBouncer từ `Session Pooling` sang chế độ **`Transaction Pooling`** để tối đa hóa khả năng tái sử dụng kết nối, tính năng nào của PostgreSQL dễ gặp vấn đề nếu ứng dụng không cấu hình tương thích?",
+      "options": [
+        "Các tính năng gắn chặt trạng thái theo suốt phiên kết nối (session-level state) như `LISTEN/NOTIFY`, `ADVISORY LOCK` mức session, bảng tạm `TEMP TABLE` xuyên transaction hoặc biến `SET` không dùng `SET LOCAL`",
+        "Các câu lệnh `SELECT`, `INSERT`, `UPDATE` cơ bản trong transaction",
+        "Các truy vấn sử dụng B-Tree Index và GIN Index",
+        "Cơ chế Streaming Replication giữa Primary và Replica"
+      ],
+      "answer": 0,
+      "difficulty": "advanced",
+      "explanation": "Trong Transaction Pooling, kết nối backend được trả về pool ngay khi transaction kết thúc và cấp cho client khác. Mọi trạng thái gắn với session sẽ bị rò rỉ hoặc mất giữa các transaction; lưu ý với Prepared Statements cần bật `max_prepared_statements` (PgBouncer 1.21+) hoặc tắt client-side prepared statements.",
+      "category": "SQL Indexing & Optimization"
+    },
+    {
+      "id": 65,
+      "question": "Tại sao trên bảng production lớn cần dùng `CREATE INDEX CONCURRENTLY` thay vì `CREATE INDEX` thông thường, và một nhược điểm cần nhớ của nó là gì?",
+      "options": [
+        "`CONCURRENTLY` chạy nhanh gấp 10 lần và tự động chạy bên trong mọi transaction migration mặc định của Flyway",
+        "`CONCURRENTLY` không chặn các lệnh ghi (`INSERT`/`UPDATE`/`DELETE`) trong lúc tạo index; nhược điểm là chạy lâu hơn (quét bảng 2 lần), không chạy được trong một transaction block và nếu thất bại có thể để lại một `INVALID` index cần dọn dẹp",
+        "`CONCURRENTLY` chỉ tạo được trên Read Replica chứ không tạo được trên Primary",
+        "`CONCURRENTLY` bỏ qua các dòng đang có giá trị `NULL` để tiết kiệm dung lượng"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "`CREATE INDEX` thường giữ khóa `SHARE` chặn đứng mọi ghi suốt quá trình build. `CONCURRENTLY` tránh chặn ghi nhưng yêu cầu chạy ngoài transaction block và nếu lỗi (ví dụ trùng khóa UNIQUE) sẽ để lại index trạng thái `INVALID` cần kiểm tra và `DROP INDEX CONCURRENTLY`.",
+      "category": "SQL Indexing & Optimization"
+    },
+    {
+      "id": 66,
+      "question": "Trong kiến trúc **Primary-Replica** dùng **PostgreSQL Streaming Replication**, dữ liệu được sao chép từ Primary sang Standby Replica thông qua cơ chế nào?",
+      "options": [
+        "Primary định kỳ chạy `pg_dump` mỗi phút rồi dùng `scp` chép sang Replica",
+        "Ứng dụng backend tự mở 2 kết nối và ghi song song từng câu SQL vào cả Primary lẫn Replica",
+        "Tiến trình `walsender` trên Primary truyền luồng các bản ghi **WAL (Write-Ahead Log)** liên tục sang `walreceiver` trên Replica để replay áp dụng lại thay đổi",
+        "Hệ điều hành Linux tự động sao chép ổ cứng bằng `rsync` sau mỗi truy vấn"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "Streaming Replication truyền trực tiếp các WAL records từ Primary tới Standby gần như theo thời gian thực ngay khi WAL được sinh ra, cho độ trễ replication rất thấp (thường vài mili-giây).",
+      "category": "DB Scaling & HA"
+    },
+    {
+      "id": 67,
+      "question": "Sự đánh đổi cốt lõi giữa **Asynchronous Replication** và **Synchronous Replication** trong cụm database Primary-Replica là gì?",
+      "options": [
+        "Async cho độ trễ ghi thấp nhất nhưng có nguy cơ mất một ít dữ liệu mới commit (RPO > 0) khi Primary chết đột ngột; Sync đảm bảo RPO = 0 nhưng tăng độ trễ mỗi lệnh `COMMIT` do phải chờ xác nhận từ Standby",
+        "Sync luôn nhanh hơn Async vì không cần ghi WAL trên Primary",
+        "Async không thể phục vụ truy vấn `SELECT` trên Standby Replica",
+        "Sync tự động tăng dung lượng lưu trữ gấp đôi mà không tốn thêm đĩa"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Trong Async, Primary trả `COMMIT` ngay sau khi ghi WAL cục bộ nên rất nhanh nhưng Standby có thể chưa kịp nhận WAL cuối khi Primary sập. Trong Sync, Primary chờ Standby xác nhận nhận/flush WAL trước khi trả `COMMIT`, đánh đổi tốc độ lấy độ an toàn dữ liệu.",
+      "category": "DB Scaling & HA"
+    },
+    {
+      "id": 68,
+      "question": "Hiện tượng **Split-Brain** trong cụm Database High Availability là gì và làm thế nào để phòng tránh?",
+      "options": [
+        "Là hiện tượng một câu truy vấn bị tách ra chạy trên 2 CPU core cùng lúc",
+        "Là hiện tượng tách riêng kết nối đọc và kết nối ghi bằng ProxySQL",
+        "Là hiện tượng chia một bảng lớn thành nhiều partition theo tháng",
+        "Là hiện tượng khi đứt mạng nội bộ, cả Primary cũ lẫn Replica vừa được promote cùng nhận mình là Primary và cùng nhận lệnh ghi, gây phân mảnh dữ liệu không thể tự gộp; phòng tránh bằng quorum đồng thuận số lẻ (như etcd 3/5 node qua Patroni) và cơ chế Fencing"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Split-Brain là cơn ác mộng lớn nhất của HA database. Các công cụ như Patroni dùng khóa leader có TTL trên cụm đồng thuận số lẻ (etcd/Consul với Raft quorum) đảm bảo tại bất kỳ thời điểm nào chỉ tối đa một phân vùng đạt đa số phiếu và giữ quyền Primary.",
+      "category": "DB Scaling & HA"
+    },
+    {
+      "id": 69,
+      "question": "Tại sao không bao giờ nên triển khai cụm đồng thuận (như **etcd** cho Patroni HA) chỉ gồm **2 node**?",
+      "options": [
+        "Vì giao thức mạng TCP không hỗ trợ giao tiếp giữa đúng 2 máy chủ",
+        "Vì etcd yêu cầu số lượng node luôn là số chẵn lớn hơn 4",
+        "Vì quorum của 2 node là `(2/2) + 1 = 2`, nghĩa là chỉ cần 1 node chết là toàn cụm mất quorum và ngừng khả năng bầu chọn — chịu lỗi kém hơn cả 1 node (chịu được 0 lỗi nhưng có 2 điểm hỏng); cần tối thiểu **3 node** (quorum = 2, chịu lỗi 1 node)",
+        "Vì 2 node sẽ tiêu tốn gấp 10 lần băng thông mạng so với 3 node"
+      ],
+      "answer": 2,
+      "difficulty": "advanced",
+      "explanation": "Công thức quorum của thuật toán Raft là `⌊N/2⌋ + 1`. Với N=2, quorum=2 (mất 1 node là chết cả cụm); với N=3, quorum=2 (chịu được mất 1 node); với N=5, quorum=3 (chịu được mất 2 node).",
+      "category": "DB Scaling & HA"
+    },
+    {
+      "id": 70,
+      "question": "Sự khác biệt căn bản giữa **Database Partitioning** và **Database Sharding** là gì?",
+      "options": [
+        "Partitioning chia nhỏ một bảng lớn thành các bảng con **trong cùng một instance/cụm DB**; còn Sharding phân tán dữ liệu ngang sang **nhiều máy chủ database độc lập** (shared-nothing)",
+        "Partitioning chỉ dùng cho NoSQL còn Sharding chỉ dùng cho PostgreSQL",
+        "Sharding không cần chọn khóa phân vùng còn Partitioning bắt buộc phải có khóa ngoại",
+        "Partitioning và Sharding là hai tên gọi hoàn toàn đồng nghĩa"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Partitioning tối ưu hiệu năng truy vấn (Partition Pruning), bảo trì index và xóa dữ liệu cũ trong phạm vi 1 DB server (không mở rộng tổng trần ghi phần cứng của máy chủ đó); Sharding phân tán tải ghi và lưu trữ ra nhiều node độc lập nhưng tăng mạnh độ phức tạp ứng dụng.",
+      "category": "DB Scaling & HA"
+    },
+    {
+      "id": 71,
+      "question": "Khi bảng `events` được chia **Range Partitioning** theo tháng (`created_at`), hai lợi ích vận hành lớn nhất thu được là gì?",
+      "options": [
+        "Tự động loại bỏ hoàn toàn nhu cầu dùng B-Tree Index và khóa chính",
+        "Tự động mã hóa toàn bộ bảng bằng AES-256",
+        "Tự động nhân bản dữ liệu sang nhiều vùng địa lý (multi-region)",
+        "Truy vấn lọc theo khoảng thời gian chỉ quét đúng partition liên quan (**Partition Pruning**), và xóa dữ liệu quá hạn (ví dụ cũ hơn 1 năm) diễn ra tức thì bằng `DROP TABLE` không gây dead tuples/bloat như `DELETE`"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Chạy `DELETE` hàng chục triệu dòng cũ trên một bảng khổng lồ tạo ra lượng lớn WAL, dead tuples và bloat; ngược lại `DROP TABLE events_2025_01` (hoặc `DETACH PARTITION`) giải phóng đĩa tức thì với chi phí gần như bằng 0.",
+      "category": "DB Scaling & HA"
+    },
+    {
+      "id": 72,
+      "question": "Khi thực hiện **Sharding** cơ sở dữ liệu theo chiều ngang, điều gì xảy ra nếu chọn nhầm `created_at` (thời gian tạo tăng dần) làm Shard Key cho hệ thống thương mại điện tử?",
+      "options": [
+        "Dữ liệu sẽ được phân bố hoàn hảo đồng đều 100% lên tất cả các shard mỗi giây",
+        "Phát sinh hiện tượng **Hot Spot (Write Skew trên 1 shard)**: toàn bộ các đơn hàng mới tạo tại thời điểm hiện tại đều đổ dồn vào đúng 1 shard duy nhất trong khi các shard cũ nhàn rỗi",
+        "PostgreSQL sẽ tự động chuyển sang dùng Redis thay thế",
+        "Các câu truy vấn JOIN xuyên 10 shard sẽ chạy nhanh hơn 10 lần"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Shard key đơn điệu tăng như timestamp làm mọi lượt ghi mới tập trung vào shard cuối cùng, vô hiệu hóa lợi ích mở rộng tải ghi của sharding. Thường nên hash theo `tenant_id` hoặc `user_id` để phân tán đều.",
+      "category": "DB Scaling & HA"
+    },
+    {
+      "id": 73,
+      "question": "Một hệ thống dùng **Read/Write Splitting** (ghi vào Primary, đọc từ Read Replica). Người dùng vừa đổi ảnh đại diện xong tải lại trang ngay và vẫn thấy ảnh cũ. Nguyên nhân và giải pháp hợp lý nhất là gì?",
+      "options": [
+        "Do lỗi **Replication Lag** (Replica chưa kịp áp dụng WAL từ Primary); giải pháp là áp dụng chiến lược **Read-Your-Own-Writes** (định tuyến tạm thời request đọc của user vừa ghi về Primary trong vài giây hoặc kiểm tra LSN)",
+        "Do trình duyệt không hỗ trợ hiển thị ảnh mới tải lên quá 1 lần mỗi ngày",
+        "Do Primary quên không xóa bộ nhớ đệm DNS của người dùng",
+        "Do PostgreSQL chỉ đồng bộ dữ liệu sang Replica mỗi 24 giờ một lần"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Với Async Replication luôn tồn tại độ trễ nhất định. Để đảm bảo trải nghiệm Read-Your-Own-Writes, ứng dụng có thể gắn cờ/cookie ngắn hạn (ví dụ 5s sau mỗi lệnh ghi) ép đọc từ Primary, hoặc chỉ đọc từ Replica có `replay_lsn >= write_lsn`.",
+      "category": "DB Scaling & HA"
+    },
+    {
+      "id": 74,
+      "question": "Theo **Định lý CAP** trong hệ thống dữ liệu phân tán, phát biểu nào sau đây là chính xác nhất?",
+      "options": [
+        "Một hệ thống phân tán luôn có thể chọn đồng thời C và A mà hoàn toàn bỏ qua P (Partition Tolerance) trên mạng production thực tế",
+        "Một hệ thống chọn AP nghĩa là dữ liệu sẽ không bao giờ hội tụ giống nhau trở lại sau khi mạng phục hồi",
+        "Định lý CAP chỉ áp dụng cho cơ sở dữ liệu NoSQL, không áp dụng cho hệ thống RDBMS phân tán",
+        "Vì sự cố chia cắt mạng (**Network Partition - P**) là không thể tránh khỏi trong hệ thống phân tán, khi P xảy ra hệ thống buộc phải đánh đổi giữa **Consistency (CP)** hoặc **Availability (AP)**"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "Trong mạng phân tán thực tế không có đường truyền nào đáng tin cậy 100%, nên Partition Tolerance (P) là bắt buộc. Khi đứt mạng giữa các node, hệ thống phải chọn từ chối request ở phân vùng thiểu số để giữ nhất quán tuyệt đối (CP) hoặc tiếp tục phục vụ với dữ liệu có thể hơi cũ (AP).",
+      "category": "DB Scaling & HA"
+    },
+    {
+      "id": 75,
+      "question": "Trong PostgreSQL Streaming Replication, **Replication Slot** có vai trò gì và rủi ro vận hành nguy hiểm nào cần giám sát khi dùng nó?",
+      "options": [
+        "Tự động tăng gấp đôi tốc độ mạng giữa Primary và Replica",
+        "Đảm bảo Primary giữ lại các file WAL chưa được Replica tiêu thụ để Replica không bị mất đồng bộ khi tạm mất mạng; rủi ro là nếu Replica chết lâu mà không xóa slot, WAL tích tụ vô hạn sẽ làm **đầy 100% đĩa của Primary** và làm sập database chính",
+        "Tự động xóa dữ liệu cũ hơn 7 ngày trên Primary để tiết kiệm đĩa",
+        "Cho phép Replica tự nhận lệnh ghi `INSERT` trực tiếp từ ứng dụng"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "Replication Slot ngăn Primary xóa các WAL segment mà standby (hoặc Debezium CDC) chưa đọc xong. Nếu consumer/standby ngừng hoạt động nhiều ngày, `pg_wal` sẽ phình kín ổ đĩa Primary! Bắt buộc giám sát lag slot và cấu hình `max_slot_wal_keep_size` (PG 13+).",
+      "category": "DB Scaling & HA"
+    },
+    {
+      "id": 76,
+      "question": "Khi nào bạn nên chọn **Vertical Scaling (Scale-up)** cho cơ sở dữ liệu quan hệ thay vì vội vàng chuyển sang **Sharding**?",
+      "options": [
+        "Không bao giờ; mọi startup đều phải shard thành ít nhất 16 node từ ngày đầu tiên",
+        "Chỉ khi cơ sở dữ liệu không có bất kỳ bản sao lưu nào",
+        "Khi tải hiện tại vẫn nằm gọn trong giới hạn của máy chủ lớn hơn (kết hợp tối ưu query, indexing, caching và Read Replica), vì Vertical Scaling giữ nguyên sức mạnh ACID/JOIN và tránh độ phức tạp khổng lồ của Sharding",
+        "Chỉ khi ứng dụng viết bằng ngôn ngữ lập trình Java"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "Máy chủ hiện đại có thể dễ dàng đạt hàng trăm vCPU, hàng TB RAM và ổ NVMe hàng trăm nghìn IOPS. Tối ưu index + PgBouncer + Redis cache + Read Replica + Scale-up thường giải quyết được 95% hệ thống mà không phải trả cái giá vận hành cực đắt của Sharding.",
+      "category": "DB Scaling & HA"
+    },
+    {
+      "id": 77,
+      "question": "Nếu một hệ thống cần mở rộng **tải đọc (Read-heavy)** tăng gấp 5 lần nhưng tải ghi vẫn nhỏ, bước kiến trúc hiệu quả và ít rủi ro nhất là gì?",
+      "options": [
+        "Triển khai Sharding phức tạp trên 10 cụm database độc lập ngay lập tức",
+        "Chuyển toàn bộ hệ thống sang dùng `Serializable` isolation level",
+        "Tắt cơ chế WAL trên Primary để tăng tốc độ `SELECT`",
+        "Bổ sung tầng Caching (Redis) cho dữ liệu nóng và thêm các **Read Replicas** kết hợp Read/Write Splitting cho truy vấn đọc/báo cáo"
+      ],
+      "answer": 3,
+      "difficulty": "basic",
+      "explanation": "Với workload thiên về đọc, kết hợp Redis cache (hấp thụ truy vấn lặp lại) và Read Replicas (phân tán truy vấn đọc nặng) là cách scale hiệu quả, đơn giản và ít rủi ro nhất.",
+      "category": "DB Scaling & HA"
+    },
+    {
+      "id": 78,
+      "question": "Trong chiến lược **Cache-Aside (Lazy Loading)**, trình tự chuẩn khi ứng dụng cập nhật một bản ghi (Write path) nên là gì để giảm thiểu rủi ro dữ liệu cũ (stale data)?",
+      "options": [
+        "Chỉ cập nhật trong Cache và không bao giờ ghi xuống Database",
+        "Cập nhật Database thành công trước, sau đó **xóa (invalidate/delete) key** tương ứng trong Cache",
+        "Xóa toàn bộ Database trước rồi chép dữ liệu từ Cache ngược lại",
+        "Ghi đè vào Cache trước rồi đợi 1 tiếng sau mới ghi xuống Database"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Cập nhật DB rồi xóa key khỏi Cache là cách làm an toàn và phổ biến nhất trong Cache-Aside: tránh tốn công tính toán giá trị cache cho dữ liệu chưa chắc được đọc lại và hạn chế race condition ghi đè sai thứ tự giữa 2 request cập nhật song song.",
+      "category": "Caching & Redis"
+    },
+    {
+      "id": 79,
+      "question": "So với **Write-Through**, chiến lược **Write-Behind (Write-Back)** caching có ưu điểm và rủi ro chính là gì?",
+      "options": [
+        "Độ trễ ghi chậm hơn nhưng tuyệt đối không bao giờ mất dữ liệu khi cache sập",
+        "Chỉ áp dụng được cho câu lệnh `SELECT` không có điều kiện `WHERE`",
+        "Tốc độ ghi cực nhanh và có thể gom lô (batch/coalesce) nhiều lần cập nhật xuống DB, nhưng có **nguy cơ mất dữ liệu** nếu node cache crash trước khi kịp flush xuống DB",
+        "Không cần sử dụng RAM trên máy chủ Redis"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Write-Behind trả về thành công ngay sau khi ghi vào cache và đẩy xuống DB bất đồng bộ sau đó, lý tưởng cho bộ đếm lượt xem/like có tần suất ghi cực lớn nhưng phải chấp nhận rủi ro mất dữ liệu chưa kịp flush nếu cache gặp sự cố.",
+      "category": "Caching & Redis"
+    },
+    {
+      "id": 80,
+      "question": "Cấu trúc dữ liệu nào của Redis phù hợp nhất để xây dựng **Bảng xếp hạng thời gian thực (Real-time Leaderboard)** hoặc bộ giới hạn **Sliding Window Log Rate Limiter**?",
+      "options": [
+        "Redis `Sorted Set (ZSET)`",
+        "Redis `Set`",
+        "Redis `String`",
+        "Redis `HyperLogLog`"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "`Sorted Set (ZSET)` lưu tập phần tử duy nhất gắn kèm điểm số (`score`) được sắp xếp tự động với độ phức tạp `O(log N)` — cực kỳ lý tưởng cho Leaderboard (`ZADD`, `ZREVRANGE`) hoặc Sliding Window (dùng timestamp làm `score` và dọn bằng `ZREMRANGEBYSCORE`).",
+      "category": "Caching & Redis"
+    },
+    {
+      "id": 81,
+      "question": "Trong Redis, cấu trúc dữ liệu **`Stream`** khác biệt nổi bật gì so với cơ chế `Pub/Sub` truyền thống?",
+      "options": [
+        "`Pub/Sub` lưu bền vững toàn bộ lịch sử tin nhắn trên đĩa, còn `Stream` xóa tin nhắn ngay khi gửi",
+        "`Stream` lưu trữ bền vững log sự kiện theo thứ tự thời gian, hỗ trợ **Consumer Groups**, đọc lại tin nhắn cũ và xác nhận xử lý (`XACK`), trong khi `Pub/Sub` là kiểu fire-and-forget (mất tin nếu subscriber offline)",
+        "`Stream` chỉ cho phép tối đa 1 subscriber duy nhất kết nối tới Redis",
+        "`Stream` chỉ lưu được số nguyên 64-bit, không lưu được chuỗi ký tự"
+      ],
+      "answer": 1,
+      "difficulty": "intermediate",
+      "explanation": "Redis `Pub/Sub` không lưu tin nhắn nên subscriber bị ngắt mạng sẽ mất hẳn message. Redis `Stream` (từ Redis 5.0) cung cấp mô hình event log giống Kafka thu nhỏ với persistence, Consumer Groups và cơ chế `XACK`/pending list.",
+      "category": "Caching & Redis"
+    },
+    {
+      "id": 82,
+      "question": "Khi dùng Redis làm **Cache thuần túy** (tất cả dữ liệu đều có thể nạp lại từ PostgreSQL), chính sách **Eviction Policy** nào phù hợp nhất khi bộ nhớ chạm `maxmemory`?",
+      "options": [
+        "`noeviction` — trả lỗi cho mọi lệnh ghi mới",
+        "`volatile-ttl` khi không có bất kỳ key nào được đặt TTL",
+        "`allkeys-lru` hoặc `allkeys-lfu` — tự động loại bỏ các key ít được sử dụng gần đây nhất hoặc ít tần suất truy cập nhất trên toàn bộ tập key",
+        "Tắt `maxmemory` để Linux OOM Killer tự chấm dứt tiến trình Redis"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "Với vai trò cache thuần túy, `allkeys-lru` (Least Recently Used) hoặc `allkeys-lfu` (Least Frequently Used) giúp tự động nhường RAM cho dữ liệu nóng mới mà không làm lỗi ứng dụng. Ngược lại, nếu dùng Redis làm hàng đợi/lock quan trọng, dùng `noeviction`.",
+      "category": "Caching & Redis"
+    },
+    {
+      "id": 83,
+      "question": "Sự khác biệt giữa cơ chế lưu trữ bền vững **RDB** và **AOF** trong Redis là gì?",
+      "options": [
+        "RDB tạo bản chụp snapshot nhị phân gọn nhẹ theo chu kỳ (khôi phục nhanh nhưng có thể mất dữ liệu từ lần snapshot cuối); AOF ghi nối đuôi từng lệnh ghi (với `everysec` chỉ mất tối đa ~1s dữ liệu nhưng file lớn hơn)",
+        "RDB ghi lại từng câu lệnh thay đổi dữ liệu nối đuôi vào file; AOF chụp toàn bộ bộ nhớ mỗi 1 giờ",
+        "RDB chỉ hoạt động trên Windows, còn AOF chỉ hoạt động trên Linux",
+        "Không thể bật đồng thời cả RDB và AOF trên cùng một máy chủ Redis"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "RDB rất gọn và phù hợp cho backup/khởi động nhanh nhưng RPO cao hơn; AOF đảm bảo độ bền vững cao hơn (RPO ~1s với `appendfsync everysec`). Từ Redis 4.0+, chế độ hybrid (`aof-use-rdb-preamble yes`) kết hợp ưu điểm của cả hai.",
+      "category": "Caching & Redis"
+    },
+    {
+      "id": 84,
+      "question": "Trong vận hành Redis có bật RDB snapshot (`BGSAVE`) hoặc AOF rewrite, tại sao nên giữ mức sử dụng RAM thực tế của Redis dưới khoảng **50–65% tổng RAM máy chủ**?",
+      "options": [
+        "Vì Redis không thể đánh địa chỉ quá 50% dung lượng RAM vật lý của hệ điều hành",
+        "Vì Redis tự động nhân bản 2 bản sao giống hệt nhau trong cùng một process",
+        "Vì 50% RAM còn lại bắt buộc phải dành cho trình duyệt web chạy trên server",
+        "Vì quá trình `BGSAVE`/AOF rewrite dùng system call `fork()` tạo tiến trình con theo cơ chế **Copy-on-Write (CoW)**; nếu tải ghi cao làm thay đổi nhiều memory pages trong lúc snapshot đang chạy, mức tiêu thụ RAM có thể tăng vọt tới gần gấp đôi gây OOM"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Khi `fork()` chạy, tiến trình cha và con ban đầu dùng chung trang bộ nhớ; nhưng mỗi khi tiến trình cha xử lý lệnh ghi làm sửa một trang 4KB, OS phải sao chép trang đó (Copy-on-Write). Dưới tải ghi cao, bộ nhớ tăng đột biến rất dễ kích hoạt Linux OOM Killer.",
+      "category": "Caching & Redis"
+    },
+    {
+      "id": 85,
+      "question": "Hiện tượng **Cache Penetration** là gì và giải pháp hiệu quả nhất để chặn đứng nó là gì?",
+      "options": [
+        "Là hiện tượng hàng nghìn request cùng truy vấn một key nóng vừa hết hạn; khắc phục bằng tăng RAM",
+        "Là hiện tượng toàn bộ cụm Redis bị mất điện cùng lúc",
+        "Là hiện tượng kẻ tấn công hoặc lỗi client liên tục gửi truy vấn tìm các ID **không hề tồn tại** trong cả Cache lẫn DB, khiến 100% request xuyên thẳng qua cache đánh sập DB; khắc phục bằng **Bloom Filter** hoặc cache giá trị rỗng (`null`) với TTL ngắn",
+        "Là hiện tượng dùng lệnh `FLUSHALL` nhầm trên môi trường production"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Vì dữ liệu không tồn tại nên không bao giờ được lưu vào cache theo kiểu Cache-Aside thông thường, dẫn tới mọi request đều đâm thẳng vào DB. Bloom Filter (loại nhanh các ID chắc chắn không tồn tại) kết hợp cache null-value TTL ngắn chặn hiệu quả tấn công này.",
+      "category": "Caching & Redis"
+    },
+    {
+      "id": 86,
+      "question": "Phân biệt chính xác giữa **Cache Stampede (Thundering Herd)** và **Cache Avalanche**?",
+      "options": [
+        "**Cache Stampede** xảy ra khi **một (hoặc vài) hot key** có lưu lượng cực lớn vừa hết hạn khiến hàng nghìn request đồng loạt lao xuống DB tính toán lại cùng lúc; **Cache Avalanche** xảy ra khi **hàng loạt key cùng hết hạn tại một thời điểm** (hoặc cả cụm cache sập) làm tải DB tăng vọt diện rộng",
+        "Hai thuật ngữ này mô tả cùng một lỗi liên quan đến chứng chỉ SSL của Redis",
+        "Cache Stampede chỉ xảy ra trên Memcached, còn Cache Avalanche chỉ xảy ra trên PostgreSQL",
+        "Cache Avalanche là lỗi tràn bộ nhớ đĩa của file AOF"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Stampede tập trung vào điểm nóng (khắc phục bằng singleflight/mutex lock hoặc làm mới sớm trước khi hết hạn); Avalanche xảy ra trên diện rộng (khắc phục bằng cộng thêm random jitter vào TTL để các key không hết hạn đồng loạt, kết hợp HA cluster và Circuit Breaker).",
+      "category": "Caching & Redis"
+    },
+    {
+      "id": 87,
+      "question": "Khi triển khai **Distributed Lock** bằng Redis, tại sao việc giải phóng lock bắt buộc phải dùng **Lua Script** kiểm tra giá trị token trước khi gọi `DEL` thay vì chỉ gọi thẳng `DEL lock_key`?",
+      "options": [
+        "Vì lệnh `DEL` không tồn tại trong Redis phiên bản mới",
+        "Vì lệnh `DEL` chạy bất đồng bộ mất tới 60 giây mới có hiệu lực",
+        "Vì Lua Script giúp mã hóa tên key bằng chuẩn TLS 1.3",
+        "Để đảm bảo tính nguyên tử (atomicity): nếu Worker A bị treo GC lâu quá thời gian TTL của lock, lock hết hạn và Worker B chiếm được lock; nếu A tỉnh dậy gọi thẳng `DEL`, A sẽ **xóa nhầm lock của Worker B** gây phá vỡ độc quyền"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Mỗi worker khi `SET lock_key unique_token NX PX ttl` phải lưu một token duy nhất. Khi nhả lock, Lua script chạy nguyên tử trên Redis kiểm tra `GET == unique_token` rồi mới `DEL`, ngăn chặn triệt để việc xóa nhầm lock của worker khác.",
+      "category": "Caching & Redis"
+    },
+    {
+      "id": 88,
+      "question": "Tại sao không bao giờ được chạy lệnh `KEYS *` (hoặc `KEYS user:*`) trên máy chủ Redis đang chạy production có hàng triệu key?",
+      "options": [
+        "Vì lệnh `KEYS` sẽ tự động xóa tất cả các key khớp mẫu",
+        "Vì Redis thực thi lệnh trên một luồng chính duy nhất; `KEYS` quét toàn bộ keyspace (`O(N)`) làm **block đứng toàn bộ server Redis** trong nhiều giây, gây timeout dây chuyền toàn hệ thống — phải thay bằng lệnh `SCAN`",
+        "Vì lệnh `KEYS` làm hỏng file RDB snapshot",
+        "Vì lệnh `KEYS` chỉ trả về tối đa 10 key đầu tiên nên không chính xác"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Do kiến trúc single-threaded command execution của Redis, bất kỳ lệnh `O(N)` nào chạy lâu trên tập dữ liệu lớn (như `KEYS *`, `SMEMBERS` trên set triệu phần tử) đều chặn toàn bộ các lệnh khác. Dùng `SCAN` (cursor-based iteration) chia nhỏ công việc mà không khóa server.",
+      "category": "Caching & Redis"
+    },
+    {
+      "id": 89,
+      "question": "Trong kiến trúc **Redis Cluster** (phân mảnh dữ liệu ngang), Redis phân bổ các key vào các node master bằng cơ chế nào?",
+      "options": [
+        "Ánh xạ key vào **16.384 Hash Slots** theo công thức `CRC16(key) mod 16384`, mỗi master chịu trách nhiệm một dải slot (và hỗ trợ `{hash_tag}` để ép các key liên quan vào cùng một slot)",
+        "Gửi đồng thời mọi key sang tất cả các node master để giống hệt nhau",
+        "Dùng bảng tra cứu lưu trong PostgreSQL",
+        "Chỉ định thủ công địa chỉ IP node vào cuối tên của mọi key"
+      ],
+      "answer": 0,
+      "difficulty": "advanced",
+      "explanation": "Redis Cluster chia không gian key thành 16.384 hash slots. Khi thêm/bớt node, chỉ cần di chuyển các slot giữa các node thay vì rehash lại toàn bộ dữ liệu; dùng `{user123}:profile` và `{user123}:orders` giúp hai key nằm cùng slot để chạy multi-key command.",
+      "category": "Caching & Redis"
+    },
+    {
+      "id": 90,
+      "question": "Trong mẫu **Expand-and-Contract (Parallel Change)** để đổi tên hoặc tách cột trên bảng production mà **không gây downtime (Zero-Downtime Migration)**, trình tự 3 bước đúng là gì?",
+      "options": [
+        "Chạy `ALTER TABLE RENAME COLUMN` ngay lập tức, sau đó mới deploy phiên bản ứng dụng mới",
+        "Tắt toàn bộ ứng dụng 30 phút, sửa schema, rồi bật lại ứng dụng",
+        "Tạo một database hoàn toàn mới rồi yêu cầu người dùng đăng ký lại tài khoản",
+        "Bước 1 (**Expand**): thêm cột mới tương thích ngược và deploy code ghi song song (dual-write); Bước 2 (**Migrate**): backfill dữ liệu cũ theo lô nhỏ và chuyển sang đọc cột mới; Bước 3 (**Contract**): xóa cột cũ sau khi mọi phiên bản code cũ đã dừng hẳn"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Trong quá trình Rolling Update hay Blue/Green deployment, phiên bản code cũ và mới cùng chạy song song. Expand-and-Contract đảm bảo schema luôn tương thích ngược với cả hai phiên bản tại mọi thời điểm, tránh lỗi vỡ API khi deploy hoặc rollback.",
+      "category": "Database DevOps"
+    },
+    {
+      "id": 91,
+      "question": "Vì sao chạy một lệnh `ALTER TABLE orders ADD COLUMN ...` hay đổi kiểu cột trên bảng có tải cao mà **không đặt `lock_timeout`** lại có thể gây sập toàn hệ thống (Lock Queue Explosion)?",
+      "options": [
+        "Vì `ALTER TABLE` tự động tắt toàn bộ các Read Replica",
+        "Vì `ALTER TABLE` cần khóa **`ACCESS EXCLUSIVE`**; nếu nó phải đứng chờ một câu `SELECT` chạy lâu (ví dụ 2 phút) phía trước, thì **tất cả các câu `SELECT`/`INSERT`/`UPDATE` đến sau nó đều bị chặn xếp hàng chờ phía sau lệnh `ALTER TABLE`**, làm cạn kiệt connection pool toàn ứng dụng",
+        "Vì PostgreSQL không cho phép chạy `ALTER TABLE` nếu không có `lock_timeout`",
+        "Vì `ALTER TABLE` luôn xóa toàn bộ index hiện có trên bảng"
+      ],
+      "answer": 1,
+      "difficulty": "advanced",
+      "explanation": "Đây là bẫy Lock Queue kinh điển trên PostgreSQL: dù bản thân lệnh `ALTER TABLE` chỉ chạy mất 5ms, nếu nó kẹt chờ 1 báo cáo chạy dài, hàng nghìn truy vấn bình thường phía sau sẽ bị block theo. Đặt `SET lock_timeout = '2s';` để migration fail nhanh và thử lại sau vài giây.",
+      "category": "Database DevOps"
+    },
+    {
+      "id": 92,
+      "question": "Từ PostgreSQL 11 trở đi, thao tác nào sau đây diễn ra **gần như tức thì (metadata-only)** mà không cần viết lại toàn bộ bảng hàng trăm triệu dòng?",
+      "options": [
+        "`ALTER TABLE orders ADD COLUMN token UUID DEFAULT gen_random_uuid();` (với hàm volatile sinh giá trị khác nhau cho từng dòng)",
+        "`ALTER TABLE orders ALTER COLUMN amount TYPE NUMERIC(18,4);` (đổi kiểu dữ liệu từ `INTEGER` sang `NUMERIC`)",
+        "`ALTER TABLE orders ADD COLUMN is_vip BOOLEAN NOT NULL DEFAULT false;` (với giá trị mặc định hằng số không volatile)",
+        "`VACUUM FULL orders;`"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Từ PostgreSQL 11, thêm cột có giá trị `DEFAULT` hằng số (non-volatile) chỉ lưu giá trị mặc định vào catalog metadata (fast default) mà không cần rewrite từng dòng trên đĩa. Tuy nhiên vẫn cần `lock_timeout` vì lệnh vẫn yêu cầu `ACCESS EXCLUSIVE` trong tích tắc.",
+      "category": "Database DevOps"
+    },
+    {
+      "id": 93,
+      "question": "Làm thế nào để thêm ràng buộc `NOT NULL` lên một cột đã có sẵn của bảng 200 triệu dòng trên PostgreSQL mà **không chặn đọc/ghi lâu**?",
+      "options": [
+        "Chạy trực tiếp `ALTER TABLE users ALTER COLUMN email SET NOT NULL;` vào giờ cao điểm",
+        "Tắt Autovacuum trước khi chạy `SET NOT NULL`",
+        "Xóa toàn bộ bảng rồi tạo lại với cột `NOT NULL`",
+        "Tạo ràng buộc `CHECK (email IS NOT NULL) NOT VALID` (giữ khóa `ACCESS EXCLUSIVE` trong vài mili-giây), sau đó chạy `ALTER TABLE users VALIDATE CONSTRAINT ...` (chỉ giữ khóa `SHARE UPDATE EXCLUSIVE` cho phép đọc/ghi bình thường)"
+      ],
+      "answer": 3,
+      "difficulty": "advanced",
+      "explanation": "Chạy trực tiếp `SET NOT NULL` buộc PostgreSQL quét toàn bộ bảng trong khi giữ khóa `ACCESS EXCLUSIVE`. Tách thành `ADD CONSTRAINT ... NOT VALID` (áp dụng ngay cho dữ liệu ghi mới) + `VALIDATE CONSTRAINT` (quét dữ liệu cũ online không block đọc/ghi) giúp đảm bảo zero-downtime.",
+      "category": "Database DevOps"
+    },
+    {
+      "id": 94,
+      "question": "Vai trò chính của các công cụ quản lý Schema Migration như **Flyway** hoặc **Liquibase** trong pipeline CI/CD là gì?",
+      "options": [
+        "Thay thế hoàn toàn PostgreSQL bằng cơ sở dữ liệu NoSQL",
+        "Quản lý thay đổi schema theo phiên bản trong Git (Database-as-Code), lưu lịch sử thực thi cùng **checksum** trong bảng metadata để đảm bảo mọi môi trường (Dev/Staging/Prod) áp dụng migration đúng thứ tự, nhất quán và phát hiện nếu file migration cũ bị sửa trái phép",
+        "Tự động thực hiện backup vật lý và lưu trữ WAL lên Amazon S3",
+        "Tự động cân bằng tải kết nối giống PgBouncer"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Flyway (`flyway_schema_history`) và Liquibase (`DATABASECHANGELOG`) giúp tự động hóa migration lặp lại được, có kiểm soát phiên bản và checksum, loại bỏ thao tác chạy script SQL thủ công đầy rủi ro trên production.",
+      "category": "Database DevOps"
+    },
+    {
+      "id": 95,
+      "question": "Phân biệt chính xác hai chỉ số **RPO** và **RTO** trong kế hoạch Backup & Disaster Recovery cơ sở dữ liệu?",
+      "options": [
+        "RPO đo thời gian khôi phục hệ thống; RTO đo dung lượng file backup tính bằng GB",
+        "RPO là tốc độ đọc ổ đĩa SSD; RTO là tốc độ ghi của mạng nội bộ",
+        "**RPO (Recovery Point Objective)** là lượng dữ liệu tối đa chấp nhận mất tính theo thời gian (ví dụ tối đa 5 phút dữ liệu); **RTO (Recovery Time Objective)** là thời gian gián đoạn tối đa cho phép để khôi phục hệ thống hoạt động trở lại",
+        "RPO và RTO chỉ áp dụng cho Redis, không áp dụng cho PostgreSQL"
+      ],
+      "answer": 2,
+      "difficulty": "basic",
+      "explanation": "RPO trả lời câu hỏi 'Ta có thể chấp nhận mất tối đa bao nhiêu phút dữ liệu?' (quyết định tần suất backup/WAL archiving), còn RTO trả lời 'Hệ thống phải sống lại trong bao lâu?' (quyết định kiến trúc HA, Standby hay tốc độ restore).",
+      "category": "Database DevOps"
+    },
+    {
+      "id": 96,
+      "question": "Để thực hiện **Point-in-Time Recovery (PITR)** trên PostgreSQL nhằm khôi phục database về đúng 10:14:55 (5 giây trước khi có người chạy nhầm `DROP TABLE` lúc 10:15:00), bạn cần có những thành phần nào?",
+      "options": [
+        "Một bản **Physical Base Backup** (từ `pg_basebackup` / pgBackRest / WAL-G) chụp trước thời điểm sự cố **kết hợp toàn bộ chuỗi các file WAL đã được archive liên tục** cho đến thời điểm 10:14:55",
+        "Chỉ cần dữ liệu đang lưu trên Redis cache",
+        "Chỉ cần duy nhất file `pg_dump` chạy từ đêm hôm trước lúc 02:00",
+        "Chỉ cần bật extension `pg_stat_statements` trên Primary"
+      ],
+      "answer": 0,
+      "difficulty": "intermediate",
+      "explanation": "Logical dump (`pg_dump`) chỉ chụp tại một thời điểm duy nhất nên không làm được PITR. PITR phục hồi từ physical base backup gần nhất rồi replay tuần tự các WAL segment lưu trên S3/GCS và dừng lại chính xác tại mốc `recovery_target_time` mong muốn.",
+      "category": "Database DevOps"
+    },
+    {
+      "id": 97,
+      "question": "Extension **`pg_stat_statements`** của PostgreSQL giúp kỹ sư DevOps/SRE giải quyết bài toán vận hành nào hiệu quả nhất?",
+      "options": [
+        "Mã hóa dữ liệu nhạy cảm ở tầng đĩa cứng (Encryption at Rest)",
+        "Theo dõi, gom nhóm các câu truy vấn SQL đã chuẩn hóa cùng số lần gọi (`calls`), tổng thời gian thực thi (`total_exec_time`), thời gian trung bình và số lượng block đọc đĩa/cache để xác định chính xác top truy vấn gây nghẽn toàn hệ thống",
+        "Tự động phân mảnh bảng sang nhiều máy chủ Sharding",
+        "Tạo chứng chỉ TLS tự động cho kết nối PostgreSQL"
+      ],
+      "answer": 1,
+      "difficulty": "basic",
+      "explanation": "Khác với `log_min_duration_statement` (chỉ bắt các câu đơn lẻ vượt ngưỡng thời gian), `pg_stat_statements` phát hiện cả những câu chạy nhanh (ví dụ 5ms) nhưng bị gọi 50.000 lần/phút chiếm tới 70% tổng CPU database.",
+      "category": "Database DevOps"
+    },
+    {
+      "id": 98,
+      "question": "Khi cấu hình kết nối TLS từ ứng dụng backend tới PostgreSQL trên môi trường production, sự khác biệt bảo mật quan trọng nhất giữa `sslmode=require` và `sslmode=verify-full` là gì?",
+      "options": [
+        "`sslmode=verify-full` không mã hóa dữ liệu mà chỉ kiểm tra tên miền",
+        "`sslmode=require` chạy chậm hơn gấp 5 lần so với `sslmode=verify-full`",
+        "`sslmode=require` chỉ mã hóa đường truyền nhưng **không xác thực chứng chỉ CA và không kiểm tra hostname** nên vẫn có thể bị tấn công Man-in-the-Middle (MITM); `sslmode=verify-full` vừa mã hóa vừa xác thực chuỗi tin cậy CA lẫn khớp đúng hostname của DB server",
+        "Hai chế độ hoàn toàn giống nhau về mức độ bảo mật"
+      ],
+      "answer": 2,
+      "difficulty": "intermediate",
+      "explanation": "Nhiều đội ngũ lầm tưởng `sslmode=require` là đã an toàn tuyệt đối, nhưng nó bỏ qua xác minh danh tính server (chấp nhận cả chứng chỉ tự ký giả mạo). Môi trường production chuẩn bảo mật phải dùng `sslmode=verify-full` kèm CA root certificate tin cậy.",
+      "category": "Database DevOps"
+    },
+    {
+      "id": 99,
+      "question": "Trong mô hình phân quyền **Least Privilege** cho vận hành PostgreSQL DevOps, cách phân tách database role nào sau đây là chuẩn thực hành tốt nhất?",
+      "options": [
+        "Tách riêng **Migration Role** (có quyền DDL như `CREATE`/`ALTER` chỉ dùng trong CI/CD pipeline), **App Runtime Role** (chỉ có quyền DML `SELECT`/`INSERT`/`UPDATE`/`DELETE` trên các bảng cần thiết) và **Read-Only Role** cho BI/Analytics",
+        "Cho tất cả microservice dùng chung tài khoản `postgres` (superuser) để không bao giờ gặp lỗi thiếu quyền",
+        "Cấp quyền `SUPERUSER` cho ứng dụng nhưng ẩn mật khẩu trong mã nguồn frontend",
+        "Không đặt mật khẩu cho database mà chỉ chặn bằng tên User-Agent"
+      ],
+      "answer": 0,
+      "difficulty": "basic",
+      "explanation": "Tách bạch quyền giữa runtime app và migration giúp hạn chế bán kính sát thương (blast radius): ngay cả khi ứng dụng dính lỗ hổng SQL Injection, kẻ tấn công cũng không thể `DROP TABLE`, thay đổi schema hay đọc/sửa database của service khác.",
+      "category": "Database DevOps"
+    },
+    {
+      "id": 100,
+      "question": "Để xoay vòng (rotate) mật khẩu database tự động mà không gây gián đoạn ứng dụng và không lưu mật khẩu tĩnh dài hạn trên server, giải pháp chuẩn trong DevOps hiện đại là gì?",
+      "options": [
+        "Gửi mật khẩu mới qua nhóm chat Slack mỗi tháng để lập trình viên tự sửa file `.env` trên server",
+        "Dùng một mật khẩu cực dài cố định và không bao giờ thay đổi trong suốt 5 năm",
+        "Tắt xác thực mật khẩu và chuyển `pg_hba.conf` sang chế độ `trust` cho toàn bộ dải IP `0.0.0.0/0`",
+        "Sử dụng **Dynamic Secrets** (như HashiCorp Vault Database Secrets Engine) hoặc AWS Secrets Manager với cơ chế **dual-user rotation** (luân phiên tạo/cập nhật 2 role song song) kết hợp tải lại credential không cần downtime"
+      ],
+      "answer": 3,
+      "difficulty": "intermediate",
+      "explanation": "Dynamic Secrets (Vault) tạo cặp user/password tạm thời có TTL ngắn riêng cho từng Pod và tự thu hồi khi hết hạn; hoặc AWS Secrets Manager xoay vòng theo chiến lược alternating users giúp ứng dụng chuyển sang mật khẩu mới mượt mà không bị lỗi xác thực khi đang chạy.",
+      "category": "Database DevOps"
+    }
+  ]
+}

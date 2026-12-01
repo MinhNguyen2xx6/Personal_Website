@@ -1,0 +1,1825 @@
+{
+  "id": "terraform",
+  "title": "Terraform & Infrastructure as Code",
+  "shortTitle": "Terraform",
+  "icon": "🏗️",
+  "category": "Cloud & Infra",
+  "description": "Quản lý hạ tầng bằng code (IaC) với HCL, Providers, State Management, Remote Backend & Locking, Modules, Workspaces và GitOps workflow.",
+  "theory": [
+    {
+      "id": "iac-concepts",
+      "title": "1. Khái niệm Infrastructure as Code (IaC) & Vị trí của Terraform",
+      "summary": "Hiểu bản chất Declarative vs Imperative, Immutable Infrastructure, Idempotency và sự khác biệt giữa Terraform với Ansible, CloudFormation, Pulumi.",
+      "content": [
+        "**Infrastructure as Code (IaC)** là phương pháp định nghĩa, cấp phát (provision) và quản lý toàn bộ hạ tầng công nghệ thông tin (mạng VPC, máy chủ ảo, cơ sở dữ liệu, Kubernetes cluster, IAM, DNS...) bằng các tệp mã nguồn có thể đọc được và quản lý phiên bản trên Git, thay vì thao tác thủ công trên giao diện Web (ClickOps). Khi hạ tầng được biểu diễn bằng code, đội ngũ kỹ sư có thể áp dụng trọn vẹn quy trình phát triển phần mềm chuẩn mực: Code Review qua Pull Request, kiểm thử tự động, tái tạo môi trường `dev`/`staging`/`prod` nhất quán và truy vết lịch sử thay đổi (Audit Trail).",
+        "Terraform của HashiCorp theo đuổi mô hình **Declarative (Khai báo)** kết hợp với **Immutable Infrastructure (Hạ tầng bất biến)**. Thay vì viết từng bước mệnh lệnh *\"làm thế nào\"* (Imperative) như bash script hay gọi tuần tự AWS CLI, kỹ sư chỉ cần mô tả *\"trạng thái đích mong muốn\"* (Desired State) bằng ngôn ngữ **HCL (HashiCorp Configuration Language)**. Terraform Core sẽ tự xây dựng đồ thị phụ thuộc (Dependency Graph), so sánh Desired State với trạng thái hiện tại lưu trong **State** và thực tế trên Cloud, rồi tự tính toán kế hoạch thay đổi tối ưu nhất. Nhờ tính **Idempotency (Lũy đẳng)**, chạy lại cùng một cấu hình nhiều lần luôn hội tụ về đúng một trạng thái duy nhất mà không tạo ra tài nguyên trùng lặp.",
+        "Trong hệ sinh thái DevOps hiện đại, Terraform không thay thế hoàn toàn mà thường **phối hợp** với các công cụ khác. Terraform mạnh nhất ở tầng **Infrastructure Provisioning** đa nền tảng (Multi-cloud & Hybrid-cloud) nhờ kiến trúc **Provider Plugin** giao tiếp qua gRPC với hàng nghìn API (AWS, GCP, Azure, Kubernetes, Cloudflare, Datadog, GitHub...). Trong khi đó, **Ansible** mạnh về Configuration Management (cấu hình phần mềm bên trong OS), **Packer** dùng để build Golden Image/AMI bất biến, **CloudFormation** chỉ gắn chặt với AWS, còn **Pulumi** cho phép viết IaC bằng ngôn ngữ lập trình tổng quát (TypeScript, Python, Go)."
+      ],
+      "keyPoints": [
+        "**Declarative vs Imperative**: Terraform khai báo trạng thái đích (what), còn script/CLI mô tả từng bước thực thi (how); mô hình khai báo giúp tự phát hiện sai lệch (**Configuration Drift**) và đảm bảo **Idempotency**.",
+        "**Mutable vs Immutable Infrastructure**: Thay vì SSH vào server cũ để vá lỗi gây ra hiện tượng **Snowflake Server**, hạ tầng bất biến thay thế toàn bộ instance cũ bằng instance mới tạo từ ảnh chuẩn (**AMI/Container Image**).",
+        "**Kiến trúc Plugin linh hoạt**: `Terraform Core` (viết bằng Go) tách biệt hoàn toàn với `Providers`; các provider chạy như tiến trình độc lập giao tiếp qua **gRPC**, giúp mở rộng sang mọi nền tảng có API.",
+        "**Terraform vs Ansible**: Terraform chuyên về vòng đời tài nguyên hạ tầng (có State tracking mạnh), còn Ansible là công cụ Configuration Management không dùng State (agentless qua SSH) — cả hai thường kết hợp trong thực tế.",
+        "**Terraform vs CloudFormation / Pulumi**: CloudFormation miễn phí và gắn chặt với hệ sinh thái AWS (State do AWS quản lý); Pulumi cho phép viết IaC bằng Python/Go/TypeScript thay vì DSL như **HCL**."
+      ],
+      "table": {
+        "headers": [
+          "Tiêu chí",
+          "Terraform",
+          "Ansible",
+          "AWS CloudFormation",
+          "Pulumi"
+        ],
+        "rows": [
+          [
+            "Vai trò chính",
+            "Infrastructure Provisioning",
+            "Configuration Management & App Deploy",
+            "AWS Infrastructure Provisioning",
+            "Infrastructure Provisioning"
+          ],
+          [
+            "Ngôn ngữ",
+            "HCL (Declarative DSL)",
+            "YAML (Procedural/Declarative)",
+            "YAML / JSON",
+            "TypeScript, Python, Go, C#, Java"
+          ],
+          [
+            "Phạm vi nền tảng",
+            "Multi-cloud, SaaS, On-prem",
+            "Đa nền tảng (OS, Network, Cloud)",
+            "Chỉ AWS",
+            "Multi-cloud, Kubernetes, SaaS"
+          ],
+          [
+            "Quản lý State",
+            "State file (Local hoặc Remote Backend)",
+            "Stateless (không lưu State)",
+            "AWS tự quản lý theo Stack",
+            "Pulumi Cloud hoặc Self-managed Backend"
+          ],
+          [
+            "Thế mạnh nổi bật",
+            "Hệ sinh thái Provider/Module khổng lồ, HCL rõ ràng",
+            "Agentless (SSH/WinRM), cấu hình OS/App mạnh",
+            "Tích hợp gốc với IAM/AWS, rollback tự động",
+            "Tận dụng vòng lặp, unit test & SDK ngôn ngữ thật"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "hcl",
+        "title": "Ví dụ Declarative IaC tạo VPC, Subnet và EC2 bằng Terraform",
+        "snippet": "terraform {\n  required_version = \">= 1.9.0\"\n  required_providers {\n    aws = {\n      source  = \"hashicorp/aws\"\n      version = \"~> 5.70\"\n    }\n  }\n}\n\nprovider \"aws\" {\n  region = \"ap-southeast-1\"\n}\n\nresource \"aws_vpc\" \"main\" {\n  cidr_block           = \"10.0.0.0/16\"\n  enable_dns_hostnames = true\n  tags                 = { Name = \"prod-vpc\", ManagedBy = \"terraform\" }\n}\n\nresource \"aws_subnet\" \"public_a\" {\n  vpc_id                  = aws_vpc.main.id # Implicit dependency\n  cidr_block              = \"10.0.1.0/24\"\n  availability_zone       = \"ap-southeast-1a\"\n  map_public_ip_on_launch = true\n  tags                    = { Name = \"prod-public-a\" }\n}"
+      },
+      "callout": {
+        "type": "info",
+        "title": "Mô hình kết hợp chuẩn Production",
+        "text": "Trong thực tế, đừng ép Terraform làm mọi thứ. Pattern phổ biến là dùng Packer để đóng gói AMI (hoặc Docker build image), dùng Terraform để tạo VPC, EKS/ASG, RDS, IAM, và dùng Helm/ArgoCD hoặc Ansible để triển khai ứng dụng và cấu hình tầng OS."
+      }
+    },
+    {
+      "id": "core-workflow",
+      "title": "2. Core Workflow & Hệ thống lệnh Terraform CLI",
+      "summary": "Làm chủ chu trình Write → Init → Plan → Apply → Destroy, quản lý .terraform.lock.hcl và các cờ CLI thiết yếu trong vận hành thực tế.",
+      "content": [
+        "Vòng đời làm việc chuẩn với Terraform xoay quanh ba giai đoạn cốt lõi: **Write** (viết mã HCL trong thư mục làm việc), **Plan** (xem trước chính xác những tài nguyên nào sẽ được thêm `+`, sửa `~`, thay thế `-/+` hoặc xóa `-`), và **Apply** (thực thi thay đổi lên hạ tầng thật và cập nhật State). Trước khi chạy `plan`, lệnh `terraform init` bắt buộc phải được thực thi để khởi tạo thư mục `.terraform/`, tải các Provider Plugin đúng phiên bản, tải Child Modules và thiết lập kết nối đến Remote Backend.",
+        "Khi `terraform init` chạy lần đầu, Terraform tạo tệp **`.terraform.lock.hcl`** (Dependency Lock File) ghi lại phiên bản chính xác và mã băm SHA256 (checksum) của từng provider cho các kiến trúc hệ điều hành. File này **phải được commit vào Git** (khác với thư mục `.terraform/` luôn nằm trong `.gitignore`) để đảm bảo mọi thành viên trong nhóm và pipeline CI/CD luôn dùng đúng cùng một phiên bản provider, tránh lỗi phát sinh ngẫu nhiên khi provider ra bản cập nhật mới.",
+        "Trong vận hành hàng ngày, kỹ sư cần nắm vững các cờ an toàn: dùng `terraform plan -out=tfplan` rồi `terraform apply tfplan` để đảm bảo bản thực thi trùng khớp 100% với bản đã được review; dùng `terraform fmt -check -recursive` và `terraform validate` trong bước kiểm tra sớm; và dùng **`terraform apply -replace=\"aws_instance.app\"`** khi muốn tái tạo một tài nguyên bị lỗi thay vì lệnh cũ `terraform taint` (đã deprecated vì nó làm biến đổi state trước khi có bước review)."
+      ],
+      "keyPoints": [
+        "**`terraform init`**: Khởi tạo backend, tải provider và module. Dùng `-upgrade` khi muốn nâng cấp provider theo ràng buộc mới; dùng `-migrate-state` khi chuyển backend có mang theo state và `-reconfigure` khi bỏ qua cấu hình backend cũ.",
+        "**`.terraform.lock.hcl`**: Khóa phiên bản và checksum của provider; luôn commit lên Git để đảm bảo tính tái lập (**Reproducibility**). Không commit thư mục `.terraform/`.",
+        "**Saved Plan File (`-out=tfplan`)**: Lưu kế hoạch dạng nhị phân để thực thi nguyên vẹn bằng `terraform apply tfplan` mà không bị thay đổi ngoài ý muốn giữa lúc review và lúc apply.",
+        "**Thay thế tài nguyên an toàn (`-replace`)**: Luôn dùng `terraform plan/apply -replace=\"<address>\"` thay cho lệnh `terraform taint` đã lỗi thời vì không gây tác dụng phụ sửa State trước khi apply.",
+        "**Kiểm soát thực thi**: Flag `-parallelism=n` (mặc định `10`) giới hạn số thao tác API đồng thời để tránh AWS/GCP Rate Limit; hạn chế tối đa `-target` vì dễ gây lệch đồng bộ giữa code và state."
+      ],
+      "table": {
+        "headers": [
+          "Lệnh CLI",
+          "Chức năng chính",
+          "Cờ (Flags) phổ biến trong Production"
+        ],
+        "rows": [
+          [
+            "terraform init",
+            "Khởi tạo backend, tải providers & modules",
+            "-upgrade, -migrate-state, -reconfigure, -backend-config=..."
+          ],
+          [
+            "terraform fmt",
+            "Chuẩn hóa định dạng code HCL theo chuẩn chung",
+            "-check -recursive -diff (dùng trong CI/CD)"
+          ],
+          [
+            "terraform validate",
+            "Kiểm tra cú pháp HCL và tính hợp lệ nội bộ (không gọi Cloud API)",
+            "-json (tích hợp báo cáo tự động)"
+          ],
+          [
+            "terraform plan",
+            "Tính toán execution plan bằng cách so sánh Code, State và Cloud",
+            "-out=tfplan, -refresh-only, -replace=..., -detailed-exitcode"
+          ],
+          [
+            "terraform apply",
+            "Áp dụng thay đổi lên hạ tầng và ghi lại State",
+            "tfplan, -auto-approve (chỉ dùng trong CI đã qua duyệt), -parallelism=20"
+          ],
+          [
+            "terraform output",
+            "In giá trị output đã khai báo từ State",
+            "-raw (lấy chuỗi trần cho script), -json"
+          ],
+          [
+            "terraform destroy",
+            "Hủy toàn bộ tài nguyên do State hiện tại quản lý",
+            "Tương đương terraform apply -destroy (cực kỳ cẩn trọng trên prod)"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "bash",
+        "title": "Quy trình CLI chuẩn an toàn khi triển khai & thay thế tài nguyên",
+        "snippet": "# 1. Khởi tạo backend & tải provider theo đúng lock file\nterraform init -input=false\n\n# 2. Kiểm tra định dạng và cú pháp trước khi gọi Cloud API\nterraform fmt -check -recursive -diff\nterraform validate\n\n# 3. Sinh file plan để review kỹ trước khi áp dụng\nterraform plan -var-file=\"envs/prod.tfvars\" -out=tfplan\n\n# 4. Inspect file plan dưới dạng JSON (cho audit hoặc policy check)\nterraform show -json tfplan > tfplan.json\n\n# 5. Áp dụng chính xác file plan đã được duyệt\nterraform apply tfplan\n\n# 6. Tái tạo cưỡng bức một EC2 instance bị hỏng (thay cho terraform taint)\nterraform apply -replace=\"aws_instance.worker[0]\"\n\n# 7. Xuất giá trị output không có dấu ngoặc kép để truyền vào script\nDB_HOST=$(terraform output -raw rds_endpoint)"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Tránh chạy terraform refresh trực tiếp",
+        "text": "Lệnh `terraform refresh` đứng độc lập sẽ âm thầm ghi đè State file mà không cho bạn xem trước thay đổi (có thể xóa mất hàng loạt tài nguyên khỏi State nếu credentials bị nhầm account). Thay vào đó, hãy luôn dùng `terraform plan -refresh-only` để xem trước, rồi mới chạy `terraform apply -refresh-only`."
+      }
+    },
+    {
+      "id": "hcl-syntax",
+      "title": "3. Cú pháp HCL & Cấu trúc Configuration",
+      "summary": "Nắm vững Providers, Resources, Data Sources, Input Variables (thứ tự ưu tiên & validation), Locals, Outputs và xử lý Sensitive Values.",
+      "content": [
+        "Cấu hình Terraform được viết bằng **HCL (HashiCorp Configuration Language)** trên các tệp `.tf`. Khi chạy, Terraform tự động gộp tất cả tệp `.tf` trong cùng một thư mục (Root Module) thành một cấu hình thống nhất bất kể thứ tự file, nhưng theo chuẩn cộng đồng, dự án thường được chia thành `versions.tf`, `providers.tf`, `main.tf`, `variables.tf`, `locals.tf`, `data.tf` và `outputs.tf` để dễ bảo trì.",
+        "Hai thành phần cốt lõi tương tác với hạ tầng là **`resource`** (tạo, cập nhật và quản lý trọn vòng đời tài nguyên) và **`data` source** (chỉ đọc thông tin tài nguyên đã tồn tại ngoài phạm vi quản lý của state hiện tại, ví dụ tra cứu AMI Ubuntu mới nhất hoặc VPC do team Network tạo). Để cấu hình đa vùng (multi-region) hoặc đa tài khoản (multi-account) trong cùng một root module, bạn khai báo nhiều khối `provider` có thuộc tính **`alias`** và gắn chúng vào resource thông qua meta-argument `provider = aws.us_east_1`.",
+        "**Input Variables** cho phép tham số hóa cấu hình kèm kiểu dữ liệu rõ ràng (`string`, `number`, `bool`, `list`, `set`, `map`, `object`, `tuple`), ràng buộc `nullable = false` và khối `validation` kiểm tra đầu vào sớm. Ngược lại, **`locals`** đóng vai trò hằng số/biểu thức trung gian nội bộ (không nhận từ bên ngoài) giúp tránh lặp lại logic đặt tên hay tag chung. **`outputs`** xuất các giá trị quan trọng ra CLI hoặc cho parent module dùng lại. Với dữ liệu mật như password hay token, luôn gắn **`sensitive = true`** để Terraform che (`(sensitive value)`) trên màn hình console và log CI/CD — nhưng nhớ rằng giá trị đó vẫn tồn tại dạng plain-text trong file State."
+      ],
+      "keyPoints": [
+        "**`resource` vs `data`**: `resource` tạo và quản lý vòng đời (CRUD); `data` chỉ đọc (read-only) tài nguyên có sẵn trên cloud mà không chiếm quyền sở hữu hay hủy khi chạy `destroy`.",
+        "**Multi-Region/Multi-Account với `alias`**: Khai báo `provider \"aws\" { alias = \"replica\" ... }` và tham chiếu tại tài nguyên qua `provider = aws.replica`.",
+        "**`variable` vs `locals`**: `variable` là tham số đầu vào từ người dùng/CI; `locals` là biến nội bộ có thể kết hợp biểu thức phức tạp từ nhiều biến, data source hoặc resource khác.",
+        "**Input Variable Validation**: Khối `validation { condition = ... error_message = ... }` giúp phát hiện cấu hình sai ngay từ bước `plan` trước khi gọi Cloud API.",
+        "**`sensitive = true` không mã hóa State**: Đánh dấu `sensitive` chỉ ẩn giá trị khỏi CLI output/logs và yêu cầu mọi `output` tham chiếu nó cũng phải khai báo `sensitive = true`, KHÔNG bảo vệ dữ liệu bên trong `terraform.tfstate`."
+      ],
+      "table": {
+        "headers": [
+          "Thứ tự ưu tiên (Thấp → Cao)",
+          "Nguồn cung cấp giá trị Variable",
+          "Ghi chú thực tế"
+        ],
+        "rows": [
+          [
+            "1 (Thấp nhất)",
+            "Giá trị `default` trong block `variable`",
+            "Dùng làm giá trị dự phòng khi không truyền từ nguồn khác"
+          ],
+          [
+            "2",
+            "Biến môi trường `TF_VAR_<tên_biến>`",
+            "Rất phổ biến để truyền secret/config từ CI/CD runner"
+          ],
+          [
+            "3",
+            "File `terraform.tfvars` (nếu có)",
+            "Terraform tự động nạp mà không cần cờ `-var-file`"
+          ],
+          [
+            "4",
+            "File `terraform.tfvars.json` (nếu có)",
+            "Tự động nạp sau `terraform.tfvars`"
+          ],
+          [
+            "5",
+            "Các file `*.auto.tfvars` hoặc `*.auto.tfvars.json`",
+            "Tự động nạp theo thứ tự bảng chữ cái (lexical order)"
+          ],
+          [
+            "6 (Cao nhất)",
+            "Cờ CLI `-var` và `-var-file`",
+            "Ghi đè mọi nguồn trên; nếu truyền nhiều cờ, cờ sau cùng thắng"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "hcl",
+        "title": "Variables với Validation, Locals, Data Source và Sensitive Output",
+        "snippet": "variable \"environment\" {\n  type        = string\n  description = \"Môi trường triển khai (dev, staging, prod)\"\n  nullable    = false\n\n  validation {\n    condition     = contains([\"dev\", \"staging\", \"prod\"], var.environment)\n    error_message = \"Biến environment chỉ chấp nhận: dev, staging hoặc prod.\"\n  }\n}\n\nvariable \"db_password\" {\n  type      = string\n  sensitive = true\n}\n\nlocals {\n  name_prefix = \"myapp-${var.environment}\"\n  common_tags = {\n    Environment = var.environment\n    Project     = \"payments\"\n    ManagedBy   = \"terraform\"\n  }\n}\n\ndata \"aws_ami\" \"ubuntu\" {\n  most_recent = true\n  owners      = [\"099720109477\"] # Canonical\n  filter {\n    name   = \"name\"\n    values = [\"ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*\"]\n  }\n}\n\noutput \"db_connection_string\" {\n  value     = \"postgres://admin:${var.db_password}@${aws_db_instance.main.endpoint}/app\"\n  sensitive = true\n}"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Cẩn trọng với kiểu list vs set trong HCL",
+        "text": "`list(string)` giữ nguyên thứ tự và cho phép trùng lặp, còn `set(string)` không có thứ tự và tự loại bỏ phần tử trùng. Khi dùng `for_each`, Terraform chỉ chấp nhận `map` hoặc `set` của chuỗi — bạn phải ép kiểu bằng `toset(var.my_list)` nếu biến đầu vào là `list`."
+      }
+    },
+    {
+      "id": "expressions-meta-arguments",
+      "title": "4. Expressions, Meta-Arguments & Built-in Functions",
+      "summary": "Thành thạo count vs for_each, depends_on, dynamic blocks, lifecycle rules và các hàm built-in quan trọng như cidrsubnet, merge, lookup, templatefile.",
+      "content": [
+        "Meta-arguments là những thuộc tính đặc biệt do Terraform Core cung cấp cho hầu hết các block `resource` và `module`. Để tạo nhiều thực thể tài nguyên, **`for_each`** luôn được ưu tiên hơn **`count`** trong hầu hết các kịch bản thực tế. Lý do là `count` định danh tài nguyên theo chỉ số mảng (`[0]`, `[1]`, `[2]`), nên khi bạn xóa phần tử ở đầu hoặc giữa danh sách, toàn bộ các phần tử phía sau bị dịch chuyển index khiến Terraform phải hủy và tạo lại chúng (gây downtime). Ngược lại, `for_each` định danh theo khóa chuỗi ổn định (`[\"subnet-a\"]`, `[\"subnet-b\"]`), nên xóa một khóa chỉ tác động đúng tài nguyên đó.",
+        "Terraform tự động suy luận thứ tự khởi tạo nhờ **Implicit Dependency** khi thuộc tính của resource B tham chiếu đến thuộc tính của resource A. Chỉ dùng **`depends_on`** (Explicit Dependency) cho các phụ thuộc ẩn không thể hiện qua tham chiếu biến (ví dụ ứng dụng cần IAM Role Policy đã được gắn xong trước khi khởi động), và **tránh đặt `depends_on` lên `data` source** vì điều đó buộc Terraform trì hoãn việc đọc data sang giai đoạn `apply`, làm mất khả năng dự báo chính xác ở bước `plan`.",
+        "Block **`lifecycle`** kiểm soát hành vi thay đổi nhạy cảm: `create_before_destroy = true` đảm bảo zero-downtime khi thay thế tài nguyên (như Launch Template, TLS cert); `prevent_destroy = true` chặn xóa nhầm cơ sở dữ liệu; `ignore_changes` bỏ qua các thuộc tính bị hệ thống ngoài chỉnh sửa (như `desired_capacity` do Auto Scaling thay đổi); `replace_triggered_by` kích hoạt tái tạo khi tài nguyên liên quan đổi; còn `precondition`/`postcondition` kiểm chứng điều kiện hợp lệ. Kết hợp cùng **`dynamic` blocks**, **`for` expressions** và các hàm built-in (`cidrsubnet`, `merge`, `lookup`, `try`, `templatefile`, `flatten`, `jsonencode`), code HCL trở nên ngắn gọn và linh hoạt cao."
+      ],
+      "keyPoints": [
+        "**`count` vs `for_each`**: Chỉ dùng `count` cho bật/tắt điều kiện (`count = var.enabled ? 1 : 0`) hoặc tài nguyên hoàn toàn đồng nhất; dùng `for_each` cho mọi tập hợp có thể thêm/xóa phần tử độc lập.",
+        "**`lifecycle` rules**: `create_before_destroy` giảm downtime (nhớ tránh đặt `name` cố định gây xung đột trùng tên); `prevent_destroy` bảo vệ DB/S3; `ignore_changes` tránh fight với Autoscaler hoặc tag tự động.",
+        "**`dynamic` block**: Sinh lặp các nested block (như `ingress` rule trong `aws_security_group`) từ một collection; chỉ nên dùng khi thực sự cần để tránh làm code khó đọc.",
+        "**Splat & `for` expressions**: `aws_instance.web[*].id` chỉ hoạt động với list (`count`); với `for_each` (map), cần dùng `for` expression như `[for k, v in aws_instance.web : v.id]` hoặc `values(aws_instance.web)[*].id`.",
+        "**Built-in Functions thiết yếu**: `cidrsubnet(prefix, newbits, netnum)` chia dải IP; `merge(map1, map2)` gộp tags (map sau ghi đè key trùng); `try()` xử lý fallback an toàn hơn `lookup()`; `templatefile()` render file cấu hình động."
+      ],
+      "code": {
+        "lang": "hcl",
+        "title": "Dùng for_each, cidrsubnet, dynamic block, templatefile và lifecycle",
+        "snippet": "locals {\n  azs = {\n    a = { az = \"ap-southeast-1a\", netnum = 1 }\n    b = { az = \"ap-southeast-1b\", netnum = 2 }\n    c = { az = \"ap-southeast-1c\", netnum = 3 }\n  }\n  ingress_ports = [\n    { port = 80,  cidr = \"0.0.0.0/0\",  desc = \"HTTP\"  },\n    { port = 443, cidr = \"0.0.0.0/0\",  desc = \"HTTPS\" }\n  ]\n}\n\nresource \"aws_subnet\" \"private\" {\n  for_each          = local.azs\n  vpc_id            = aws_vpc.main.id\n  availability_zone = each.value.az\n  cidr_block        = cidrsubnet(aws_vpc.main.cidr_block, 8, each.value.netnum)\n  tags              = merge(local.common_tags, { Name = \"private-${each.key}\" })\n}\n\nresource \"aws_security_group\" \"alb\" {\n  name_prefix = \"alb-sg-\" # Tránh trùng tên khi dùng create_before_destroy\n  vpc_id      = aws_vpc.main.id\n\n  dynamic \"ingress\" {\n    for_each = local.ingress_ports\n    content {\n      description = ingress.value.desc\n      from_port   = ingress.value.port\n      to_port     = ingress.value.port\n      protocol    = \"tcp\"\n      cidr_blocks = [ingress.value.cidr]\n    }\n  }\n\n  lifecycle {\n    create_before_destroy = true\n  }\n}\n\nresource \"aws_db_instance\" \"primary\" {\n  identifier     = \"prod-orders-db\"\n  engine         = \"postgres\"\n  instance_class = \"db.r6g.large\"\n  # ...\n  lifecycle {\n    prevent_destroy = true\n    ignore_changes  = [latest_restorable_time]\n  }\n}"
+      },
+      "callout": {
+        "type": "tip",
+        "title": "Lưu ý quan trọng khi dùng create_before_destroy",
+        "text": "Nếu bật `create_before_destroy = true` trên tài nguyên yêu cầu tên duy nhất (như Security Group, IAM Role, Launch Template), hãy dùng thuộc tính `name_prefix` thay vì `name` cố định để bản mới không bị lỗi xung đột tên với bản cũ trước khi bản cũ bị hủy."
+      }
+    },
+    {
+      "id": "state-deep-dive",
+      "title": "5. Terraform State Deep Dive, Remote Backends & Locking",
+      "summary": "Cơ chế hoạt động của terraform.tfstate, cấu hình Remote Backend (S3 + DynamoDB / S3 Native Lockfile, GCS, HCP Terraform), State Locking, Drift Detection và lệnh terraform state.",
+      "content": [
+        "**Terraform State (`terraform.tfstate`)** là nguồn chân lý kỹ thuật (mapping) liên kết từng địa chỉ tài nguyên trong mã HCL (ví dụ `aws_instance.api`) với định danh tài nguyên thực tế trên Cloud (`i-0a1b2c3d4e5f`). Ngoài ánh xạ ID, State còn lưu metadata về thứ tự phụ thuộc (để biết hủy tài nguyên theo thứ tự ngược lại khi bạn đã xóa block resource khỏi code) và đóng vai trò bộ đệm thuộc tính giúp tối ưu hiệu năng truy vấn trên hạ tầng lớn.",
+        "Lưu State ở máy cục bộ (Local Backend) tuyệt đối không phù hợp khi làm việc nhóm vì không thể đồng bộ, dễ rò rỉ dữ liệu nhạy cảm nếu commit nhầm lên Git và không có cơ chế khóa đồng thời. Giải pháp chuẩn production là dùng **Remote Backend** như **AWS S3**, **Google Cloud Storage (GCS)**, **Azure Blob Storage** hoặc **HCP Terraform (Terraform Cloud)**. Các backend này hỗ trợ mã hóa dữ liệu (Encryption at Rest & in Transit), bật Versioning để khôi phục khi sự cố và quan trọng nhất là **State Locking** — ngăn chặn hai kỹ sư hoặc hai pipeline CI/CD chạy `apply` cùng lúc làm hỏng (corrupt) state file.",
+        "Trên AWS, mô hình truyền thống dùng S3 lưu state kết hợp DynamoDB table để khóa (`dynamodb_table`), nhưng từ **Terraform 1.10+**, S3 Backend đã hỗ trợ **S3 Native State Locking** (`use_lockfile = true`) dựa trên tính năng conditional writes (`If-None-Match`) của S3, giúp loại bỏ hoàn toàn bảng DynamoDB phụ trợ. Khi có sự cố mất kết nối giữa chừng làm kẹt lock, kỹ sư chỉ dùng `terraform force-unlock <LOCK_ID>` sau khi đã xác minh chắc chắn không còn tiến trình nào đang chạy. Để kiểm tra và thao tác state (khi cần khắc phục sự cố), Terraform cung cấp nhóm lệnh `terraform state list`, `show`, `mv`, `rm`, `pull`, `push`."
+      ],
+      "keyPoints": [
+        "**Vai trò của State**: Ánh xạ cấu hình HCL ↔ Real-world Resource IDs, lưu dependency metadata cho thao tác xóa, và chứa trường `serial` (tăng dần sau mỗi thay đổi) cùng `lineage` (UUID nhận diện chuỗi state chống ghi đè nhầm).",
+        "**AWS S3 Backend hiện đại**: Luôn bật `encrypt = true`, S3 Bucket Versioning, chặn Public Access và dùng **`use_lockfile = true`** (Terraform 1.10+) hoặc `dynamodb_table` để bật State Locking.",
+        "**Hạn chế của `backend` block**: Khối `backend` được nạp trước khi phân tích biến nên **không chấp nhận `var.*` hay `local.*`**; hãy dùng Partial Configuration với cờ `-backend-config=backend-prod.hcl` hoặc công cụ như Terragrunt.",
+        "**Drift Detection an toàn**: Dùng `terraform plan -refresh-only` để phát hiện tài nguyên bị sửa tay ngoài Terraform (ClickOps) mà không thay đổi hạ tầng; áp dụng `terraform apply -refresh-only` nếu muốn chấp nhận trạng thái thực tế vào State.",
+        "**Lệnh `terraform state`**: `state list` liệt kê tài nguyên, `state show` xem chi tiết thuộc tính, `state rm` gỡ tài nguyên khỏi quản lý của Terraform **mà KHÔNG xóa trên cloud**, `state mv` đổi địa chỉ trong state."
+      ],
+      "table": {
+        "headers": [
+          "Remote Backend",
+          "Cơ chế State Locking",
+          "Mã hóa & Versioning",
+          "Đặc điểm nổi bật"
+        ],
+        "rows": [
+          [
+            "AWS S3 (Native Lockfile - TF 1.10+)",
+            "Native S3 Lockfile (`use_lockfile = true`)",
+            "SSE-S3 / SSE-KMS + S3 Versioning",
+            "Đơn giản, không cần duy trì DynamoDB table riêng"
+          ],
+          [
+            "AWS S3 + DynamoDB (Truyền thống)",
+            "DynamoDB Table (`LockID` partition key)",
+            "SSE-S3 / SSE-KMS + S3 Versioning",
+            "Ổn định, tương thích mọi phiên bản Terraform cũ (đang dần deprecated để chuyển sang native)"
+          ],
+          [
+            "Google Cloud Storage (GCS)",
+            "Tích hợp sẵn (Native Object Locking)",
+            "Google-managed / CMEK + Object Versioning",
+            "Không cần dịch vụ phụ, cấu hình cực gọn cho hệ sinh thái GCP"
+          ],
+          [
+            "Azure Storage (`azurerm`)",
+            "Tích hợp sẵn (Blob Lease)",
+            "Azure Storage Encryption + Soft Delete/Versioning",
+            "Chuẩn cho hệ sinh thái Azure, hỗ trợ xác thực Azure AD/OIDC"
+          ],
+          [
+            "HCP Terraform (Terraform Cloud)",
+            "Tích hợp sẵn (Managed Locking)",
+            "Mã hóa mặc định + Lịch sử State trên UI",
+            "Có sẵn Remote Execution, RBAC, Drift Detection, Policy (Sentinel/OPA), Private Registry"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "hcl",
+        "title": "Cấu hình AWS S3 Remote Backend chuẩn Production với Native Lockfile",
+        "snippet": "terraform {\n  required_version = \">= 1.10.0\"\n\n  backend \"s3\" {\n    bucket       = \"acme-prod-terraform-state\"\n    key          = \"network/vpc/terraform.tfstate\"\n    region       = \"ap-southeast-1\"\n    encrypt      = true\n    kms_key_id   = \"arn:aws:kms:ap-southeast-1:123456789012:key/abcd-1234\"\n    use_lockfile = true # S3 Native State Locking (Terraform 1.10+)\n    # dynamodb_table = \"terraform-state-locks\" # Cách truyền thống trước TF 1.10\n  }\n}\n\n# Một số thao tác State CLI thường dùng khi troubleshoot:\n# terraform state list\n# terraform state show 'aws_subnet.private[\"a\"]'\n# terraform plan -refresh-only\n# terraform force-unlock <LOCK_ID>  # Chỉ dùng khi chắc chắn không có tiến trình nào đang chạy"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Tuyệt đối không sửa tay file State và không commit lên Git",
+        "text": "File `terraform.tfstate` chứa dữ liệu nhạy cảm dạng plain-text (mật khẩu DB, private keys, API tokens). Hãy đảm bảo `*.tfstate` và `*.tfstate.*` luôn có trong `.gitignore`, và luôn thao tác State qua các block khai báo (`moved`, `import`, `removed`) hoặc lệnh `terraform state` thay vì sửa trực tiếp JSON."
+      }
+    },
+    {
+      "id": "importing-refactoring",
+      "title": "6. Importing & Refactoring Hạ tầng an toàn",
+      "summary": "Sử dụng import block, moved block và removed block để đưa tài nguyên có sẵn vào Terraform và tái cấu trúc code production mà không gây downtime.",
+      "content": [
+        "Trong thực tế doanh nghiệp, phần lớn hạ tầng ban đầu được tạo thủ công (Brownfield Infrastructure) hoặc mã Terraform sau nhiều năm cần tái cấu trúc (đổi tên resource, gom vào Child Module, chuyển từ `count` sang `for_each`). Nếu bạn chỉ đơn giản đổi tên một resource trong HCL mà không báo cho Terraform biết, kế hoạch `plan` sẽ **hủy (destroy)** tài nguyên cũ và **tạo mới (create)** tài nguyên mới — điều cực kỳ nguy hiểm với cơ sở dữ liệu hay mạng production.",
+        "Trước đây, kỹ sư phải chạy các lệnh CLI mệnh lệnh như `terraform import`, `terraform state mv` và `terraform state rm`. Nhược điểm lớn của cách làm cũ là chúng **sửa thẳng Remote State ngay lập tức** mà không đi qua bước `plan`, không có Pull Request review và rất khó tự động hóa trên nhiều môi trường `dev`/`staging`/`prod`. Từ Terraform 1.1 đến 1.7+, HashiCorp đã chuẩn hóa quy trình **Config-Driven State Operations** thông qua ba block khai báo: **`import`**, **`moved`** và **`removed`**.",
+        "Với **`import` block** (Terraform 1.5+, hỗ trợ `for_each` từ 1.7+), quá trình nhập tài nguyên hiện hữu trở thành một phần của `plan` và `apply`; bạn thậm chí có thể chạy `terraform plan -generate-config-out=generated.tf` để Terraform tự sinh mã HCL ban đầu rồi tinh chỉnh lại. Với **`moved` block**, bạn có thể đổi tên resource, chuyển resource vào module hay đổi `count` sang `for_each` một cách an toàn và giữ nguyên lịch sử trong Git. Với **`removed` block** (Terraform 1.7+) kèm `lifecycle { destroy = false }`, bạn gỡ tài nguyên khỏi quản lý của Terraform (giống `state rm`) mà vẫn giữ nguyên tài nguyên đang chạy trên Cloud. Nguyên tắc vàng khi refactor production là luôn kiểm tra **`Plan: 0 to add, 0 to change, 0 to destroy`** trước khi apply."
+      ],
+      "keyPoints": [
+        "**`import` block vs `terraform import`**: `import` block cho phép xem trước trong `terraform plan`, review qua PR, tự động chạy trong CI/CD và hỗ trợ `-generate-config-out` để sinh mã HCL tự động.",
+        "**`moved` block**: Thay thế an toàn cho `terraform state mv`; hỗ trợ đổi tên resource, di chuyển giữa các module trong cùng state và chuyển đổi từ `count` (`[0]`) sang `for_each` (`[\"key\"]`).",
+        "**`removed` block (Terraform 1.7+)**: Gỡ tài nguyên khỏi State bằng mã khai báo (`lifecycle { destroy = false }`), thay thế `terraform state rm` thủ công, có đầy đủ audit trail trên Git.",
+        "**Quy tắc Zero-Destroy Refactor**: Sau khi viết `moved` hoặc `import`, luôn chạy `terraform plan` xác nhận không có hành động `destroy`/`replace` ngoài ý muốn trước khi merge.",
+        "**Dọn dẹp sau khi hoàn tất**: Các block `import` và `removed` có thể xóa khỏi code ngay sau khi đã `apply` thành công trên mọi môi trường; `moved` block trong public module nên giữ lại lâu hơn để không làm vỡ nâng cấp của người dùng module."
+      ],
+      "code": {
+        "lang": "hcl",
+        "title": "Sử dụng import, moved và removed blocks trong Terraform hiện đại",
+        "snippet": "# 1. Import một S3 bucket tạo thủ công bằng declarative import block\n# Chạy: terraform plan -generate-config-out=generated_s3.tf\nimport {\n  to = aws_s3_bucket.legacy_assets\n  id = \"acme-legacy-static-assets-2023\"\n}\n\nresource \"aws_s3_bucket\" \"legacy_assets\" {\n  bucket = \"acme-legacy-static-assets-2023\"\n}\n\n# 2. Refactor: Chuyển resource từ count sang for_each hoặc vào Child Module mà KHÔNG recreate\nmoved {\n  from = aws_subnet.public[0]\n  to   = module.network.aws_subnet.public[\"ap-southeast-1a\"]\n}\n\nmoved {\n  from = aws_security_group.web\n  to   = aws_security_group.frontend_alb\n}\n\n# 3. Ngừng quản lý tài nguyên trong Terraform nhưng GIỮ NGUYÊN trên AWS (Terraform 1.7+)\nremoved {\n  from = aws_iam_user.deprecated_ci_bot\n  lifecycle {\n    destroy = false\n  }\n}"
+      },
+      "callout": {
+        "type": "tip",
+        "title": "Kiểm tra diff sau khi Import tài nguyên",
+        "text": "Sau khi import thành công, hãy kiểm tra kỹ đầu ra của `terraform plan`: nếu mã HCL bạn viết thiếu một thuộc tính mặc định nào đó so với tài nguyên đang chạy trên Cloud, Terraform sẽ lên kế hoạch sửa đổi (`~`) hoặc thậm chí thay thế (`-/+`) tài nguyên đó ở lần apply kế tiếp."
+      }
+    },
+    {
+      "id": "modules-organization",
+      "title": "7. Modules, Workspaces & Tổ chức Code Production",
+      "summary": "Thiết kế Root vs Child Modules, Version Pinning, Monorepo vs Polyrepo, so sánh CLI Workspaces với Directory Separation, giảm Blast Radius và tổng quan Terragrunt.",
+      "content": [
+        "**Terraform Module** là đơn vị đóng gói và tái sử dụng mã hạ tầng. Mọi thư mục chạy `terraform` đều là một **Root Module**, và nó có thể gọi nhiều **Child Modules** từ đường dẫn cục bộ, Terraform Registry hoặc Git repository. Một Child Module tốt cần tuân thủ nguyên tắc **Composable (dễ lắp ghép)**, tránh lồng ghép quá nhiều tầng (deeply nested modules), không hardcode cấu hình `provider` bên trong (nhận provider từ Root Module), và luôn có đầy đủ `variables.tf`, `outputs.tf`, `versions.tf` cùng tài liệu hướng dẫn.",
+        "Khi sử dụng module và provider từ bên ngoài, **Version Pinning** là bắt buộc để tránh sự cố bất ngờ khi upstream ra bản phá vỡ tương thích (breaking change). Toán tử **`~>` (Pessimistic Constraint)** rất hữu ích: `~> 5.1.0` cho phép nâng bản vá `5.1.x` (`>= 5.1.0, < 5.2.0`), còn `~> 5.1` cho phép nâng bản minor `5.x` (`>= 5.1.0, < 6.0.0`). Với Git module, luôn gắn tag hoặc commit SHA qua tham số `?ref=v2.3.1`.",
+        "Ở quy mô tổ chức, quyết định kiến trúc quan trọng nhất là **tách biệt môi trường và giới hạn Blast Radius (phạm vi ảnh hưởng sự cố)**. Thay vì dồn toàn bộ hạ tầng vào một State khổng lồ hoặc dùng **Terraform CLI Workspaces** (vốn dùng chung backend, chung credentials và dễ gây nhầm lẫn giữa `dev`/`prod`), hầu hết các hệ thống production chọn mô hình **Directory-based Separation** (`envs/dev`, `envs/staging`, `envs/prod`) kết hợp chia nhỏ State theo tầng hạ tầng (`network`, `database`, `eks`, `app`). Để giảm trùng lặp cấu hình backend/provider giữa hàng chục thư mục môi trường, nhiều đội ngũ sử dụng **Terragrunt** (thin wrapper quanh Terraform) giúp giữ cấu hình DRY và điều phối thứ tự dependency bằng `run-all`."
+      ],
+      "keyPoints": [
+        "**Root vs Child Module**: Root Module quản lý backend, provider config và state; Child Module chỉ tập trung định nghĩa tài nguyên tái sử dụng và nhận provider qua tham số `providers`.",
+        "**Pessimistic Version Constraint (`~>`)**: `~> 5.2.0` khóa ở `5.2.x` (chỉ tăng patch), còn `~> 5.2` khóa ở `5.x` (tăng minor); luôn pin Git module với `?ref=vX.Y.Z` hoặc commit SHA.",
+        "**CLI Workspaces vs Directory Separation**: CLI Workspaces phù hợp cho môi trường tạm (ephemeral/feature branch), KHÔNG khuyến nghị tách `dev`/`prod` vì chia sẻ chung backend/IAM credentials và khó tùy biến khác biệt kiến trúc.",
+        "**Giảm thiểu Blast Radius**: Tách State theo cả **môi trường** (dev/prod) và **vòng đời tầng** (networking ít đổi tách khỏi application thay đổi hàng ngày) giúp chạy `plan` nhanh và cô lập lỗi.",
+        "**Monorepo vs Polyrepo & Terragrunt**: Monorepo thuận tiện refactor và đồng bộ phiên bản; Polyrepo phù hợp khi các team cần phân quyền và vòng đời release module độc lập; **Terragrunt** loại bỏ boilerplate backend/provider giữa nhiều môi trường."
+      ],
+      "table": {
+        "headers": [
+          "Mô hình tách môi trường",
+          "Cơ chế State & Backend",
+          "Ưu điểm",
+          "Nhược điểm / Lưu ý"
+        ],
+        "rows": [
+          [
+            "Terraform CLI Workspaces",
+            "Chung một backend, tách key theo tên workspace",
+            "Nhanh gọn, ít lặp code cho môi trường thử nghiệm/ephemeral",
+            "Chung IAM credentials, dễ chọn nhầm workspace (`prod`), khó tùy biến khác biệt giữa dev/prod"
+          ],
+          [
+            "Directory Separation (`envs/dev`, `envs/prod`)",
+            "Mỗi thư mục có backend/state & AWS account riêng",
+            "Cách ly Blast Radius tuyệt đối, cấu hình rõ ràng, dễ audit trên Git",
+            "Có lặp lại file `backend.tf`/`providers.tf` nếu không dùng generator"
+          ],
+          [
+            "Terragrunt (DRY Wrapper)",
+            "Tự động sinh `backend.tf`/`provider.tf` từ file `terragrunt.hcl` gốc",
+            "Giữ code DRY, tách state triệt để, hỗ trợ dependency & `run-all`",
+            "Thêm một lớp công cụ & đường cong học tập cho đội ngũ mới"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "hcl",
+        "title": "Gọi Child Module từ Registry/Git với Version Pinning & Multi-Provider",
+        "snippet": "# Cấu trúc thư mục tách môi trường & tầng hạ tầng:\n# infra/\n# ├── modules/vpc/\n# └── envs/\n#     ├── dev/{network,database,app}/\n#     └── prod/{network,database,app}/\n\nmodule \"vpc\" {\n  source  = \"terraform-aws-modules/vpc/aws\"\n  version = \"~> 5.13.0\" # Chỉ nhận bản vá 5.13.x\n\n  name = \"prod-main-vpc\"\n  cidr = \"10.20.0.0/16\"\n\n  azs             = [\"ap-southeast-1a\", \"ap-southeast-1b\", \"ap-southeast-1c\"]\n  private_subnets = [\"10.20.1.0/24\", \"10.20.2.0/24\", \"10.20.3.0/24\"]\n  public_subnets  = [\"10.20.101.0/24\", \"10.20.102.0/24\", \"10.20.103.0/24\"]\n\n  enable_nat_gateway = true\n  single_nat_gateway = false # High Availability cho production\n}\n\nmodule \"internal_eks\" {\n  source = \"git::https://github.com/acme/tf-modules.git//eks?ref=v2.4.1\"\n\n  cluster_name = \"prod-eks\"\n  vpc_id       = module.vpc.vpc_id\n  subnet_ids   = module.vpc.private_subnets\n\n  providers = {\n    aws = aws.prod_account\n  }\n}"
+      },
+      "callout": {
+        "type": "info",
+        "title": "Hạn chế chia sẻ dữ liệu bằng terraform_remote_state",
+        "text": "Thay vì dùng `terraform_remote_state` (vốn yêu cầu quyền đọc toàn bộ file state của tầng khác — nơi có thể chứa secret — và tạo liên kết chặt giữa các state), hãy xuất các ID cần chia sẻ (như `vpc_id`, `subnet_ids`) vào AWS SSM Parameter Store / GCP Secret Manager hoặc truy vấn trực tiếp bằng `data` sources."
+      }
+    },
+    {
+      "id": "security-testing-cicd",
+      "title": "8. Security, Testing & CI/CD GitOps cho Terraform",
+      "summary": "Bảo vệ Secrets trong State, Static Analysis (tflint, Checkov, Trivy), Policy as Code (OPA), kiểm thử với terraform test và xây dựng pipeline GitOps Plan-on-PR / Apply-on-Merge.",
+      "content": [
+        "Vì Terraform nắm quyền quản trị hạ tầng cấp cao nhất (IAM, Network, Database), bảo mật chuỗi vận hành IaC là yêu cầu sống còn. Trước hết, **tuyệt đối không lưu Static Cloud Credentials** (như `AWS_ACCESS_KEY_ID` dài hạn) trong CI/CD; hãy dùng **OIDC (OpenID Connect)** để GitHub Actions/GitLab CI đổi token ngắn hạn lấy IAM Role theo nguyên tắc **Least Privilege**. Để bảo vệ bí mật trong State, cần mã hóa remote backend bằng KMS, giới hạn quyền truy cập bucket state, không đưa secret cứng vào `.tf`/`.tfvars`, và tận dụng **Ephemeral Resources & Write-Only Arguments** (Terraform 1.10+/1.11+) giúp truyền mật khẩu mà hoàn toàn không ghi vào file State.",
+        "Trước khi một thay đổi chạm tới Cloud, pipeline cần chạy nhiều lớp kiểm tra tự động (Shift-Left Security & Testing): **`tflint`** phát hiện lỗi đặc thù của từng cloud provider (ví dụ instance type không hợp lệ), **`Trivy` (kế thừa `tfsec`)** hoặc **`Checkov`** quét cấu hình mất an toàn (S3 public, Security Group mở `0.0.0.0/0` port 22, RDS không mã hóa), còn **OPA/Conftest** hoặc **Sentinel** thực thi quy tắc doanh nghiệp (Policy as Code) trực tiếp trên file `tfplan.json`. Với kiểm thử chức năng, Terraform 1.6+ cung cấp sẵn **`terraform test`** (file `.tftest.hcl`) hỗ trợ kiểm tra cả ở chế độ `command = plan` lẫn `command = apply`, và từ Terraform 1.7+ còn có **`mock_provider`** giúp chạy unit test cực nhanh mà không cần tài khoản Cloud thật.",
+        "Mô hình **GitOps CI/CD** chuẩn cho Terraform (triển khai qua GitHub Actions, GitLab CI, Atlantis, Spacelift hoặc HCP Terraform) tuân theo luồng **Plan on PR → Review & Policy Check → Apply on Merge**. Khi mở Pull Request, pipeline tự động chạy `fmt`, `validate`, security scan và `terraform plan`, sau đó bình luận bảng Plan Diff ngay lên PR. Sau khi đồng nghiệp phê duyệt và merge vào `main`, pipeline mới chạy `terraform apply` với khóa concurrency để ngăn race condition. Bên cạnh đó, thiết lập **Scheduled Drift Detection** (cronjob hàng ngày chạy `terraform plan -detailed-exitcode`) giúp phát hiện kịp thời mọi chỉnh sửa thủ công ngoài luồng (exit code `2`)."
+      ],
+      "keyPoints": [
+        "**OIDC & Least Privilege**: Xác thực CI/CD với AWS/GCP/Azure qua **OIDC Federation** (token ngắn hạn) thay cho static access key; tách riêng role chỉ đọc cho bước PR Plan và role ghi cho bước Apply.",
+        "**Ephemeral Resources & Write-Only Arguments (TF 1.10+/1.11+)**: Cho phép sinh/đọc mật khẩu tạm thời (ví dụ từ Secrets Manager) và truyền vào tài nguyên mà **không lưu giá trị vào `terraform.tfstate`** hoặc file plan.",
+        "**Static Analysis & Policy as Code**: `tflint` kiểm tra logic/provider-specific rules; `Checkov`/`Trivy (tfsec)` phát hiện lỗi bảo mật cấu hình; **OPA/Conftest** đánh giá chính sách tổ chức trên JSON plan (`terraform show -json tfplan`).",
+        "**Testing & Validation**: Dùng `precondition`/`postcondition` để chặn lỗi ngay khi plan/apply, `check` block để cảnh báo không làm gián đoạn apply, và **`terraform test`** (`.tftest.hcl` + `mock_provider`) để viết unit/integration test native.",
+        "**GitOps & Drift Automation**: Plan trên PR + Apply trên Merge (có branch protection & environment approval); chạy cronjob `terraform plan -detailed-exitcode` (`0`: không đổi, `1`: lỗi, `2`: phát hiện drift)."
+      ],
+      "code": {
+        "lang": "yaml",
+        "title": "GitHub Actions GitOps Workflow (OIDC, Trivy, Plan on PR, Apply on Merge)",
+        "snippet": "name: Terraform GitOps\non:\n  pull_request:\n    branches: [main]\n  push:\n    branches: [main]\n\npermissions:\n  id-token: write      # Bắt buộc cho AWS OIDC\n  contents: read\n  pull-requests: write # Comment plan diff lên PR\n\nconcurrency:\n  group: terraform-prod\n  cancel-in-progress: false # Không bao giờ hủy ngang một lệnh apply đang chạy\n\njobs:\n  terraform:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Configure AWS Credentials via OIDC\n        uses: aws-actions/configure-aws-credentials@v4\n        with:\n          role-to-assume: arn:aws:iam::123456789012:role/github-terraform-ci\n          aws-region: ap-southeast-1\n\n      - uses: hashicorp/setup-terraform@v3\n        with:\n          terraform_version: 1.10.5\n\n      - name: Security Scan (Trivy IaC)\n        uses: aquasecurity/trivy-action@0.28.0\n        with:\n          scan-type: config\n          exit-code: \"1\"\n          severity: CRITICAL,HIGH\n\n      - name: Init, Validate & Test\n        run: |\n          terraform init -input=false\n          terraform fmt -check -recursive\n          terraform validate\n          terraform test\n\n      - name: Terraform Plan\n        run: terraform plan -no-color -out=tfplan\n\n      - name: Terraform Apply (chỉ chạy khi merge vào main)\n        if: github.ref == 'refs/heads/main' && github.event_name == 'push'\n        run: terraform apply -auto-approve tfplan"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Không bao giờ bật cancel-in-progress: true cho Terraform Apply",
+        "text": "Trong GitHub Actions/GitLab CI, hủy ngang một job `terraform apply` đang chạy dở sẽ để lại Remote State bị kẹt lock và hạ tầng ở trạng thái nửa vời. Luôn đặt `cancel-in-progress: false` và dùng cơ chế hàng đợi (concurrency group) kết hợp Remote State Locking."
+      }
+    }
+  ],
+  "questions": [
+    {
+      "id": 1,
+      "category": "IaC Concepts",
+      "difficulty": "basic",
+      "question": "Sự khác biệt cốt lõi giữa phương pháp IaC kiểu Declarative (như Terraform) và Imperative (như Bash script gọi AWS CLI) là gì?",
+      "options": [
+        "Declarative chỉ chạy được trên Linux, còn Imperative chạy đa nền tảng",
+        "Declarative mô tả trạng thái đích mong muốn (what), còn Imperative mô tả tuần tự từng bước thực thi để đạt kết quả (how)",
+        "Declarative không cần xác thực API Cloud, còn Imperative bắt buộc dùng IAM key",
+        "Declarative luôn nhanh hơn Imperative nhưng không hỗ trợ quản lý mạng VPC"
+      ],
+      "answer": 1,
+      "explanation": "Với mô hình Declarative (khai báo), kỹ sư định nghĩa trạng thái cuối cùng mong muốn của hạ tầng; công cụ như Terraform sẽ tự tính toán các bước cần thiết để đưa hạ tầng về trạng thái đó. Ngược lại, Imperative yêu cầu viết rõ từng lệnh theo thứ tự thực thi."
+    },
+    {
+      "id": 2,
+      "category": "IaC Concepts",
+      "difficulty": "basic",
+      "question": "Mô hình Immutable Infrastructure (Hạ tầng bất biến) giải quyết vấn đề vận hành theo cách nào?",
+      "options": [
+        "Cho phép quản trị viên SSH vào máy chủ đang chạy để cập nhật gói phần mềm trực tiếp nhằm tiết kiệm thời gian",
+        "Khóa toàn bộ hạ tầng trên Cloud ở chế độ chỉ đọc để không ai có thể triển khai phiên bản mới",
+        "Thay vì sửa đổi máy chủ cũ tại chỗ, mỗi lần cập nhật sẽ tạo mới máy chủ từ image chuẩn và thay thế hoàn toàn máy chủ cũ",
+        "Chỉ sử dụng máy chủ vật lý on-premise thay vì máy ảo trên Cloud"
+      ],
+      "answer": 2,
+      "explanation": "Immutable Infrastructure loại bỏ việc sửa đổi cấu hình tại chỗ (in-place mutation). Khi cần nâng cấp hoặc vá lỗi, hệ thống tạo mới instance từ image/AMI đã đóng gói sẵn (ví dụ build bằng Packer) rồi thay thế instance cũ, giúp đảm bảo tính nhất quán và rollback nhanh."
+    },
+    {
+      "id": 3,
+      "category": "IaC Concepts",
+      "difficulty": "basic",
+      "question": "Tính chất Idempotency (Lũy đẳng) trong Infrastructure as Code có ý nghĩa gì?",
+      "options": [
+        "Chạy lại cùng một mã cấu hình IaC nhiều lần liên tiếp sẽ luôn cho ra đúng một trạng thái hạ tầng đích mà không tạo tài nguyên trùng lặp",
+        "Mỗi lần chạy lệnh apply sẽ tự động tạo thêm một bản sao dự phòng mới của toàn bộ hạ tầng",
+        "Mã IaC có thể tự động chuyển đổi giữa cú pháp HCL sang YAML mà không cần chỉnh sửa",
+        "Tài nguyên sau khi tạo ra sẽ không bao giờ có thể bị xóa bởi lệnh destroy"
+      ],
+      "answer": 0,
+      "explanation": "Idempotency đảm bảo rằng dù bạn chạy `terraform apply` 1 lần hay 10 lần với cùng cấu hình không đổi, kết quả cuối cùng trên hạ tầng vẫn giữ nguyên, không phát sinh lỗi trùng lặp hay tạo dư tài nguyên."
+    },
+    {
+      "id": 4,
+      "category": "IaC Concepts",
+      "difficulty": "basic",
+      "question": "So sánh vai trò điển hình giữa Terraform và Ansible trong một hệ thống DevOps chuẩn production, nhận định nào sau đây là chính xác nhất?",
+      "options": [
+        "Terraform không thể chạy trên AWS nên chỉ dùng cho On-premise, còn Ansible chuyên dùng cho AWS",
+        "Ansible lưu trữ State file phức tạp hơn Terraform nên phù hợp cho Multi-cloud hơn",
+        "Hai công cụ hoàn toàn trùng lặp tính năng nên không bao giờ được dùng chung trong cùng dự án",
+        "Terraform mạnh về cấp phát và quản lý vòng đời tài nguyên hạ tầng (Infrastructure Provisioning) có State, còn Ansible mạnh về cấu hình OS/phần mềm bên trong máy chủ (Configuration Management) theo kiểu agentless"
+      ],
+      "answer": 3,
+      "explanation": "Terraform quản lý vòng đời tài nguyên hạ tầng (VPC, EC2, RDS, EKS...) với State tracking mạnh, còn Ansible (stateless, agentless qua SSH) xuất sắc trong việc cài đặt và cấu hình phần mềm bên trong server. Trong thực tế chúng thường bổ trợ cho nhau."
+    },
+    {
+      "id": 5,
+      "category": "IaC Concepts",
+      "difficulty": "intermediate",
+      "question": "Điểm khác biệt quan trọng giữa Terraform và AWS CloudFormation là gì?",
+      "options": [
+        "CloudFormation hỗ trợ đa đám mây (AWS, GCP, Azure) tốt hơn Terraform nhờ dùng YAML",
+        "Terraform hỗ trợ đa nền tảng (Multi-cloud & SaaS) và quản lý State qua file/backend do bạn chọn, trong khi CloudFormation chỉ dành cho AWS và State do dịch vụ AWS tự quản lý theo Stack",
+        "Terraform tự động rollback toàn bộ tài nguyên về trạng thái cũ khi gặp lỗi giữa chừng giống hệt CloudFormation",
+        "CloudFormation yêu cầu cài đặt agent trên từng EC2 instance, còn Terraform thì không"
+      ],
+      "answer": 1,
+      "explanation": "AWS CloudFormation là dịch vụ IaC độc quyền của AWS, tích hợp sâu và tự quản lý trạng thái Stack cũng như hỗ trợ tự động rollback khi tạo lỗi. Terraform là công cụ đa nền tảng (Multi-cloud, Kubernetes, SaaS) dùng kiến trúc Provider và yêu cầu bạn thiết lập Remote State Backend."
+    },
+    {
+      "id": 6,
+      "category": "IaC Concepts",
+      "difficulty": "intermediate",
+      "question": "Khi nào một đội ngũ kỹ thuật thường cân nhắc chọn Pulumi thay vì Terraform?",
+      "options": [
+        "Khi đội ngũ muốn viết IaC bằng các ngôn ngữ lập trình tổng quát như TypeScript, Python, Go để tận dụng vòng lặp, thư viện, IDE typing và framework unit test quen thuộc thay vì DSL như HCL",
+        "Khi đội ngũ muốn loại bỏ hoàn toàn khái niệm State file trong quản lý hạ tầng",
+        "Khi đội ngũ chỉ muốn cấu hình gói phần mềm Linux qua SSH mà không cần tạo tài nguyên Cloud",
+        "Khi hệ thống chỉ chạy trên trình duyệt web và không cần gọi API Cloud"
+      ],
+      "answer": 0,
+      "explanation": "Pulumi là công cụ IaC đa đám mây tương tự Terraform (vẫn có State và sử dụng nhiều provider bridge từ Terraform) nhưng cho phép lập trình hạ tầng bằng ngôn ngữ thật (TypeScript, Python, Go, C#, Java) thay vì ngôn ngữ khai báo chuyên biệt HCL."
+    },
+    {
+      "id": 7,
+      "category": "IaC Concepts",
+      "difficulty": "basic",
+      "question": "Thuật ngữ \"Configuration Drift\" trong vận hành IaC mô tả hiện tượng nào?",
+      "options": [
+        "Sự chậm trễ mạng khi tải các Provider Plugin từ Terraform Registry",
+        "Quá trình di chuyển hạ tầng từ AWS sang Google Cloud Platform",
+        "Trạng thái thực tế của hạ tầng trên Cloud bị sai lệch so với cấu hình đang khai báo trong mã IaC (thường do chỉnh sửa thủ công ngoài luồng)",
+        "Lỗi cú pháp HCL khi nâng cấp từ phiên bản Terraform cũ lên mới"
+      ],
+      "answer": 2,
+      "explanation": "Configuration Drift xảy ra khi ai đó thay đổi hạ tầng trực tiếp trên Web Console (ClickOps) hoặc qua CLI bên ngoài Terraform, khiến hạ tầng thực tế không còn khớp với mã nguồn trong Git và State."
+    },
+    {
+      "id": 8,
+      "category": "IaC Concepts",
+      "difficulty": "basic",
+      "question": "Hiện tượng \"Snowflake Server\" là gì và IaC giúp giải quyết nó như thế nào?",
+      "options": [
+        "Là máy chủ dùng riêng cho cơ sở dữ liệu Snowflake Data Warehouse",
+        "Là máy chủ tự động tắt khi không có lưu lượng truy cập để tiết kiệm chi phí",
+        "Là máy chủ bị tấn công DDoS làm đóng băng tài nguyên CPU",
+        "Là máy chủ bị cấu hình thủ công tích tụ theo thời gian trở nên độc nhất, khó tái tạo giống hệt; IaC khắc phục bằng cách định nghĩa hạ tầng có thể tái tạo nhất quán từ code"
+      ],
+      "answer": 3,
+      "explanation": "Snowflake Server ám chỉ các server được vá lỗi và cấu hình bằng tay lâu ngày đến mức không ai biết chính xác trạng thái bên trong để dựng lại bản giống hệt. IaC + Immutable Infrastructure đảm bảo mọi máy chủ đều được sinh ra nhất quán từ mã nguồn trên Git."
+    },
+    {
+      "id": 9,
+      "category": "IaC Concepts",
+      "difficulty": "basic",
+      "question": "Cơ chế nào giúp Terraform có thể quản lý hàng nghìn dịch vụ khác nhau từ AWS, GCP, Azure đến Kubernetes, Cloudflare và GitHub?",
+      "options": [
+        "Kiến trúc Provider Plugin cho phép mỗi nhà cung cấp đóng gói logic tương tác API riêng tách biệt với Terraform Core",
+        "Terraform tích hợp sẵn toàn bộ SDK của mọi hãng Cloud trực tiếp vào một tệp nhị phân duy nhất",
+        "Terraform kết nối SSH vào từng dịch vụ Cloud để chạy lệnh shell cấu hình",
+        "Terraform sử dụng một API chuẩn hóa duy nhất bắt buộc mọi hãng Cloud phải tuân theo"
+      ],
+      "answer": 0,
+      "explanation": "Terraform tách biệt phần lõi (Terraform Core) với các Provider Plugin. Mỗi Provider chịu trách nhiệm dịch các thao tác CRUD của Terraform thành lời gọi API tương ứng tới từng nền tảng cụ thể."
+    },
+    {
+      "id": 10,
+      "category": "IaC Concepts",
+      "difficulty": "intermediate",
+      "question": "Trong quy trình Immutable Infrastructure, HashiCorp Packer và Terraform thường phối hợp với nhau theo trình tự nào?",
+      "options": [
+        "Terraform biên dịch mã nguồn ứng dụng, sau đó Packer triển khai lên Kubernetes Cluster",
+        "Packer quản lý file State của Terraform, còn Terraform tạo các file Dockerfile",
+        "Packer build sẵn Machine Image (như AWS AMI) đã cài đặt hệ điều hành và phần mềm, sau đó Terraform dùng AMI ID đó để cấp phát EC2/Auto Scaling Group",
+        "Terraform chạy trước để tạo SSH key rồi giao cho Packer thay thế toàn bộ VPC"
+      ],
+      "answer": 2,
+      "explanation": "Packer chuyên tự động hóa việc xây dựng Golden Image (AMI, GCP Image, VMware template) kèm cấu hình và bản vá bảo mật sẵn. Terraform sau đó tham chiếu tới image bất biến này để tạo hoặc rolling-update cụm máy chủ."
+    },
+    {
+      "id": 11,
+      "category": "IaC Concepts",
+      "difficulty": "advanced",
+      "question": "Ở tầng kiến trúc nội bộ, Terraform Core giao tiếp với các Provider Plugin như thế nào trong quá trình thực thi?",
+      "options": [
+        "Nạp Provider dưới dạng thư viện động `.so`/`.dll` dùng chung bộ nhớ với tiến trình Terraform Core",
+        "Khởi chạy mỗi Provider như một tiến trình con (subprocess) độc lập và giao tiếp hai chiều qua giao thức gRPC (thông qua thư viện go-plugin)",
+        "Gửi yêu cầu HTTP REST qua Internet tới máy chủ HashiCorp Registry ở mỗi thao tác tạo tài nguyên",
+        "Ghi lệnh vào file JSON tạm trên ổ đĩa rồi để Provider đọc định kỳ mỗi giây"
+      ],
+      "answer": 1,
+      "explanation": "Terraform sử dụng kiến trúc RPC cục bộ dựa trên `hashicorp/go-plugin`: Terraform Core khởi chạy từng Provider binary như một tiến trình riêng và giao tiếp qua gRPC trên kết nối nội bộ, giúp cô lập lỗi crash và phát triển provider độc lập với core."
+    },
+    {
+      "id": 12,
+      "category": "IaC Concepts",
+      "difficulty": "intermediate",
+      "question": "Tại sao một chuỗi Bash script gọi AWS CLI thường trở nên khó bảo trì so với Terraform khi hệ thống hạ tầng mở rộng?",
+      "options": [
+        "AWS CLI không hỗ trợ tạo VPC và Subnet nên bắt buộc dùng Terraform",
+        "Bash script không thể chạy trong pipeline CI/CD như GitHub Actions",
+        "AWS CLI tốn phí bản quyền cho mỗi lần gọi API còn Terraform miễn phí",
+        "Bash script không có đồ thị phụ thuộc (DAG), không theo dõi State để tự tính diff/xóa tài nguyên thừa và kỹ sư phải tự viết logic xử lý idempotency phức tạp"
+      ],
+      "answer": 3,
+      "explanation": "Khi tự viết script imperative bằng AWS CLI, bạn phải tự kiểm tra tài nguyên đã tồn tại chưa, tự xử lý cập nhật vs tạo mới, tự quản lý thứ tự xóa ngược lại và không có bước `plan` trực quan trước khi áp dụng thay đổi."
+    },
+    {
+      "id": 13,
+      "category": "Workflow & CLI",
+      "difficulty": "basic",
+      "question": "Lệnh `terraform init` thực hiện những công việc chính nào trong một thư mục dự án Terraform?",
+      "options": [
+        "Tạo ngay toàn bộ tài nguyên Cloud khai báo trong file `.tf` và lưu mật khẩu vào Git",
+        "Kiểm tra định dạng code HCL và tự động sửa lỗi thụt lề trong tất cả file `.tf`",
+        "Khởi tạo Backend cấu hình State, tải các Child Modules và tải các Provider Plugin cần thiết vào thư mục `.terraform/`",
+        "Xóa toàn bộ tài nguyên cũ trên Cloud để chuẩn bị môi trường sạch"
+      ],
+      "answer": 2,
+      "explanation": "`terraform init` là bước khởi tạo bắt buộc đầu tiên: nó thiết lập kết nối tới Backend (local hoặc remote), tải mã nguồn Child Modules và tải đúng phiên bản Provider Plugin vào thư mục ẩn `.terraform/`."
+    },
+    {
+      "id": 14,
+      "category": "Workflow & CLI",
+      "difficulty": "intermediate",
+      "question": "Tệp `.terraform.lock.hcl` có chức năng gì và quy tắc đúng khi làm việc với Git là gì?",
+      "options": [
+        "Ghi lại phiên bản chính xác và mã băm (hashes) của các Provider Plugin đã chọn; cần commit lên Git để đảm bảo mọi máy và CI/CD dùng nhất quán cùng phiên bản provider",
+        "Là tệp khóa State tạm thời khi đang chạy `apply`; tuyệt đối không được commit lên Git",
+        "Chứa thông tin bí mật của AWS Access Key để Terraform tự đăng nhập; phải thêm vào `.gitignore`",
+        "Lưu trữ bản sao lưu của toàn bộ `terraform.tfstate`; chỉ tạo ra khi dùng Local Backend"
+      ],
+      "answer": 0,
+      "explanation": "`.terraform.lock.hcl` (Dependency Lock File) đảm bảo tính tái lập (reproducibility) và xác minh toàn vẹn checksum của các Provider. HashiCorp khuyến nghị luôn commit file này vào Git, trong khi thư mục `.terraform/` chứa file binary mới cần đưa vào `.gitignore`."
+    },
+    {
+      "id": 15,
+      "category": "Workflow & CLI",
+      "difficulty": "intermediate",
+      "question": "Điểm khác biệt cơ bản giữa `terraform validate` và `terraform plan` là gì?",
+      "options": [
+        "`terraform validate` tự động áp dụng thay đổi lên Cloud nếu không có lỗi, còn `plan` thì không",
+        "`terraform validate` chỉ kiểm tra cú pháp và tính nhất quán nội bộ của cấu hình mà không truy cập Remote State hay gọi Cloud API; còn `plan` kết nối Backend/Cloud để tính toán diff thực tế",
+        "`terraform validate` chỉ chạy được sau khi đã chạy `terraform apply` ít nhất một lần",
+        "`terraform plan` không kiểm tra lỗi cú pháp HCL nên bắt buộc phải chạy `validate` trước"
+      ],
+      "answer": 1,
+      "explanation": "`terraform validate` chạy nhanh và ngoại tuyến (chỉ cần đã `init` để có schema provider), giúp bắt lỗi cú pháp, thiếu biến bắt buộc, sai tên thuộc tính mà không cần Cloud credentials. `terraform plan` cần kết nối State và Cloud API để lập kế hoạch thay đổi."
+    },
+    {
+      "id": 16,
+      "category": "Workflow & CLI",
+      "difficulty": "basic",
+      "question": "Trong pipeline CI/CD, lệnh `terraform fmt -check -recursive` được sử dụng với mục đích gì?",
+      "options": [
+        "Tự động ghi đè định dạng tất cả file `.tf` và đẩy commit mới lên nhánh `main`",
+        "Quét lỗ hổng bảo mật như S3 bucket public trong toàn bộ thư mục con",
+        "Xác thực định dạng JSON của file `terraform.tfstate` trên Remote Backend",
+        "Kiểm tra toàn bộ file HCL trong thư mục hiện tại và các thư mục con có tuân thủ chuẩn định dạng không; trả về exit code khác 0 nếu có file chưa đúng chuẩn mà không tự ý sửa file"
+      ],
+      "answer": 3,
+      "explanation": "Cờ `-check` giúp `terraform fmt` chỉ kiểm tra (không ghi đè file) và trả về mã thoát khác 0 nếu phát hiện file chưa đúng chuẩn format; `-recursive` mở rộng phạm vi xuống toàn bộ thư mục con — rất lý tưởng làm cổng kiểm tra (lint gate) trong CI."
+    },
+    {
+      "id": 17,
+      "category": "Workflow & CLI",
+      "difficulty": "basic",
+      "question": "Tại sao trong môi trường production và CI/CD, người ta khuyến nghị chạy `terraform plan -out=tfplan` rồi sau đó chạy `terraform apply tfplan` thay vì chạy `terraform apply` trực tiếp?",
+      "options": [
+        "Vì `terraform apply` không thể đọc file `terraform.tfvars` nếu không có file `tfplan`",
+        "Vì lưu `tfplan` sẽ tự động mã hóa file `terraform.tfstate` bằng KMS",
+        "Để đảm bảo tập hợp thay đổi được áp dụng chính xác 100% với bản kế hoạch đã được xem xét/phê duyệt, tránh sai lệch nếu hạ tầng hoặc code thay đổi ở khoảng giữa",
+        "Để bỏ qua hoàn toàn cơ chế State Locking nhằm tăng tốc độ thực thi"
+      ],
+      "answer": 2,
+      "explanation": "Saved plan file (`tfplan`) chụp lại chính xác kế hoạch đã review (kể cả biến đầu vào và trạng thái lúc plan). Khi chạy `terraform apply tfplan`, Terraform sẽ chỉ áp dụng đúng kế hoạch đó (và từ chối nếu state serial đã bị thay đổi bởi tiến trình khác)."
+    },
+    {
+      "id": 18,
+      "category": "Workflow & CLI",
+      "difficulty": "intermediate",
+      "question": "Tại sao HashiCorp khuyến nghị dùng `terraform apply -replace=\"aws_instance.app\"` thay cho lệnh cũ `terraform taint aws_instance.app`?",
+      "options": [
+        "`-replace` lên kế hoạch thay thế rõ ràng trong bước `plan`/`apply` mà không sửa đổi State trước, tránh ảnh hưởng tới đồng nghiệp khác đang dùng chung Remote State",
+        "`terraform taint` sẽ xóa toàn bộ file State trên S3 ngay lập tức",
+        "`-replace` cập nhật tài nguyên tại chỗ không bao giờ tạo lại resource, còn `taint` thì hủy luôn",
+        "`terraform taint` chỉ hoạt động với Azure, không hỗ trợ AWS"
+      ],
+      "answer": 0,
+      "explanation": "Lệnh cũ `terraform taint` ghi dấu trạng thái `tainted` trực tiếp vào Remote State trước khi review; nếu người khác vô tình chạy `apply`, tài nguyên đó sẽ bị hủy ngoài ý muốn. Cờ `-replace` (từ Terraform 0.15.2+) chỉ áp dụng trong phiên `plan`/`apply` hiện tại nên an toàn hơn nhiều."
+    },
+    {
+      "id": 19,
+      "category": "Workflow & CLI",
+      "difficulty": "intermediate",
+      "question": "Khi bạn đã sửa ràng buộc phiên bản provider trong `required_providers` nhưng chạy `terraform init` thông thường lại không tải phiên bản mới hơn vì đã có `.terraform.lock.hcl`, cần thêm cờ nào?",
+      "options": [
+        "`terraform init -force-copy`",
+        "`terraform init -reconfigure`",
+        "`terraform init -get=false`",
+        "`terraform init -upgrade`"
+      ],
+      "answer": 3,
+      "explanation": "Khi đã tồn tại `.terraform.lock.hcl`, `terraform init` sẽ ưu tiên giữ đúng phiên bản đã khóa trong lock file. Chạy `terraform init -upgrade` yêu cầu Terraform tìm phiên bản mới nhất thỏa mãn ràng buộc trong `required_providers` và cập nhật lại `.terraform.lock.hcl`."
+    },
+    {
+      "id": 20,
+      "category": "Workflow & CLI",
+      "difficulty": "intermediate",
+      "question": "Sự khác biệt giữa hai cờ `terraform init -migrate-state` và `terraform init -reconfigure` khi bạn thay đổi cấu hình `backend` là gì?",
+      "options": [
+        "`-migrate-state` chỉ dùng cho Local Backend, còn `-reconfigure` chỉ dùng cho HCP Terraform",
+        "`-migrate-state` cố gắng sao chép dữ liệu State từ backend cũ sang backend mới, còn `-reconfigure` khởi tạo backend mới từ đầu và bỏ qua mọi cấu hình/state ở backend cũ",
+        "`-reconfigure` tự động di chuyển tài nguyên trên Cloud sang region mới, còn `-migrate-state` thì không",
+        "Hai cờ này hoàn toàn giống nhau, chỉ là tên gọi khác ở các phiên bản Terraform"
+      ],
+      "answer": 1,
+      "explanation": "Khi chuyển ví dụ từ Local state lên S3 hoặc đổi bucket S3 muốn mang theo state cũ, bạn dùng `-migrate-state`. Khi muốn gắn thư mục làm việc vào một backend mới độc lập (bỏ qua cấu hình backend đã cache trong `.terraform/`), bạn dùng `-reconfigure`."
+    },
+    {
+      "id": 21,
+      "category": "Workflow & CLI",
+      "difficulty": "intermediate",
+      "question": "Cờ `-target=\"resource_address\"` trong `terraform plan`/`apply` dùng để làm gì và tại sao không nên biến nó thành thói quen vận hành hàng ngày?",
+      "options": [
+        "Dùng để chỉ định AWS Region mục tiêu; lạm dụng sẽ gây lỗi DNS",
+        "Dùng để chạy song song nhiều workspace cùng lúc; lạm dụng sẽ vượt giới hạn bộ nhớ",
+        "Dùng để giới hạn phạm vi thao tác vào một tài nguyên cụ thể (và các phụ thuộc của nó) trong tình huống khẩn cấp; lạm dụng sẽ khiến cấu hình mã nguồn lệch dài hạn so với hạ tầng thực tế",
+        "Dùng để bỏ qua toàn bộ kiểm tra bảo mật của IAM Policy trên AWS"
+      ],
+      "answer": 2,
+      "explanation": "`-target` chỉ nên dùng trong các tình huống đặc biệt (như khôi phục sự cố khẩn cấp hoặc phá vỡ vòng phụ thuộc tạm thời). Dùng thường xuyên khiến các tài nguyên khác trong root module bị bỏ quên, tạo ra drift âm thầm giữa Git và Cloud."
+    },
+    {
+      "id": 22,
+      "category": "Workflow & CLI",
+      "difficulty": "basic",
+      "question": "Khi viết script shell cần lấy giá trị chuỗi thuần (không có dấu ngoặc kép bao quanh) từ một Terraform output tên `alb_dns_name`, lệnh nào sau đây là phù hợp nhất?",
+      "options": [
+        "`terraform output -raw alb_dns_name`",
+        "`terraform output -plain alb_dns_name`",
+        "`terraform show -value alb_dns_name`",
+        "`terraform state output alb_dns_name`"
+      ],
+      "answer": 0,
+      "explanation": "Mặc định `terraform output alb_dns_name` in ra chuỗi có cặp dấu ngoặc kép (`\"my-alb.amazonaws.com\"`). Cờ `-raw` bỏ cặp dấu ngoặc kép cho kiểu dữ liệu nguyên thủy (string, number, bool), giúp dễ dàng gán vào biến shell."
+    },
+    {
+      "id": 23,
+      "category": "Workflow & CLI",
+      "difficulty": "intermediate",
+      "question": "Lệnh `terraform graph` tạo ra đầu ra thuộc định dạng nào và phục vụ mục đích gì?",
+      "options": [
+        "Xuất file ảnh PNG trực tiếp thể hiện chi phí Cloud hàng tháng",
+        "Xuất mô tả đồ thị phụ thuộc (Dependency Graph) theo định dạng DOT (Graphviz) để trực quan hóa mối quan hệ giữa các tài nguyên",
+        "Xuất bảng thống kê CPU và RAM của các máy chủ đang được Terraform quản lý",
+        "Tạo biểu đồ Git branch của toàn bộ lịch sử commit dự án IaC"
+      ],
+      "answer": 1,
+      "explanation": "`terraform graph` sinh mã mô tả đồ thị phụ thuộc theo chuẩn ngôn ngữ DOT của Graphviz; kỹ sư có thể chuyển tiếp qua công cụ `dot -Tsvg > graph.svg` để trực quan hóa thứ tự phụ thuộc giữa các resource, data source và module."
+    },
+    {
+      "id": 24,
+      "category": "Workflow & CLI",
+      "difficulty": "advanced",
+      "question": "Trong `terraform apply`, cờ `-parallelism=n` (giá trị mặc định là 10) kiểm soát yếu tố nào và khi nào cần điều chỉnh nó?",
+      "options": [
+        "Số lượng người dùng được phép đăng nhập cùng lúc vào Terraform Cloud",
+        "Số lượng Remote Backend S3 được ghi đồng thời để tăng độ bền dữ liệu",
+        "Số lần Terraform tự động thử lại khi gặp lỗi cú pháp HCL",
+        "Số thao tác thực thi đồng thời tối đa khi duyệt đồ thị phụ thuộc; có thể giảm xuống khi gặp Cloud API Rate Limiting (Throttling) hoặc tăng lên trên hạ tầng lớn để rút ngắn thời gian apply"
+      ],
+      "answer": 3,
+      "explanation": "Terraform duyệt đồ thị DAG song song mặc định tối đa 10 node cùng lúc. Nếu hạ tầng có hàng trăm tài nguyên độc lập, tăng `-parallelism` có thể giảm thời gian chạy; ngược lại nếu gặp lỗi `RequestLimitExceeded`/429 từ API provider, giảm `-parallelism` sẽ tránh bị throttle."
+    },
+    {
+      "id": 25,
+      "category": "Workflow & CLI",
+      "difficulty": "intermediate",
+      "question": "Tại sao lệnh `terraform refresh` chạy độc lập không được khuyến khích trong các phiên bản Terraform hiện đại và lệnh thay thế an toàn hơn là gì?",
+      "options": [
+        "Vì `terraform refresh` tự động xóa toàn bộ tài nguyên trên Cloud; nên thay bằng `terraform init -refresh`",
+        "Vì `terraform refresh` không hỗ trợ AWS; nên thay bằng `terraform validate -refresh`",
+        "Vì `terraform refresh` ghi đè thẳng vào State file mà không hiển thị bản xem trước để xác nhận; nên thay bằng `terraform plan -refresh-only` rồi `terraform apply -refresh-only`",
+        "Vì `terraform refresh` luôn khóa vĩnh viễn DynamoDB table; nên thay bằng `terraform force-unlock`"
+      ],
+      "answer": 2,
+      "explanation": "Chạy `terraform refresh` trực tiếp tiềm ẩn rủi ro cao (ví dụ nếu cấu hình nhầm AWS account trống, nó có thể xóa sạch tài nguyên trong State ngay lập tức). Quy trình chuẩn là `terraform plan -refresh-only` để rà soát mọi sai lệch trước, sau đó mới xác nhận bằng `terraform apply -refresh-only`."
+    },
+    {
+      "id": 26,
+      "category": "HCL & Configuration",
+      "difficulty": "basic",
+      "question": "Sự khác biệt cơ bản giữa khối `resource` và khối `data` (Data Source) trong HCL là gì?",
+      "options": [
+        "`resource` chỉ dùng cho cơ sở dữ liệu, còn `data` dùng cho tài nguyên mạng",
+        "`resource` tạo và quản lý toàn bộ vòng đời (CRUD) của tài nguyên, còn `data` chỉ đọc (read-only) thông tin tài nguyên đã tồn tại ngoài phạm vi quản lý của State hiện tại",
+        "`data` tự động xóa tài nguyên khi chạy `terraform destroy`, còn `resource` giữ nguyên",
+        "`resource` không thể tham chiếu thuộc tính của khối `data`"
+      ],
+      "answer": 1,
+      "explanation": "Khối `resource` khai báo hạ tầng thuộc quyền sở hữu của cấu hình hiện tại (tạo, sửa, xóa). Khối `data` truy vấn dữ liệu chỉ đọc từ hạ tầng có sẵn (như AMI mới nhất, VPC tạo bởi team khác) mà không can thiệp hay hủy chúng khi `destroy`."
+    },
+    {
+      "id": 27,
+      "category": "HCL & Configuration",
+      "difficulty": "intermediate",
+      "question": "Nếu cùng một Input Variable `instance_type` được gán giá trị đồng thời ở: `default`, biến môi trường `TF_VAR_instance_type`, tệp `terraform.tfvars`, tệp `prod.auto.tfvars` và cờ CLI `-var=\"instance_type=t3.large\"`, giá trị nào sẽ có độ ưu tiên cao nhất?",
+      "options": [
+        "Giá trị trong `terraform.tfvars`",
+        "Giá trị từ biến môi trường `TF_VAR_instance_type`",
+        "Giá trị trong `prod.auto.tfvars`",
+        "Giá trị truyền qua cờ CLI `-var=\"instance_type=t3.large\"`"
+      ],
+      "answer": 3,
+      "explanation": "Thứ tự ưu tiên từ thấp đến cao của Terraform variables là: `default` → `TF_VAR_*` → `terraform.tfvars` → `terraform.tfvars.json` → `*.auto.tfvars` → cờ CLI `-var` và `-var-file` (cao nhất)."
+    },
+    {
+      "id": 28,
+      "category": "HCL & Configuration",
+      "difficulty": "basic",
+      "question": "Để truyền giá trị cho biến Terraform có tên `db_username` thông qua biến môi trường hệ điều hành, tên biến môi trường đúng phải là gì?",
+      "options": [
+        "`TF_VAR_db_username`",
+        "`TERRAFORM_DB_USERNAME`",
+        "`TF_ENV_db_username`",
+        "`VAR_TF_db_username`"
+      ],
+      "answer": 0,
+      "explanation": "Terraform tự động tìm các biến môi trường có tiền tố `TF_VAR_` theo đúng chữ hoa/chữ thường của tên biến khai báo (ví dụ `TF_VAR_db_username` cho `variable \"db_username\"`)."
+    },
+    {
+      "id": 29,
+      "category": "HCL & Configuration",
+      "difficulty": "intermediate",
+      "question": "Khi trong cùng thư mục Root Module có cả tệp `terraform.tfvars` và tệp `override.auto.tfvars` cùng định nghĩa biến `region` (không truyền cờ `-var` hay `-var-file`), Terraform sẽ nạp tệp nào với độ ưu tiên cao hơn?",
+      "options": [
+        "Terraform báo lỗi xung đột và dừng thực thi vì không cho phép hai file `.tfvars` cùng tồn tại",
+        "`terraform.tfvars` luôn ghi đè `override.auto.tfvars`",
+        "`override.auto.tfvars` được nạp tự động sau và ghi đè giá trị trong `terraform.tfvars`",
+        "Terraform bỏ qua cả hai tệp trừ khi chỉ rõ cờ `-var-file`"
+      ],
+      "answer": 2,
+      "explanation": "Terraform tự động nạp `terraform.tfvars` (và `terraform.tfvars.json`), sau đó mới tự động nạp các tệp khớp mẫu `*.auto.tfvars` (và `*.auto.tfvars.json`) theo thứ tự bảng chữ cái; tệp nạp sau sẽ ghi đè giá trị tệp nạp trước."
+    },
+    {
+      "id": 30,
+      "category": "HCL & Configuration",
+      "difficulty": "basic",
+      "question": "Khác biệt chính giữa Input Variable (`variable`) và Local Value (`locals`) trong Terraform là gì?",
+      "options": [
+        "`locals` có thể truyền giá trị trực tiếp qua cờ `-var` trên dòng lệnh, còn `variable` thì không",
+        "`variable` nhận tham số từ bên ngoài module, còn `locals` là giá trị/biểu thức nội bộ giúp tránh lặp logic và có thể tham chiếu tới biến, data source hoặc resource khác",
+        "`locals` chỉ lưu được kiểu `string`, còn `variable` lưu được mọi kiểu dữ liệu",
+        "`variable` chỉ dùng được ở Root Module, còn `locals` chỉ dùng được ở Child Module"
+      ],
+      "answer": 1,
+      "explanation": "`variable` đóng vai trò tham số đầu vào (input interface) của module và chỉ chấp nhận giá trị hằng cho `default`. `locals` hoạt động như biến trung gian nội bộ, cho phép kết hợp các hàm, biến, data source hoặc thuộc tính resource để tái sử dụng gọn gàng."
+    },
+    {
+      "id": 31,
+      "category": "HCL & Configuration",
+      "difficulty": "intermediate",
+      "question": "Để tạo một S3 bucket chính tại `ap-southeast-1` và một S3 bucket replication tại `us-west-2` trong cùng một cấu hình Terraform, cách cấu hình chuẩn là gì?",
+      "options": [
+        "Khai báo thêm một khối `provider \"aws\"` có thuộc tính `alias = \"dr\"` với `region = \"us-west-2\"`, sau đó gắn `provider = aws.dr` trong block resource của bucket replication",
+        "Khai báo hai thuộc tính `region` trong cùng một khối `provider \"aws\"`",
+        "Tạo hai file `provider1.tf` và `provider2.tf` đều không dùng `alias` để Terraform tự phân bổ",
+        "Terraform không hỗ trợ quản lý tài nguyên ở hai AWS Region trong cùng một cấu hình"
+      ],
+      "answer": 0,
+      "explanation": "Terraform cho phép nhiều cấu hình của cùng một provider bằng cách thêm `alias` cho các khối phụ (ví dụ `alias = \"dr\"`) và chỉ định rõ `provider = aws.dr` ở những resource/module cần dùng cấu hình đó."
+    },
+    {
+      "id": 32,
+      "category": "HCL & Configuration",
+      "difficulty": "basic",
+      "question": "Khối `validation` bên trong một khai báo `variable` mang lại lợi ích gì?",
+      "options": [
+        "Tự động định dạng lại giá trị biến đầu vào nếu người dùng nhập sai chữ hoa/thường",
+        "Mã hóa giá trị biến trước khi gửi lên Remote State Backend",
+        "Kiểm tra kết nối mạng đến Cloud Provider trước khi chạy `terraform init`",
+        "Định nghĩa điều kiện ràng buộc tùy chỉnh (với `condition` và `error_message`) để phát hiện sớm giá trị đầu vào không hợp lệ ngay khi chạy `plan`"
+      ],
+      "answer": 3,
+      "explanation": "Custom variable validation giúp tác giả module áp đặt quy tắc nghiệp vụ (ví dụ kiểm tra format CIDR, giới hạn tập giá trị `dev`/`staging`/`prod`, độ dài tên bucket) và trả về thông báo lỗi rõ ràng sớm trước khi gọi Cloud API."
+    },
+    {
+      "id": 33,
+      "category": "HCL & Configuration",
+      "difficulty": "intermediate",
+      "question": "Phát biểu nào sau đây là ĐÚNG về thuộc tính `sensitive = true` trên `variable` và `output` trong Terraform?",
+      "options": [
+        "Terraform sẽ tự động mã hóa AES-256 giá trị đó bên trong file `terraform.tfstate`",
+        "Terraform sẽ không lưu giá trị đó vào file `terraform.tfstate` nữa",
+        "Terraform chỉ ẩn giá trị khỏi CLI output/logs (`(sensitive value)`), nhưng giá trị vẫn được lưu dạng văn bản thuần (plain-text) trong file `terraform.tfstate`",
+        "Terraform tự động chuyển giá trị đó sang lưu trữ trong AWS Secrets Manager"
+      ],
+      "answer": 2,
+      "explanation": "`sensitive = true` chỉ ngăn lộ thông tin nhạy cảm trên màn hình terminal và log CI/CD. Dữ liệu vẫn nằm dưới dạng plain-text trong `terraform.tfstate`, vì vậy vẫn bắt buộc mã hóa Remote Backend và kiểm soát chặt quyền truy cập State (hoặc dùng ephemeral/write-only arguments từ TF 1.10+/1.11+)."
+    },
+    {
+      "id": 34,
+      "category": "HCL & Configuration",
+      "difficulty": "intermediate",
+      "question": "Trong hệ thống kiểu dữ liệu HCL, sự khác biệt chính giữa `list(string)` và `set(string)` là gì?",
+      "options": [
+        "`list(string)` bảo toàn thứ tự phần tử và cho phép giá trị trùng lặp; `set(string)` không có thứ tự cố định và tự động loại bỏ các phần tử trùng lặp",
+        "`set(string)` có thể chứa đồng thời chuỗi và số, còn `list(string)` chỉ chứa chuỗi",
+        "`list(string)` chỉ dùng được với `for_each`, còn `set(string)` chỉ dùng được với `count`",
+        "`set(string)` có thể truy cập trực tiếp bằng chỉ số mảng như `var.my_set[0]`, còn `list(string)` thì không"
+      ],
+      "answer": 0,
+      "explanation": "Trong HCL, `list` là chuỗi có thứ tự (truy cập bằng index `[0]`) và cho phép trùng lặp, còn `set` là tập hợp không thứ tự gồm các phần tử duy nhất (không truy cập bằng `[0]` được mà dùng với `for_each` hoặc chuyển bằng `tolist()`)."
+    },
+    {
+      "id": 35,
+      "category": "HCL & Configuration",
+      "difficulty": "intermediate",
+      "question": "Thuộc tính `nullable = false` trong một khai báo `variable` có tác dụng gì?",
+      "options": [
+        "Ngăn không cho biến nhận chuỗi rỗng `\"\"`",
+        "Đảm bảo giá trị của biến bên trong module không bao giờ là `null` (nếu người gọi truyền `null` và biến có `default`, Terraform sẽ dùng giá trị `default`; nếu không có `default` sẽ báo lỗi)",
+        "Bắt buộc biến phải khai báo cùng `sensitive = true`",
+        "Cho phép biến tự động chuyển giá trị `null` thành số `0`"
+      ],
+      "answer": 1,
+      "explanation": "Mặc định `nullable = true` cho phép người gọi truyền `null` làm ghi đè cả giá trị `default` thành `null`. Đặt `nullable = false` giúp tác giả module yên tâm rằng `var.x` không bao giờ là `null`, tránh lỗi runtime trong các biểu thức xử lý biến."
+    },
+    {
+      "id": 36,
+      "category": "HCL & Configuration",
+      "difficulty": "basic",
+      "question": "Khối `required_providers` nằm bên trong `terraform {}` block dùng để khai báo thông tin gì?",
+      "options": [
+        "Danh sách các AWS Region mà hạ tầng sẽ triển khai tới",
+        "Thông tin tài khoản và mật khẩu đăng nhập vào Cloud Provider",
+        "Thứ tự ưu tiên xóa tài nguyên khi chạy `terraform destroy`",
+        "Tên cục bộ, địa chỉ nguồn (`source` trên Registry) và ràng buộc phiên bản (`version`) của các Provider mà module cần"
+      ],
+      "answer": 3,
+      "explanation": "`required_providers` giúp Terraform biết chính xác cần tải provider nào (ví dụ `hashicorp/aws`, `cloudflare/cloudflare`) và trong dải phiên bản hợp lệ nào (`~> 5.70`), đảm bảo tính nhất quán khi chạy `terraform init`."
+    },
+    {
+      "id": 37,
+      "category": "HCL & Configuration",
+      "difficulty": "advanced",
+      "question": "Khi thiết kế biến đầu vào cho một Child Module phức tạp, lợi thế của kiểu `object({...})` kết hợp `optional(type, default)` so với `map(any)` là gì?",
+      "options": [
+        "`object` cho phép số lượng key động không giới hạn với tên bất kỳ, còn `map(any)` chỉ cho tối đa 10 key",
+        "`map(any)` không thể truyền vào từ file `.tfvars`, còn `object` thì có thể",
+        "`object` kiểm tra chặt chẽ tên và kiểu dữ liệu riêng biệt của từng thuộc tính (có thể khác kiểu nhau) đồng thời cung cấp giá trị mặc định cho thuộc tính tùy chọn qua `optional()`, còn `map(any)` ép tất cả phần tử về cùng một kiểu duy nhất",
+        "`object` tự động ẩn tất cả trường dữ liệu khỏi file `terraform.tfstate`"
+      ],
+      "answer": 2,
+      "explanation": "Kiểu cấu trúc `object({ name = string, port = optional(number, 80), tags = optional(map(string), {}) })` cho phép kết hợp nhiều kiểu dữ liệu khác nhau trong cùng một bản ghi với kiểm tra schema nghiêm ngặt và giá trị mặc định rõ ràng cho từng field tùy chọn."
+    },
+    {
+      "id": 38,
+      "category": "HCL & Configuration",
+      "difficulty": "intermediate",
+      "question": "Điều gì xảy ra nếu bạn khai báo một khối `output` tham chiếu trực tiếp tới một `variable` (hoặc thuộc tính resource) đang được đánh dấu `sensitive = true`, nhưng lại quên đặt `sensitive = true` cho khối `output` đó?",
+      "options": [
+        "Terraform báo lỗi ngay khi chạy `plan`/`apply` với thông báo \"Output refers to sensitive values\" và yêu cầu phải khai báo rõ `sensitive = true` trên output đó",
+        "Terraform tự động bỏ cờ sensitive và in thẳng giá trị mật ra màn hình console",
+        "Terraform vẫn chạy thành công nhưng tự động gán giá trị `null` cho output đó",
+        "Terraform chỉ hiển thị cảnh báo màu vàng rồi vẫn xuất dữ liệu nhạy cảm ra stdout"
+      ],
+      "answer": 0,
+      "explanation": "Terraform theo dõi tính chất \"taint/sensitive\" xuyên suốt các biểu thức. Bất kỳ `output` nào dẫn xuất từ giá trị nhạy cảm đều bắt buộc phải khai báo tường minh `sensitive = true`, nếu không Terraform sẽ từ chối chạy để tránh vô tình làm lộ bí mật ra log."
+    },
+    {
+      "id": 39,
+      "category": "Expressions & Meta-Arguments",
+      "difficulty": "basic",
+      "question": "Rủi ro lớn nhất khi dùng `count` kết hợp một danh sách (ví dụ `var.iam_users = [\"alice\", \"bob\", \"charlie\"]`) rồi sau đó xóa phần tử đầu tiên `\"alice\"` khỏi danh sách là gì?",
+      "options": [
+        "Terraform chỉ xóa duy nhất user `alice` và không đụng đến `bob` hay `charlie`",
+        "Vì các tài nguyên được đánh chỉ số `[0]`, `[1]`, `[2]`, việc xóa `alice` làm dịch chuyển chỉ số của `bob` và `charlie`, khiến Terraform phải sửa hoặc hủy và tạo lại cả các user phía sau",
+        "Terraform tự động chuyển sang dùng `for_each` để tránh ảnh hưởng",
+        "Lệnh `terraform plan` báo lỗi cú pháp và không cho phép giảm giá trị `count`"
+      ],
+      "answer": 1,
+      "explanation": "Với `count`, Terraform ánh xạ `[0] -> alice`, `[1] -> bob`, `[2] -> charlie`. Khi xóa `alice`, `[0]` trở thành `bob`, `[1]` trở thành `charlie`, còn `[2]` bị xóa — gây ra hàng loạt thao tác thay đổi/hủy tạo lại không mong muốn. Hãy dùng `for_each` thay thế."
+    },
+    {
+      "id": 40,
+      "category": "Expressions & Meta-Arguments",
+      "difficulty": "intermediate",
+      "question": "Tại sao meta-argument `for_each` chỉ chấp nhận kiểu `map` hoặc `set` của chuỗi (`set(string)`) mà KHÔNG chấp nhận `list(string)` trực tiếp?",
+      "options": [
+        "Vì HCL không hỗ trợ kiểu dữ liệu `list` trong các phiên bản Terraform mới",
+        "Vì `for_each` luôn yêu cầu sắp xếp tài nguyên theo thứ tự chữ cái ngược",
+        "Vì `list` có giới hạn tối đa 5 phần tử trong Terraform",
+        "Vì `for_each` cần mỗi thực thể có một khóa định danh duy nhất không phụ thuộc vị trí trong mảng; `list` có thể chứa phần tử trùng lặp và phụ thuộc thứ tự nên phải chuyển qua `toset()` hoặc `map`"
+      ],
+      "answer": 3,
+      "explanation": "Bản chất của `for_each` là định danh tài nguyên trong State theo khóa chuỗi duy nhất (`resource[\"key\"]`) độc lập với vị trí. `list` không đảm bảo tính duy nhất phần tử, nên Terraform yêu cầu truyền `map` hoặc dùng hàm `toset()` để chuyển sang tập hợp không trùng lặp."
+    },
+    {
+      "id": 41,
+      "category": "Expressions & Meta-Arguments",
+      "difficulty": "basic",
+      "question": "Khi nào bạn thực sự cần sử dụng meta-argument `depends_on` (Explicit Dependency) trong Terraform?",
+      "options": [
+        "Khi tài nguyên B phụ thuộc ngầm vào tài nguyên A về mặt hành vi trên Cloud, nhưng cấu hình HCL của B không tham chiếu trực tiếp đến bất kỳ thuộc tính nào của A",
+        "Cho tất cả mọi cặp tài nguyên trong dự án để tăng tốc độ chạy `terraform plan`",
+        "Bất cứ khi nào tài nguyên B đã tham chiếu thuộc tính như `vpc_id = aws_vpc.main.id` của tài nguyên A",
+        "Khi muốn tạo phụ thuộc vòng tròn giữa hai tài nguyên A và B"
+      ],
+      "answer": 0,
+      "explanation": "Terraform tự suy luận Implicit Dependency khi bạn tham chiếu thuộc tính giữa các resource (như `aws_vpc.main.id`). Chỉ dùng `depends_on` cho các phụ thuộc ẩn, ví dụ một EC2/Lambda cần IAM Role Policy Attachment hoàn tất trước khi khởi chạy ứng dụng."
+    },
+    {
+      "id": 42,
+      "category": "Expressions & Meta-Arguments",
+      "difficulty": "advanced",
+      "question": "Hạn chế (caveat) lớn nhất khi đặt `depends_on` trực tiếp lên một khối `data` source là gì?",
+      "options": [
+        "Khối `data` sẽ bị biến thành `resource` và bị xóa khi chạy `terraform destroy`",
+        "Terraform không cho phép viết `depends_on` bên trong khối `data` và sẽ báo lỗi cú pháp",
+        "Terraform buộc phải trì hoãn việc đọc dữ liệu từ `data` source sang giai đoạn `apply` thay vì đọc ngay ở giai đoạn `plan`, khiến nhiều thuộc tính bị hiển thị `(known after apply)` và có thể gây thay thế tài nguyên không cần thiết",
+        "Khối `data` sẽ bỏ qua mọi bộ lọc `filter` được khai báo bên trong nó"
+      ],
+      "answer": 2,
+      "explanation": "Khi một `data` source có `depends_on` rõ ràng (đặc biệt tới tài nguyên có thay đổi), Terraform không thể chắc chắn dữ liệu đọc lúc `plan` có còn đúng sau khi dependency kia thay đổi hay không, nên hoãn đọc sang giai đoạn `apply`. Điều này làm kế hoạch `plan` kém chính xác hơn."
+    },
+    {
+      "id": 43,
+      "category": "Expressions & Meta-Arguments",
+      "difficulty": "intermediate",
+      "question": "Khi bật `lifecycle { create_before_destroy = true }` trên một tài nguyên yêu cầu tên duy nhất (như AWS Security Group hoặc IAM Role), bạn cần chú ý điều gì để tránh lỗi khi thay thế tài nguyên?",
+      "options": [
+        "Bắt buộc phải tắt State Locking trên S3 Backend",
+        "Tránh đặt thuộc tính `name` cố định (nên dùng `name_prefix` hoặc hậu tố ngẫu nhiên) để tài nguyên mới tạo trước không bị xung đột trùng tên với tài nguyên cũ chưa kịp xóa",
+        "Phải đặt thêm `prevent_destroy = true` trong cùng khối `lifecycle`",
+        "Phải xóa thủ công tài nguyên cũ trên AWS Console trước khi chạy `terraform apply`"
+      ],
+      "answer": 1,
+      "explanation": "Với `create_before_destroy = true`, bản sao mới được tạo ra trong khi bản cũ vẫn đang tồn tại. Nếu đặt `name` cố định (ví dụ `name = \"web-sg\"`), AWS API sẽ báo lỗi trùng tên (`InvalidGroup.Duplicate`). Dùng `name_prefix = \"web-sg-\"` giải quyết triệt để vấn đề này."
+    },
+    {
+      "id": 44,
+      "category": "Expressions & Meta-Arguments",
+      "difficulty": "advanced",
+      "question": "Trường hợp nào sau đây khiến `lifecycle { prevent_destroy = true }` KHÔNG thể ngăn chặn Terraform xóa tài nguyên đó?",
+      "options": [
+        "Khi chạy `terraform destroy` trên toàn bộ thư mục chứa khối resource đó",
+        "Khi sửa đổi một thuộc tính buộc phải thay thế (ForceNew) trên khối resource đó",
+        "Khi chạy `terraform apply -replace=\"...\"` vào khối resource đó",
+        "Khi bạn xóa hoàn toàn khối `resource` (cùng cả khối `lifecycle` bên trong nó) khỏi tệp `.tf` rồi chạy `terraform apply`"
+      ],
+      "answer": 3,
+      "explanation": "`prevent_destroy = true` là một thuộc tính nằm trong mã cấu hình, KHÔNG được lưu bền vững vào State. Nếu ai đó xóa luôn toàn bộ block `resource` khỏi file `.tf`, quy tắc `prevent_destroy` cũng biến mất theo và Terraform sẽ lên kế hoạch xóa tài nguyên đó (cần bảo vệ thêm bằng PR Review, IAM SCP hoặc Deletion Protection của Cloud)."
+    },
+    {
+      "id": 45,
+      "category": "Expressions & Meta-Arguments",
+      "difficulty": "basic",
+      "question": "Kịch bản thực tế nào sau đây là lý do phổ biến để cấu hình `lifecycle { ignore_changes = [desired_capacity] }` trên một AWS Auto Scaling Group?",
+      "options": [
+        "Số lượng instance thực tế thay đổi linh hoạt theo chính sách Auto Scaling dựa trên tải CPU/Traffic; nếu không bỏ qua, lần chạy `terraform apply` tiếp theo sẽ ép hạ số lượng máy chủ về lại giá trị cứng ban đầu trong code",
+        "Để Terraform tự động tăng gấp đôi số máy chủ mỗi khi chạy `plan`",
+        "Để ẩn giá trị `desired_capacity` khỏi file `terraform.tfstate` vì lý do bảo mật",
+        "Để ngăn không cho Auto Scaling Group có thể xóa khi chạy `terraform destroy`"
+      ],
+      "answer": 0,
+      "explanation": "Khi một hệ thống bên ngoài (như AWS Auto Scaling, Kubernetes HPA hoặc hệ thống gắn tag tự động) thường xuyên thay đổi một thuộc tính hợp lệ, `ignore_changes` giúp Terraform bỏ qua drift ở thuộc tính đó để không ghi đè ngược lại gây sự cố sản xuất."
+    },
+    {
+      "id": 46,
+      "category": "Expressions & Meta-Arguments",
+      "difficulty": "advanced",
+      "question": "Thuộc tính `replace_triggered_by` bên trong khối `lifecycle` hoạt động như thế nào?",
+      "options": [
+        "Tự động khôi phục lại tài nguyên từ bản sao lưu S3 nếu tài nguyên bị ai đó xóa thủ công",
+        "Ngăn không cho tài nguyên bị thay thế khi các tài nguyên liên quan thay đổi",
+        "Buộc Terraform thay thế (destroy & recreate) tài nguyên hiện tại bất cứ khi nào một tài nguyên hoặc thuộc tính được liệt kê trong danh sách `replace_triggered_by` có thay đổi",
+        "Kích hoạt một webhook CI/CD mỗi khi tệp State được cập nhật"
+      ],
+      "answer": 2,
+      "explanation": "`replace_triggered_by` (từ Terraform 1.2+) cho phép khai báo quy tắc tái tạo dựa trên sự thay đổi của tài nguyên/thuộc tính khác (ví dụ tự động thay thế EC2 hoặc ECS Task mỗi khi `terraform_data` chứa hash cấu hình hoặc Launch Template thay đổi)."
+    },
+    {
+      "id": 47,
+      "category": "Expressions & Meta-Arguments",
+      "difficulty": "basic",
+      "question": "Công dụng chính của `dynamic` block trong HCL là gì?",
+      "options": [
+        "Tự động tạo ra nhiều AWS Account khác nhau trong một lần chạy",
+        "Sinh động nhiều khối cấu hình lồng nhau (nested blocks) lặp lại bên trong một resource (như nhiều khối `ingress` trong `aws_security_group`) dựa trên một biến tập hợp",
+        "Thay thế hoàn toàn cho khối `provider` khi làm việc với nhiều Cloud",
+        "Cho phép chạy mã Python nhúng trực tiếp bên trong tệp `.tf`"
+      ],
+      "answer": 1,
+      "explanation": "`dynamic` block dùng để lặp và sinh ra các nested block có cấu trúc giống nhau bên trong một `resource`, `data` hoặc `provider` dựa trên `for_each`, giúp code gọn hơn khi danh sách rule được truyền từ biến (tuy nhiên không nên lạm dụng khiến HCL khó đọc)."
+    },
+    {
+      "id": 48,
+      "category": "Expressions & Meta-Arguments",
+      "difficulty": "intermediate",
+      "question": "Biểu thức hàm built-in `cidrsubnet(\"10.0.0.0/16\", 8, 2)` trong Terraform trả về kết quả nào sau đây?",
+      "options": [
+        "`10.0.8.0/24`",
+        "`10.0.0.2/24`",
+        "`10.2.0.0/16`",
+        "`10.0.2.0/24`"
+      ],
+      "answer": 3,
+      "explanation": "`cidrsubnet(prefix, newbits, netnum)` cộng thêm `newbits` (8) vào prefix `/16` thành `/24`, sau đó chọn mạng con thứ `netnum` (2, đếm từ 0: `10.0.0.0/24`, `10.0.1.0/24`, `10.0.2.0/24`). Kết quả chính xác là `10.0.2.0/24`."
+    },
+    {
+      "id": 49,
+      "category": "Expressions & Meta-Arguments",
+      "difficulty": "intermediate",
+      "question": "So sánh hai hàm built-in `lookup(map, key, default)` và `try(expr, fallback)` trong Terraform hiện đại, nhận định nào chính xác?",
+      "options": [
+        "`lookup` chỉ tra cứu khóa phẳng trên một `map`, còn `try` linh hoạt hơn nhiều vì có thể đánh giá mọi biểu thức (kể cả truy cập thuộc tính lồng sâu trên `object`/`list`) và trả về giá trị đầu tiên không phát sinh lỗi",
+        "`try` chỉ dùng được trong khối `validation`, không dùng được trong `locals`",
+        "`lookup` có thể bắt lỗi từ AWS API khi tài nguyên không tồn tại, còn `try` thì không",
+        "`try` đã bị loại bỏ từ Terraform 1.5 và bị thay thế hoàn toàn bởi `lookup`"
+      ],
+      "answer": 0,
+      "explanation": "`lookup(var.sizes, var.env, \"t3.micro\")` chỉ hoạt động với key một cấp của map. `try(var.config.network.subnet_id, local.default_subnet)` có thể kiểm tra an toàn chuỗi truy cập lồng nhau phức tạp và chọn biểu thức hợp lệ đầu tiên."
+    },
+    {
+      "id": 50,
+      "category": "Expressions & Meta-Arguments",
+      "difficulty": "basic",
+      "question": "Hàm built-in `templatefile(path, vars)` thường được sử dụng cho bài toán thực tế nào?",
+      "options": [
+        "Tự động tạo cấu trúc thư mục Child Module chuẩn từ một template trên GitHub",
+        "Chuyển đổi file CloudFormation YAML sang mã Terraform HCL",
+        "Đọc một tệp mẫu (như script `user_data.sh.tftpl` hoặc IAM policy JSON) và nội suy các biến truyền vào qua `vars` để tạo chuỗi cấu hình động",
+        "Tải tệp nhị phân của Provider từ kho lưu trữ nội bộ"
+      ],
+      "answer": 2,
+      "explanation": "`templatefile(\"${path.module}/templates/userdata.sh.tftpl\", { app_port = 8080, env = var.env })` đọc tệp template và thay thế các biểu thức `${...}` hoặc chỉ thị vòng lặp `%{ for ... }` bằng giá trị thực tế trong `vars`."
+    },
+    {
+      "id": 51,
+      "category": "Expressions & Meta-Arguments",
+      "difficulty": "intermediate",
+      "question": "Khi một resource được tạo bằng `for_each` (ví dụ `aws_subnet.private`), điều gì xảy ra nếu bạn cố dùng splat expression `aws_subnet.private[*].id` và cách viết đúng là gì?",
+      "options": [
+        "Terraform tự động trả về một `map` chứa toàn bộ ID",
+        "Splat expression `[*]` chỉ hoạt động trên `list`/`tuple` (như resource dùng `count`), không dùng trực tiếp được trên `map` của `for_each`; cần dùng `for` expression `[for s in aws_subnet.private : s.id]` hoặc `values(aws_subnet.private)[*].id`",
+        "Splat expression chỉ lấy được phần tử đầu tiên của `for_each`",
+        "Splat expression chỉ dùng được bên trong khối `output`, không dùng được trong `locals`"
+      ],
+      "answer": 1,
+      "explanation": "Resource khai báo `for_each` biểu diễn dưới dạng `map` của các object nên không hỗ trợ trực tiếp splat `[*]`. Bạn phải trích xuất bằng `values(aws_subnet.private)[*].id` hoặc biểu thức `[for s in aws_subnet.private : s.id]`."
+    },
+    {
+      "id": 52,
+      "category": "Expressions & Meta-Arguments",
+      "difficulty": "basic",
+      "question": "Trong Terraform, hàm `merge({ Env = \"dev\", Owner = \"team-a\" }, { Env = \"prod\", CostCenter = \"100\" })` trả về kết quả nào?",
+      "options": [
+        "Báo lỗi trùng khóa `Env` và dừng thực thi",
+        "`{ Env = [\"dev\", \"prod\"], Owner = \"team-a\", CostCenter = \"100\" }`",
+        "`{ Env = \"dev\", Owner = \"team-a\", CostCenter = \"100\" }`",
+        "`{ Env = \"prod\", Owner = \"team-a\", CostCenter = \"100\" }`"
+      ],
+      "answer": 3,
+      "explanation": "Hàm `merge()` gộp nhiều map theo thứ tự từ trái sang phải; nếu nhiều map có cùng một key, giá trị ở map đứng sau sẽ ghi đè giá trị ở map đứng trước (nên `Env` nhận giá trị `\"prod\"`)."
+    },
+    {
+      "id": 53,
+      "category": "State & Remote Backends",
+      "difficulty": "basic",
+      "question": "Vai trò cốt lõi nhất của tệp `terraform.tfstate` trong quá trình vận hành Terraform là gì?",
+      "options": [
+        "Ánh xạ từng địa chỉ tài nguyên trong mã HCL với định danh thực tế trên Cloud (Real-world IDs), lưu metadata phụ thuộc và làm cơ sở tính toán sai khác (diff) khi chạy `plan`",
+        "Lưu trữ mã nguồn nhị phân của các Provider Plugin đã tải về",
+        "Thay thế hoàn toàn cho Git trong việc lưu lịch sử mã nguồn HCL",
+        "Tự động tối ưu chi phí AWS bằng cách tắt các EC2 instance không sử dụng"
+      ],
+      "answer": 0,
+      "explanation": "Terraform cần State file để biết tài nguyên `aws_vpc.main` trong code tương ứng với `vpc-0123456789abcdef0` trên AWS, lưu quan hệ phụ thuộc (cần thiết khi xóa tài nguyên) và caching thuộc tính để tăng hiệu năng."
+    },
+    {
+      "id": 54,
+      "category": "State & Remote Backends",
+      "difficulty": "basic",
+      "question": "Điều gì có thể xảy ra nếu hai kỹ sư cùng chạy `terraform apply` đồng thời vào chung một Remote State nhưng hệ thống KHÔNG bật cơ chế State Locking?",
+      "options": [
+        "Terraform tự động gộp hai lần thay đổi một cách an toàn mà không cần khóa",
+        "Tiến trình thứ hai luôn tự động chờ cho đến khi tiến trình thứ nhất hoàn tất",
+        "Xảy ra xung đột ghi đồng thời (race condition), dễ làm hỏng (corrupt) file State, tạo tài nguyên trùng lặp hoặc ghi đè mất dấu tài nguyên vừa tạo",
+        "Cloud Provider sẽ tự động khóa toàn bộ AWS Account trong 24 giờ"
+      ],
+      "answer": 2,
+      "explanation": "Không có State Locking, hai tiến trình cùng đọc một bản state cũ, thực hiện thay đổi lên Cloud rồi ghi đè state lên nhau, dẫn đến mất đồng bộ nghiêm trọng và file state bị corrupt."
+    },
+    {
+      "id": 55,
+      "category": "State & Remote Backends",
+      "difficulty": "intermediate",
+      "question": "Trong cấu hình AWS S3 Backend truyền thống sử dụng DynamoDB để bật State Locking, bảng DynamoDB bắt buộc phải có Partition Key (Hash Key) tên và kiểu dữ liệu như thế nào?",
+      "options": [
+        "Tên `StateLock` kiểu `Number`",
+        "Tên `LockID` kiểu `String`",
+        "Tên `TerraformID` kiểu `String`",
+        "Tên bất kỳ miễn là bật DynamoDB Streams"
+      ],
+      "answer": 1,
+      "explanation": "S3 Backend của Terraform yêu cầu bảng DynamoDB có đúng Partition Key tên là `LockID` (phân biệt chữ hoa/thường) với kiểu `String` (`S`) để ghi nhận trạng thái khóa cho từng đường dẫn state key."
+    },
+    {
+      "id": 56,
+      "category": "State & Remote Backends",
+      "difficulty": "intermediate",
+      "question": "Từ Terraform 1.10+, thuộc tính nào trong khối `backend \"s3\" {}` cho phép bật S3 Native State Locking (dựa trên S3 conditional writes) để không cần tạo thêm bảng DynamoDB?",
+      "options": [
+        "`native_locking = true`",
+        "`s3_lock_enabled = true`",
+        "`enable_conditional_lock = true`",
+        "`use_lockfile = true`"
+      ],
+      "answer": 3,
+      "explanation": "Từ Terraform 1.10+, cấu hình `use_lockfile = true` trong `backend \"s3\"` sử dụng tính năng ghi có điều kiện (`If-None-Match`) của Amazon S3 để tạo tệp khóa `.tflock` ngay trên S3 bucket, loại bỏ nhu cầu quản lý bảng DynamoDB riêng."
+    },
+    {
+      "id": 57,
+      "category": "State & Remote Backends",
+      "difficulty": "intermediate",
+      "question": "Khi một job CI/CD bị ngắt đột ngột giữa chừng để lại Remote State ở trạng thái bị khóa (stuck lock), bạn cần làm gì trước khi chạy `terraform force-unlock <LOCK_ID>`?",
+      "options": [
+        "Xác minh chắc chắn không còn bất kỳ tiến trình `terraform` hoặc pipeline nào khác thực sự đang chạy trên State đó, rồi mới chạy `force-unlock` để tránh gây corrupt state",
+        "Chạy ngay `terraform destroy` để giải phóng lock tự động",
+        "Xóa file `terraform.tfstate` trên S3 bucket rồi khởi tạo lại từ đầu",
+        "Tắt mã hóa `encrypt = false` trong `backend \"s3\"` rồi chạy lại `terraform init`"
+      ],
+      "answer": 0,
+      "explanation": "`terraform force-unlock` gỡ bỏ khóa một cách cưỡng bức. Nếu thực tế vẫn đang có người hoặc pipeline khác chạy `apply`, việc mở khóa cưỡng bức sẽ dẫn đến hai tiến trình ghi state song song và làm hỏng state."
+    },
+    {
+      "id": 58,
+      "category": "State & Remote Backends",
+      "difficulty": "basic",
+      "question": "Lệnh nào giúp bạn phát hiện Configuration Drift giữa State và hạ tầng thực tế trên Cloud mà KHÔNG tạo, sửa hay xóa bất kỳ tài nguyên Cloud nào?",
+      "options": [
+        "`terraform validate -drift`",
+        "`terraform state pull`",
+        "`terraform plan -refresh-only`",
+        "`terraform apply -destroy`"
+      ],
+      "answer": 2,
+      "explanation": "`terraform plan -refresh-only` chỉ đối chiếu trạng thái thực tế trên Cloud với file State hiện tại và báo cáo chi tiết mọi thay đổi ngoài luồng (drift) mà hoàn toàn không đụng chạm tới hạ tầng thực tế."
+    },
+    {
+      "id": 59,
+      "category": "State & Remote Backends",
+      "difficulty": "intermediate",
+      "question": "Sự khác biệt giữa `terraform apply -refresh-only` và `terraform apply` thông thường khi phát hiện hạ tầng trên Cloud bị sửa thủ công (drift) là gì?",
+      "options": [
+        "`apply -refresh-only` sửa lại hạ tầng trên Cloud cho khớp với code HCL, còn `apply` thông thường chỉ sửa State",
+        "`apply -refresh-only` chỉ cập nhật file State để chấp nhận trạng thái thực tế đang chạy trên Cloud mà KHÔNG thay đổi hạ tầng; còn `apply` thông thường thay đổi hạ tầng Cloud để khớp với mã HCL",
+        "`apply -refresh-only` tự động sửa lại các file `.tf` trong Git cho khớp với Cloud",
+        "Hai lệnh cho kết quả hoàn toàn giống nhau đối với tài nguyên Cloud"
+      ],
+      "answer": 1,
+      "explanation": "`apply -refresh-only` đồng bộ State theo Cloud (hữu ích khi thay đổi thủ công là có chủ đích và bạn sẽ cập nhật HCL sau). Ngược lại, `apply` thông thường sẽ ép Cloud quay về đúng trạng thái khai báo trong HCL."
+    },
+    {
+      "id": 60,
+      "category": "State & Remote Backends",
+      "difficulty": "intermediate",
+      "question": "Khi bạn thực thi lệnh `terraform state rm aws_s3_bucket.logs`, điều gì xảy ra với S3 bucket thực tế trên AWS và với file State?",
+      "options": [
+        "S3 bucket trên AWS bị xóa vĩnh viễn và bản ghi trong State cũng bị xóa",
+        "S3 bucket trên AWS bị xóa nhưng bản ghi trong State vẫn giữ lại làm lịch sử",
+        "Cả S3 bucket trên AWS lẫn file State đều không thay đổi, lệnh chỉ xóa code trong file `.tf`",
+        "Bản ghi tài nguyên bị gỡ khỏi file State (Terraform ngừng quản lý nó), nhưng S3 bucket thực tế trên AWS vẫn tồn tại nguyên vẹn"
+      ],
+      "answer": 3,
+      "explanation": "`terraform state rm` chỉ xóa đối tượng khỏi sự theo dõi của State mà KHÔNG gọi API xóa tài nguyên trên Cloud. Nhớ xóa cả khối `resource` tương ứng trong `.tf` (nếu không lần `apply` sau Terraform sẽ tạo một bucket mới)."
+    },
+    {
+      "id": 61,
+      "category": "State & Remote Backends",
+      "difficulty": "basic",
+      "question": "Để xem danh sách toàn bộ địa chỉ tài nguyên đang được quản lý trong State hiện tại và sau đó kiểm tra chi tiết mọi thuộc tính của một tài nguyên cụ thể, cặp lệnh CLI nào được sử dụng?",
+      "options": [
+        "`terraform state list` và `terraform state show <resource_address>`",
+        "`terraform ls` và `terraform inspect <resource_address>`",
+        "`terraform show list` và `terraform plan show <resource_address>`",
+        "`terraform output list` và `terraform get <resource_address>`"
+      ],
+      "answer": 0,
+      "explanation": "`terraform state list` liệt kê toàn bộ địa chỉ resource/module trong state (ví dụ `module.vpc.aws_subnet.private[0]`), còn `terraform state show <address>` hiển thị toàn bộ thuộc tính đã lưu của tài nguyên đó."
+    },
+    {
+      "id": 62,
+      "category": "State & Remote Backends",
+      "difficulty": "basic",
+      "question": "Tại sao bật S3 Bucket Versioning là yêu cầu bắt buộc khi lưu trữ Terraform Remote State trên Amazon S3?",
+      "options": [
+        "Để Terraform tự động tạo nhánh Git tương ứng với mỗi lần chạy `apply`",
+        "Vì S3 không cho phép mã hóa KMS nếu chưa bật Versioning",
+        "Để lưu giữ lịch sử mọi phiên bản trước đó của `terraform.tfstate`, cho phép khôi phục nhanh nếu file State bị ghi đè nhầm hoặc hỏng (corrupt)",
+        "Để bật tự động State Locking mà không cần DynamoDB hay `use_lockfile`"
+      ],
+      "answer": 2,
+      "explanation": "S3 Versioning lưu mọi phiên bản lịch sử của tệp state mỗi lần ghi đè. Nếu xảy ra sự cố corrupt state hoặc xóa nhầm tài nguyên khỏi state, kỹ sư có thể khôi phục chính xác bản state khỏe mạnh gần nhất."
+    },
+    {
+      "id": 63,
+      "category": "State & Remote Backends",
+      "difficulty": "advanced",
+      "question": "So với việc chia sẻ ID tài nguyên (như `vpc_id`, `subnet_ids`) qua AWS SSM Parameter Store hoặc native `data` sources, việc dùng `terraform_remote_state` data source có nhược điểm bảo mật và kiến trúc nào đáng chú ý?",
+      "options": [
+        "`terraform_remote_state` không thể đọc được các `output` của state khác",
+        "`terraform_remote_state` yêu cầu quyền đọc toàn bộ tệp state của lớp hạ tầng kia (nơi có thể chứa nhiều bí mật/password ở dạng plain-text) và tạo sự ràng buộc chặt (tight coupling) vào cấu trúc backend/output của state nguồn",
+        "`terraform_remote_state` chỉ hoạt động với Local Backend, không hỗ trợ S3 hay GCS",
+        "`terraform_remote_state` tự động ghi đè và sửa đổi tài nguyên của state nguồn mỗi khi chạy `apply`"
+      ],
+      "answer": 1,
+      "explanation": "Dù tiện lợi, `terraform_remote_state` vi phạm nguyên tắc Least Privilege vì muốn đọc một `vpc_id` lại phải cấp quyền `s3:GetObject` lên toàn bộ file state chứa đủ loại secret của team khác. Lưu giá trị cần chia sẻ vào SSM Parameter Store / Consul / Vault hoặc dùng `data` source trực tiếp sẽ tách lỏng và an toàn hơn."
+    },
+    {
+      "id": 64,
+      "category": "State & Remote Backends",
+      "difficulty": "intermediate",
+      "question": "Bạn muốn cấu hình động tên bucket và key cho `backend \"s3\" {}` theo từng môi trường, nhưng Terraform báo lỗi \"Variables not allowed\" khi dùng `var.state_bucket` bên trong khối `backend`. Giải pháp chuẩn của Terraform thuần là gì?",
+      "options": [
+        "Đổi sang dùng `local.state_bucket` bên trong khối `backend`",
+        "Chuyển khối `backend` vào bên trong một Child Module",
+        "Bọc khối `backend` trong một `dynamic` block",
+        "Dùng Partial Backend Configuration: để trống các tham số thay đổi trong `backend \"s3\" {}` và truyền chúng qua cờ `terraform init -backend-config=\"env/prod.s3.tfbackend\"`"
+      ],
+      "answer": 3,
+      "explanation": "Khối `backend` được đánh giá ở pha khởi tạo rất sớm trước khi biến `var`/`local` được nạp nên không chấp nhận interpolation. Giải pháp chuẩn là Partial Configuration với cờ `-backend-config=<file>` hoặc dùng Terragrunt sinh file `backend.tf`."
+    },
+    {
+      "id": 65,
+      "category": "State & Remote Backends",
+      "difficulty": "advanced",
+      "question": "Hai trường metadata `lineage` và `serial` ở phần đầu tệp JSON `terraform.tfstate` đóng vai trò gì trong cơ chế bảo vệ toàn vẹn State?",
+      "options": [
+        "`lineage` là định danh duy nhất (UUID) gắn cố định lúc khởi tạo State để ngăn ghi đè nhầm state từ hệ thống hoàn toàn khác; `serial` là số nguyên tăng đơn điệu sau mỗi thay đổi để ngăn ghi đè bằng bản state cũ hơn",
+        "`lineage` lưu tên nhánh Git hiện tại, còn `serial` lưu phiên bản của Terraform CLI",
+        "`lineage` chứa khóa mã hóa KMS, còn `serial` chứa số lượng tài nguyên trong State",
+        "Cả hai trường chỉ dùng cho mục đích hiển thị trên HCP Terraform UI và không ảnh hưởng gì tới CLI"
+      ],
+      "answer": 0,
+      "explanation": "Khi đẩy hoặc cập nhật State, Terraform đối chiếu `lineage` (phải trùng khớp để chắc chắn cùng một dòng dõi state) và `serial` (bản ghi mới phải có serial lớn hơn) nhằm bảo vệ chống mất dữ liệu do ghi đè nhầm hoặc state cũ."
+    },
+    {
+      "id": 66,
+      "category": "Importing & Refactoring",
+      "difficulty": "intermediate",
+      "question": "Ưu điểm lớn nhất của khối `import` khai báo (Terraform 1.5+) so với lệnh CLI `terraform import` truyền thống là gì?",
+      "options": [
+        "Khối `import` không yêu cầu biết ID tài nguyên trên Cloud",
+        "Khối `import` có thể nhập tài nguyên mà không cần xác thực quyền Cloud API",
+        "Khối `import` được quản lý trong Git, hiển thị trước kết quả nhập trong bước `terraform plan` để review qua PR, chỉ ghi vào State khi `apply` và có thể tự động hóa trong CI/CD",
+        "Khối `import` tự động xóa tài nguyên cũ trên Cloud sau khi nhập xong"
+      ],
+      "answer": 2,
+      "explanation": "Lệnh cũ `terraform import` chỉnh sửa thẳng Remote State ngay lập tức không qua bước review `plan`. Ngược lại, declarative `import` block là một phần của mã nguồn, hỗ trợ plan/review/CI-CD, nhập hàng loạt và thậm chí sinh cấu hình HCL tự động."
+    },
+    {
+      "id": 67,
+      "category": "Importing & Refactoring",
+      "difficulty": "intermediate",
+      "question": "Khi sử dụng khối `import` cho các tài nguyên đã tạo thủ công trên Cloud, cờ `terraform plan -generate-config-out=generated.tf` giúp ích gì cho kỹ sư?",
+      "options": [
+        "Tự động áp dụng thay đổi và tạo mới tài nguyên trên Cloud ngay trong lệnh `plan`",
+        "Tự động sinh ra các khối cấu hình `resource` HCL ban đầu tương ứng với tài nguyên được import vào tệp `generated.tf` để kỹ sư rà soát và tinh chỉnh thay vì phải tự gõ tay từ đầu",
+        "Xuất toàn bộ file State thành định dạng HCL để sao lưu",
+        "Tự động tạo các bài test `.tftest.hcl` cho toàn bộ dự án"
+      ],
+      "answer": 1,
+      "explanation": "Cờ `-generate-config-out=generated.tf` giúp giảm đáng kể công sức brownfield onboarding: Terraform đọc cấu hình hiện hữu của tài nguyên từ Cloud API và sinh ra mã HCL nháp vào file chỉ định để bạn kiểm tra, dọn dẹp trước khi chạy `apply`."
+    },
+    {
+      "id": 68,
+      "category": "Importing & Refactoring",
+      "difficulty": "basic",
+      "question": "Khối `moved { from = ... to = ... }` trong Terraform được thiết kế để giải quyết bài toán nào?",
+      "options": [
+        "Di chuyển máy chủ EC2 từ AWS Region này sang AWS Region khác không downtime",
+        "Di chuyển tệp `terraform.tfstate` từ máy cục bộ lên S3 bucket",
+        "Sao chép toàn bộ tài nguyên từ môi trường `dev` sang `prod`",
+        "Ánh xạ lại địa chỉ tài nguyên trong State khi bạn đổi tên resource, di chuyển resource vào/ra Child Module hoặc đổi từ `count` sang `for_each` mà KHÔNG hủy và tạo lại tài nguyên thật"
+      ],
+      "answer": 3,
+      "explanation": "Khi tái cấu trúc code HCL (đổi tên resource, tách vào module), khai báo `moved` block báo cho Terraform cập nhật lại địa chỉ trong State thay vì hủy tài nguyên cũ và tạo mới tài nguyên khác."
+    },
+    {
+      "id": 69,
+      "category": "Importing & Refactoring",
+      "difficulty": "advanced",
+      "question": "Sau khi một `moved` block đã được `apply` thành công, chiến lược quản lý vòng đời của `moved` block đó giữa Root Module nội bộ và Public/Shared Child Module khác nhau như thế nào?",
+      "options": [
+        "Trong Root Module nội bộ, có thể xóa `moved` block sau khi mọi môi trường đã `apply` xong; còn trong Shared/Public Module, nên giữ `moved` block lại qua các bản phát hành cho đến bản major release tiếp theo để người dùng nâng cấp từ bản cũ không bị phá hủy hạ tầng",
+        "Phải xóa ngay `moved` block trước khi chạy `terraform apply`, nếu không sẽ báo lỗi",
+        "Trong mọi trường hợp tuyệt đối không bao giờ được xóa `moved` block vì xóa đi Terraform sẽ hủy tài nguyên",
+        "`moved` block chỉ được phép viết ở Root Module, không thể viết bên trong Child Module"
+      ],
+      "answer": 0,
+      "explanation": "Nếu địa chỉ `from` không còn tồn tại trong State, Terraform tự bỏ qua `moved` block một cách an toàn. Với Root Module đã apply hết các môi trường, bạn có thể dọn đi cho sạch code; nhưng với Shared Module có nhiều team dùng phiên bản khác nhau, giữ lại `moved` block giúp họ nâng cấp không gây destroy."
+    },
+    {
+      "id": 70,
+      "category": "Importing & Refactoring",
+      "difficulty": "intermediate",
+      "question": "Khối `removed` (từ Terraform 1.7+) kết hợp với `lifecycle { destroy = false }` thay thế cho lệnh CLI nào và mang lại ưu điểm gì?",
+      "options": [
+        "Thay thế cho `terraform destroy` để xóa sạch toàn bộ hạ tầng nhanh hơn",
+        "Thay thế cho `terraform taint` để đánh dấu tài nguyên cần tạo lại",
+        "Thay thế cho `terraform state rm`, cho phép gỡ tài nguyên khỏi quản lý của State (giữ nguyên trên Cloud) theo hướng khai báo có review trên PR và chạy qua CI/CD",
+        "Thay thế cho `terraform init -upgrade` để xóa provider cũ"
+      ],
+      "answer": 2,
+      "explanation": "Trước Terraform 1.7, muốn \"quên\" một tài nguyên khỏi State mà không xóa trên Cloud phải chạy thủ công `terraform state rm`. Khối `removed` với `lifecycle { destroy = false }` đưa thao tác đó vào GitOps workflow chuẩn: xem trước ở `plan`, duyệt PR và thực thi khi `apply`."
+    },
+    {
+      "id": 71,
+      "category": "Importing & Refactoring",
+      "difficulty": "advanced",
+      "question": "Bạn đang tái cấu trúc một resource `aws_subnet.public` từ `count = 2` (tương ứng AZ `a` và `b`) sang `for_each = toset([\"a\", \"b\"])` mà không muốn gây downtime. Cú pháp `moved` block nào là chính xác?",
+      "options": [
+        "`moved { from = aws_subnet.public[*]  to = aws_subnet.public[\"*\"] }`",
+        "Khai báo hai khối `moved` riêng cho từng phần tử: `from = aws_subnet.public[0]` → `to = aws_subnet.public[\"a\"]` và `from = aws_subnet.public[1]` → `to = aws_subnet.public[\"b\"]`",
+        "`moved { from = aws_subnet.public  to = aws_subnet.public }` là đủ cho Terraform tự ánh xạ",
+        "`moved` block không hỗ trợ chuyển đổi từ `count` sang `for_each`, bắt buộc phải hủy và tạo lại"
+      ],
+      "answer": 1,
+      "explanation": "Khi chuyển giữa `count` (đánh chỉ số nguyên `[0]`, `[1]`) và `for_each` (đánh khóa chuỗi `[\"a\"]`, `[\"b\"]`), bạn phải khai báo tường minh từng cặp ánh xạ instance `from` → `to` để Terraform chuyển đúng thực thể trong State mà không recreate."
+    },
+    {
+      "id": 72,
+      "category": "Importing & Refactoring",
+      "difficulty": "intermediate",
+      "question": "Sau khi import thành công một RDS instance đang chạy trên AWS vào Terraform, bạn chạy `terraform plan` lần kế tiếp và thấy Terraform báo kế hoạch sửa đổi (`~`) hoặc thay thế (`-/+`) một số thuộc tính. Nguyên nhân là gì?",
+      "options": [
+        "Quá trình import luôn tự động làm hỏng RDS instance trên AWS",
+        "Terraform không hỗ trợ import các tài nguyên cơ sở dữ liệu như RDS",
+        "File State bị khóa nên Terraform không đọc được thuộc tính thật",
+        "Các thuộc tính bạn khai báo trong mã HCL (hoặc giá trị mặc định của resource) chưa khớp hoàn toàn với cấu hình thực tế của RDS đang chạy trên AWS"
+      ],
+      "answer": 3,
+      "explanation": "Import chỉ đưa trạng thái thực tế của tài nguyên vào State. Nếu file `.tf` bạn viết thiếu hoặc khai báo khác giá trị thực tế (ví dụ `storage_encrypted`, `parameter_group_name`, `tags`), `plan` sẽ đề xuất sửa hoặc thay thế để ép Cloud theo HCL. Cần điều chỉnh HCL đến khi `plan` báo `No changes`."
+    },
+    {
+      "id": 73,
+      "category": "Importing & Refactoring",
+      "difficulty": "basic",
+      "question": "Điều gì sẽ xảy ra trong `terraform plan` nếu bạn đổi tên một resource từ `resource \"aws_db_instance\" \"db1\"` thành `resource \"aws_db_instance\" \"orders_db\"` mà KHÔNG khai báo `moved` block cũng KHÔNG chạy `terraform state mv`?",
+      "options": [
+        "Terraform xem `db1` đã bị xóa và `orders_db` là tài nguyên mới, nên lên kế hoạch hủy (destroy) database `db1` cũ và tạo mới `orders_db`",
+        "Terraform tự động nhận ra đây chỉ là đổi tên nhờ so sánh các thuộc tính bên trong và giữ nguyên database",
+        "Terraform chỉ đổi tên tag `Name` trên AWS mà không ảnh hưởng dữ liệu",
+        "Terraform báo lỗi cú pháp ngay ở bước `terraform validate`"
+      ],
+      "answer": 0,
+      "explanation": "Terraform nhận diện tài nguyên dựa trên địa chỉ logic (`type.name`) trong State. Đổi tên logic mà không cung cấp ánh xạ `moved` (hoặc `state mv`) sẽ khiến Terraform lên kế hoạch phá hủy tài nguyên cũ và tạo tài nguyên mới."
+    },
+    {
+      "id": 74,
+      "category": "Importing & Refactoring",
+      "difficulty": "advanced",
+      "question": "Từ Terraform 1.7+, làm thế nào để import hàng loạt nhiều tài nguyên có sẵn (ví dụ 20 DNS record hoặc 10 S3 bucket) một cách gọn gàng bằng declarative `import` block?",
+      "options": [
+        "Chỉ có cách sao chép thủ công 20 khối `import` riêng lẻ vì `import` không hỗ trợ vòng lặp",
+        "Dùng `count` trực tiếp bên trong khối `import` với danh sách ID",
+        "Sử dụng `for_each` bên trong khối `import` duyệt qua một `local`/`var` map chứa danh sách resource ID và ánh xạ vào `to = aws_s3_bucket.this[each.key]` và `id = each.value`",
+        "Truyền danh sách ID cách nhau bằng dấu phẩy vào một chuỗi `id = \"id1,id2,id3\"` duy nhất"
+      ],
+      "answer": 2,
+      "explanation": "Từ Terraform 1.7+, khối `import` hỗ trợ meta-argument `for_each` (với điều kiện biểu thức đánh giá được từ dữ liệu tĩnh/known at plan time), giúp nhập hàng loạt tài nguyên vào một resource dùng `for_each` chỉ bằng một khối `import` duy nhất."
+    },
+    {
+      "id": 75,
+      "category": "Importing & Refactoring",
+      "difficulty": "intermediate",
+      "question": "Trong quy trình tái cấu trúc (refactoring) mã nguồn Terraform trên môi trường production (như gom resource vào Child Module), nguyên tắc \"Zero Destroy Plan\" có ý nghĩa thực tế gì?",
+      "options": [
+        "Cấm hoàn toàn việc chạy lệnh `terraform plan` trên môi trường production",
+        "Trước khi apply bất kỳ PR refactor cấu trúc code nào, đầu ra `terraform plan` phải chứng minh `0 to add, 0 to change, 0 to destroy` (chỉ có hành động `moved`/no-op), đảm bảo hạ tầng thực tế không bị gián đoạn",
+        "Đặt `prevent_destroy = true` lên tất cả mọi resource kể cả các tài nguyên tạm thời",
+        "Xóa toàn bộ file State rồi tạo mới để bộ đếm `destroy` về 0"
+      ],
+      "answer": 1,
+      "explanation": "Tái cấu trúc code (tách module, đổi tên, chuyển `count` sang `for_each`) mục tiêu là cải thiện chất lượng mã nguồn chứ không thay đổi hạ tầng chạy thật. Kiểm tra đầu ra `Plan: 0 to add, 0 to change, 0 to destroy` là chốt chặn bắt buộc chống downtime trên production."
+    },
+    {
+      "id": 76,
+      "category": "Modules & Organization",
+      "difficulty": "basic",
+      "question": "Sự phân biệt chính xác giữa Root Module và Child Module trong Terraform là gì?",
+      "options": [
+        "Root Module chỉ chứa `variables.tf`, còn Child Module chỉ chứa `main.tf`",
+        "Root Module phải tải từ Terraform Registry, còn Child Module luôn nằm trên máy cục bộ",
+        "Child Module có thể có file `terraform.tfstate` riêng độc lập với Root Module khi được gọi qua khối `module {}`",
+        "Root Module là thư mục làm việc chính nơi bạn chạy lệnh `terraform` (quản lý Backend, Provider và State); Child Module là các module được Root Module (hoặc module khác) gọi thông qua khối `module {}`"
+      ],
+      "answer": 3,
+      "explanation": "Mọi cấu hình Terraform đều có ít nhất một Root Module (thư mục hiện tại nơi thực thi CLI). Các module được gọi bằng khối `module \"...\" { source = ... }` là Child Modules và toàn bộ tài nguyên của chúng nằm chung trong State của Root Module gọi nó."
+    },
+    {
+      "id": 77,
+      "category": "Modules & Organization",
+      "difficulty": "intermediate",
+      "question": "Ràng buộc phiên bản `version = \"~> 5.1.0\"` (pessimistic constraint operator) trong khối `module` hoặc `required_providers` tương đương với dải phiên bản nào?",
+      "options": [
+        "`>= 5.1.0, < 5.2.0` (chỉ cho phép cập nhật bản vá patch `5.1.x`)",
+        "`>= 5.1.0, < 6.0.0` (cho phép cập nhật cả bản minor `5.x`)",
+        "Chỉ chấp nhận duy nhất phiên bản `5.1.0`, không cho phép cập nhật gì thêm",
+        "Chấp nhận mọi phiên bản lớn hơn hoặc bằng `5.1.0` kể cả `6.0.0`"
+      ],
+      "answer": 0,
+      "explanation": "Toán tử `~>` chỉ cho phép tăng chữ số phiên bản cuối cùng được viết rõ. Với `~> 5.1.0` (3 thành phần `major.minor.patch`), chỉ phần `patch` được phép tăng (`5.1.0`, `5.1.1`, ..., `< 5.2.0`)."
+    },
+    {
+      "id": 78,
+      "category": "Modules & Organization",
+      "difficulty": "intermediate",
+      "question": "So sánh hai ràng buộc phiên bản `version = \"~> 5.1\"` và `version = \"~> 5.1.0\"`, phát biểu nào sau đây là ĐÚNG?",
+      "options": [
+        "Hai cách viết hoàn toàn tương đương nhau trong Terraform",
+        "`~> 5.1` chặt chẽ hơn `~> 5.1.0` vì không cho phép nâng lên `5.1.5`",
+        "`~> 5.1` cho phép nâng cấp minor (`>= 5.1.0, < 6.0.0`, ví dụ lên `5.9.2`), trong khi `~> 5.1.0` chặt hơn, chỉ cho phép nâng cấp patch (`>= 5.1.0, < 5.2.0`)",
+        "`~> 5.1` cho phép nâng lên bản major `6.0.0`, còn `~> 5.1.0` thì không"
+      ],
+      "answer": 2,
+      "explanation": "Với `~> 5.1` (2 thành phần), chữ số ngoài cùng bên phải là `minor` nên cho phép tăng tới mọi bản `5.x` nhỏ hơn `6.0.0`. Với `~> 5.1.0` (3 thành phần), chỉ `patch` được tăng (`< 5.2.0`), giảm rủi ro breaking change ngoài ý muốn."
+    },
+    {
+      "id": 79,
+      "category": "Modules & Organization",
+      "difficulty": "advanced",
+      "question": "Tại sao một Child Module tái sử dụng KHÔNG nên khai báo khối `provider \"aws\" { region = ... }` cứng bên trong nó, mà nên để Root Module truyền cấu hình provider xuống?",
+      "options": [
+        "Vì Terraform hoàn toàn cấm viết từ khóa `provider` bên trong Child Module và sẽ lỗi biên dịch",
+        "Vì khai báo khối `provider` bên trong Child Module khiến module đó không thể dùng chung với `count`, `for_each` hay `depends_on` ở khối `module {}`, đồng thời cản trở việc phá hủy module sạch sẽ nếu xóa khối gọi module; thay vào đó hãy truyền qua `providers = { ... }` từ Root Module",
+        "Vì Child Module tự động tải lại binary provider riêng gây đầy ổ cứng gấp 10 lần",
+        "Vì Provider trong Child Module không hỗ trợ mã hóa S3"
+      ],
+      "answer": 1,
+      "explanation": "HashiCorp khuyến nghị chỉ Root Module mới chứa các khối `provider` có cấu hình thực (và dùng `configuration_aliases` trong `required_providers` của Child Module nếu cần nhiều provider). Child Module có khối `provider` riêng (legacy module) không thể dùng với `for_each`/`count`/`depends_on` và khó bảo trì."
+    },
+    {
+      "id": 80,
+      "category": "Modules & Organization",
+      "difficulty": "basic",
+      "question": "Khi tham chiếu một Child Module lưu trên Git repository (như GitHub), cách đúng để khóa (pin) phiên bản ổn định tránh tự động kéo mã mới nhất trên nhánh mặc định là gì?",
+      "options": [
+        "Thêm thuộc tính `version = \"1.2.3\"` bên cạnh `source = \"git::https://...\"`",
+        "Đặt tên thư mục chứa module là `v1.2.3` trên máy cục bộ",
+        "Chạy `terraform init -pin=v1.2.3`",
+        "Gắn tham số `?ref=v1.2.3` (Git tag hoặc commit SHA) vào cuối chuỗi URL `source`, ví dụ `source = \"git::https://github.com/org/repo.git//modules/vpc?ref=v1.2.3\"`"
+      ],
+      "answer": 3,
+      "explanation": "Thuộc tính `version` chỉ hoạt động với Terraform Registry. Khi dùng Git source, bạn bắt buộc phải gắn `?ref=<tag_hoặc_commit_sha>` trong chuỗi `source` để đảm bảo module không tự thay đổi khi nhánh `main` của repo module có commit mới."
+    },
+    {
+      "id": 81,
+      "category": "Modules & Organization",
+      "difficulty": "intermediate",
+      "question": "Hạn chế lớn nhất khi dùng Terraform CLI Workspaces (`terraform workspace new dev/prod`) để tách biệt môi trường `dev`, `staging`, `prod` trong hệ thống doanh nghiệp là gì?",
+      "options": [
+        "Tất cả các workspace chia sẻ chung một cấu hình Backend/IAM credentials (khó cô lập quyền hạn tuyệt đối theo từng AWS Account), rất dễ chọn nhầm workspace khi thao tác CLI và làm mã HCL bị rối bởi nhiều nhánh điều kiện `terraform.workspace == \"prod\" ? ...`",
+        "CLI Workspaces không thể tạo được quá 2 workspace trong một dự án",
+        "CLI Workspaces không hỗ trợ Remote Backend S3 hay GCS",
+        "Mọi workspace đều ghi đè lên chung một tệp `terraform.tfstate` duy nhất không tách biệt"
+      ],
+      "answer": 0,
+      "explanation": "CLI Workspaces chỉ tạo các file state tách key trong cùng một backend duy nhất. Nó phù hợp cho môi trường tạm/feature branch giống hệt nhau, nhưng với `dev`/`staging`/`prod` (vốn cần AWS Account, IAM Role, Backend và cấu hình khác nhau), mô hình tách thư mục (Directory Separation) an toàn hơn nhiều."
+    },
+    {
+      "id": 82,
+      "category": "Modules & Organization",
+      "difficulty": "basic",
+      "question": "Ưu điểm nổi bật của mô hình tách môi trường theo thư mục (`envs/dev/`, `envs/staging/`, `envs/prod/`) kết hợp gọi chung Child Modules là gì?",
+      "options": [
+        "Không cần sử dụng Remote Backend cho các môi trường nữa",
+        "Tự động chạy `terraform apply` đồng thời lên cả 3 môi trường chỉ bằng một lệnh",
+        "Cách ly hoàn toàn State file, Backend và Cloud Account/Credentials giữa các môi trường, giảm Blast Radius và thể hiện trực quan cấu hình từng môi trường trên Git",
+        "Loại bỏ hoàn toàn nhu cầu dùng file `.terraform.lock.hcl`"
+      ],
+      "answer": 2,
+      "explanation": "Directory-based separation cho phép mỗi môi trường có `backend.tf`, `providers.tf` (trỏ tới AWS account riêng), phiên bản Child Module được promote tuần tự (`dev` → `staging` → `prod`) và cực kỳ minh bạch khi review PR."
+    },
+    {
+      "id": 83,
+      "category": "Modules & Organization",
+      "difficulty": "intermediate",
+      "question": "Khái niệm \"Blast Radius\" (Bán kính ảnh hưởng sự cố) trong thiết kế kiến trúc Terraform là gì và cách hiệu quả nhất để giảm thiểu nó?",
+      "options": [
+        "Là giới hạn dung lượng tối đa 50MB của một file `terraform.tfstate` trên S3",
+        "Là phạm vi hạ tầng có thể bị tác động nếu xảy ra lỗi cấu hình, hỏng State hoặc thao tác nhầm; giảm thiểu bằng cách tách nhỏ State theo cả môi trường (dev/prod) và theo tầng hạ tầng/vòng đời (network, database, compute/app)",
+        "Là khoảng cách địa lý giữa các Availability Zone trong cùng một AWS Region",
+        "Là số lượng lỗi cú pháp tối đa mà `terraform validate` có thể hiển thị"
+      ],
+      "answer": 1,
+      "explanation": "Gom toàn bộ VPC, RDS, EKS và 50 microservice vào một State khổng lồ khiến `plan` chạy rất chậm, hay bị tranh chấp lock và một sai sót nhỏ có thể ảnh hưởng toàn công ty. Chia nhỏ State theo môi trường + tầng vòng đời giúp cô lập rủi ro và tăng tốc độ triển khai."
+    },
+    {
+      "id": 84,
+      "category": "Modules & Organization",
+      "difficulty": "intermediate",
+      "question": "Công cụ Terragrunt (một thin wrapper quanh Terraform) thường được các tổ chức áp dụng để giải quyết trực tiếp bài toán nào?",
+      "options": [
+        "Thay thế hoàn toàn ngôn ngữ HCL bằng ngôn ngữ Python",
+        "Biên dịch mã Terraform thành tệp nhị phân chạy không cần Provider",
+        "Thay thế hoàn toàn Git và GitHub Actions trong quy trình CI/CD",
+        "Giữ cấu hình Backend/Provider khô ráo (DRY) trên hàng chục môi trường/tài khoản (tự sinh `backend.tf`, `provider.tf`), quản lý dependency giữa các state độc lập và hỗ trợ chạy lệnh hàng loạt qua `terragrunt run-all`"
+      ],
+      "answer": 3,
+      "explanation": "Khi áp dụng Directory Separation cho nhiều account và tầng hạ tầng, Terraform thuần lặp lại rất nhiều boilerplate `backend.tf` và `providers.tf`. Terragrunt kế thừa cấu hình từ file `terragrunt.hcl` gốc, tự động sinh backend theo đường dẫn thư mục và điều phối thứ tự thực thi các state phụ thuộc."
+    },
+    {
+      "id": 85,
+      "category": "Modules & Organization",
+      "difficulty": "intermediate",
+      "question": "Khi tổ chức mã nguồn IaC theo mô hình Monorepo so với Polyrepo, ưu điểm và đánh đổi chính của Monorepo là gì?",
+      "options": [
+        "Monorepo giúp dễ tìm kiếm mã, thực hiện refactor xuyên suốt nhiều module và giữ đồng bộ chuẩn chung; nhưng cần phân quyền kỹ (ví dụ CODEOWNERS) và thiết kế CI path-filtering thông minh để không chạy lại toàn bộ pipeline khi chỉ sửa một thư mục nhỏ",
+        "Monorepo buộc toàn bộ công ty phải dùng chung một file `terraform.tfstate` duy nhất",
+        "Polyrepo không thể sử dụng Child Modules từ Git vì Terraform chỉ đọc trong cùng một repo",
+        "Monorepo không hỗ trợ gắn tag phiên bản cho bất kỳ tài nguyên nào"
+      ],
+      "answer": 0,
+      "explanation": "Một Monorepo vẫn chứa rất nhiều Root Modules và State file độc lập nhau. Ưu điểm là dễ nhìn toàn cảnh và chuẩn hóa tooling; đánh đổi là phải cấu hình CI trigger theo đường dẫn thư mục thay đổi (`paths:`) và `CODEOWNERS` chặt chẽ. Nhiều tổ chức dùng hybrid: Polyrepo cho các Shared Modules (có SemVer tag độc lập) và Monorepo cho Live Environments."
+    },
+    {
+      "id": 86,
+      "category": "Modules & Organization",
+      "difficulty": "basic",
+      "question": "Sau khi bạn thêm một khối `module \"rds\" { source = \"...\" }` mới (hoặc thay đổi đường dẫn `source` của một module hiện có), lệnh nào bắt buộc phải chạy trước khi thực thi `terraform plan`?",
+      "options": [
+        "`terraform refresh`",
+        "`terraform fmt`",
+        "`terraform init` (hoặc `terraform get` cho module thuần)",
+        "`terraform output`"
+      ],
+      "answer": 2,
+      "explanation": "Terraform cần tải mã nguồn Child Module mới vào thư mục `.terraform/modules/` và đăng ký bản đồ module trước khi phân tích cấu hình. Chạy `terraform init` sẽ tự động tải module mới đồng thời kiểm tra luôn provider cần thiết."
+    },
+    {
+      "id": 87,
+      "category": "Modules & Organization",
+      "difficulty": "basic",
+      "question": "Một Child Module được gọi với tên `module \"network\"` có khai báo `output \"vpc_id\" { value = aws_vpc.main.id }`. Từ Root Module, cú pháp đúng để tham chiếu giá trị đó là gì?",
+      "options": [
+        "`var.network.vpc_id`",
+        "`module.network.vpc_id`",
+        "`output.network.vpc_id`",
+        "`data.module.network.vpc_id`"
+      ],
+      "answer": 1,
+      "explanation": "Mọi giá trị mà Child Module xuất ra qua khối `output` đều được Root Module truy cập theo cú pháp `module.<MODULE_NAME>.<OUTPUT_NAME>` (ở đây là `module.network.vpc_id`)."
+    },
+    {
+      "id": 88,
+      "category": "Modules & Organization",
+      "difficulty": "advanced",
+      "question": "Trong khuyến nghị thiết kế module của HashiCorp, tại sao nên ưu tiên \"Module Composition\" (lắp ghép phẳng các module nhỏ ở Root Module bằng cách truyền output của module này làm input cho module kia) thay vì cấu trúc lồng nhau quá sâu (Deeply Nested Modules)?",
+      "options": [
+        "Vì Terraform giới hạn kỹ thuật chỉ cho phép tối đa 2 cấp lồng module",
+        "Vì module lồng nhau không thể sử dụng `for_each` bên trong nó",
+        "Vì Module Composition bỏ qua bước `terraform init` giúp chạy nhanh gấp 5 lần",
+        "Vì cấu trúc phẳng giúp giảm sự truyền biến trung gian cồng kềnh (pass-through variables), dễ thay thế/nâng cấp từng thành phần độc lập, dễ tái sử dụng với các data source có sẵn và giữ đồ thị phụ thuộc minh bạch"
+      ],
+      "answer": 3,
+      "explanation": "Khi lồng 4–5 tầng module (`app` → `eks` → `vpc` → `subnet`), bất kỳ thay đổi nhỏ nào ở tầng đáy cũng buộc phải sửa hàng loạt biến truyền qua mọi tầng trung gian và làm mất tính linh hoạt khi muốn dùng lại VPC có sẵn. Lắp ghép phẳng (Composition) ở Root Module giữ kiến trúc sạch, linh hoạt và dễ test."
+    },
+    {
+      "id": 89,
+      "category": "Security, Testing & CI/CD",
+      "difficulty": "intermediate",
+      "question": "Tại sao trong pipeline CI/CD chạy Terraform (GitHub Actions, GitLab CI), phương pháp xác thực bằng OIDC (OpenID Connect / Workload Identity Federation) được khuyến nghị mạnh mẽ thay cho Static AWS Access Keys?",
+      "options": [
+        "OIDC cấp thông tin xác thực tạm thời (short-lived token) tự động hết hạn theo từng job chạy và ràng buộc chặt theo repo/branch cụ thể, loại bỏ rủi ro rò rỉ khóa tĩnh dài hạn và gánh nặng xoay vòng key thủ công",
+        "OIDC cho phép Terraform chạy không cần cấu hình IAM Role hay phân quyền trên AWS",
+        "Static AWS Access Keys không còn hoạt động với lệnh `terraform plan`",
+        "OIDC tự động mã hóa toàn bộ mã nguồn HCL trong Git repository"
+      ],
+      "answer": 0,
+      "explanation": "Lưu `AWS_ACCESS_KEY_ID` và `AWS_SECRET_ACCESS_KEY` tĩnh trong CI secrets tiềm ẩn rủi ro lộ khóa tồn tại vô thời hạn. Với OIDC, CI runner nhận JWT ngắn hạn và đổi lấy quyền AssumeRole tạm thời qua AWS STS chỉ cho đúng repository và nhánh (ví dụ `refs/heads/main`) được tin cậy."
+    },
+    {
+      "id": 90,
+      "category": "Security, Testing & CI/CD",
+      "difficulty": "intermediate",
+      "question": "Sự khác biệt trọng tâm giữa `tflint` và các công cụ IaC security scanner như `Checkov` hoặc `Trivy` (kế thừa `tfsec`) trong pipeline kiểm tra Terraform là gì?",
+      "options": [
+        "`tflint` chỉ kiểm tra bảo mật IAM, còn `Checkov`/`Trivy` chỉ kiểm tra thụt lề code HCL",
+        "Hai nhóm công cụ hoàn toàn giống nhau nên chỉ cần chạy `terraform fmt` là thay thế được cả hai",
+        "`tflint` là công cụ linting kiểm tra lỗi logic/quy ước code và lỗi đặc thù của Cloud Provider (như sai `instance_type`, cú pháp deprecated), còn `Checkov`/`Trivy` tập trung phát hiện cấu hình mất an toàn bảo mật & tuân thủ chuẩn (CIS, SOC2, S3 public, SG mở `0.0.0.0/0`)",
+        "`Checkov` và `Trivy` chỉ chạy được sau khi hạ tầng đã triển khai thật lên Cloud, không quét tĩnh được mã HCL"
+      ],
+      "answer": 2,
+      "explanation": "`tflint` (kèm plugin như `tflint-ruleset-aws`) bắt các lỗi mà `terraform validate` bỏ sót (như EC2 instance type không tồn tại, biến chưa dùng, thiếu version constraint). `Checkov` và `Trivy` quét tĩnh (SAST cho IaC) để chặn các lỗ hổng bảo mật cấu hình trước khi deploy."
+    },
+    {
+      "id": 91,
+      "category": "Security, Testing & CI/CD",
+      "difficulty": "advanced",
+      "question": "Khi áp dụng Policy as Code bằng OPA (Open Policy Agent) / Conftest trong pipeline Terraform, đối tượng đầu vào chính xác nhất để đánh giá chính sách (ví dụ chặn xóa RDS production hoặc chặn mở port 22) là gì?",
+      "options": [
+        "Chỉ kiểm tra file `.terraform.lock.hcl`",
+        "Tệp JSON biểu diễn kế hoạch thực thi đầy đủ được xuất từ lệnh `terraform show -json tfplan` (vì nó chứa cả giá trị biến đã nội suy, module mở rộng và hành động `create`/`update`/`delete` chính xác)",
+        "Tệp nhị phân của Provider trong thư mục `.terraform/providers/`",
+        "Đầu ra văn bản thô của lệnh `terraform graph`"
+      ],
+      "answer": 1,
+      "explanation": "Quét file `.tf` thô khó xử lý các biến động từ `.tfvars`, vòng lặp `for_each`, biểu thức `locals` và hành động `delete`/`replace`. Chạy OPA/Conftest trên `terraform show -json tfplan` giúp kiểm tra chính xác những tài nguyên và thuộc tính thực sự sắp bị thay đổi trên Cloud."
+    },
+    {
+      "id": 92,
+      "category": "Security, Testing & CI/CD",
+      "difficulty": "intermediate",
+      "question": "Framework kiểm thử tích hợp sẵn `terraform test` (từ Terraform 1.6+) sử dụng phần mở rộng tệp nào và hỗ trợ hai chế độ `command` nào trong khối `run`?",
+      "options": [
+        "Tệp `*.spec.tf` với chế độ `lint` và `deploy`",
+        "Tệp `*_test.go` với chế độ `unit` và `e2e`",
+        "Tệp `*.test.json` với chế độ `validate` và `destroy`",
+        "Tệp `*.tftest.hcl` (hoặc `*.tftest.json`) với hai chế độ `command = plan` (kiểm thử nhanh không tạo tài nguyên thật) và `command = apply` (tạo tài nguyên thật rồi tự động `destroy` sau khi test xong)"
+      ],
+      "answer": 3,
+      "explanation": "`terraform test` tự động tìm các file `*.tftest.hcl` trong thư mục hiện tại và thư mục `tests/`. Mỗi khối `run` có thể chạy `command = plan` (nhanh, an toàn) hoặc `command = apply` (integration test thật kèm tự động dọn dẹp) với các khối `assert` kiểm chứng điều kiện."
+    },
+    {
+      "id": 93,
+      "category": "Security, Testing & CI/CD",
+      "difficulty": "advanced",
+      "question": "Tính năng `mock_provider` (từ Terraform 1.7+) bên trong tệp `*.tftest.hcl` mang lại lợi ích gì nổi bật cho việc viết unit test Terraform?",
+      "options": [
+        "Cho phép giả lập Provider và sinh dữ liệu giả cho các thuộc tính trả về (kể cả giá trị `computed`) để chạy kiểm thử logic module cục bộ hoặc trong CI mà KHÔNG cần tài khoản Cloud thật, KHÔNG tốn chi phí và chạy cực nhanh",
+        "Tự động tạo một bản sao của AWS Region chạy trên Docker ở máy cá nhân",
+        "Thay thế hoàn toàn nhu cầu cài đặt Terraform CLI trên máy CI runner",
+        "Cho phép bỏ qua toàn bộ lỗi cú pháp HCL khi chạy `terraform apply` trên production"
+      ],
+      "answer": 0,
+      "explanation": "Với `mock_provider \"aws\" {}` (cùng `override_resource`/`override_data`), kỹ sư có thể chạy `terraform test` kiểm tra các biểu thức `locals`, `outputs`, `validation`, `for_each` và `assert` hoàn toàn ngoại tuyến mà không cần cấp quyền AWS hay đợi tạo tài nguyên thật."
+    },
+    {
+      "id": 94,
+      "category": "Security, Testing & CI/CD",
+      "difficulty": "advanced",
+      "question": "Sự khác biệt quan trọng nhất giữa khối `precondition`/`postcondition` (trong `lifecycle`) và khối `check` (Terraform 1.5+) khi điều kiện kiểm tra (`assert`) trả về `false` là gì?",
+      "options": [
+        "`check` block dừng ngay toàn bộ lệnh `terraform apply` với lỗi nghiêm trọng, còn `precondition` chỉ in cảnh báo nhẹ",
+        "Cả hai đều chỉ chạy được khi gọi lệnh `terraform test` chứ không chạy trong `plan`/`apply`",
+        "`precondition`/`postcondition` thất bại sẽ làm dừng quá trình `plan`/`apply` với lỗi cứng (hard error) để bảo vệ tính đúng đắn; còn `check` block thất bại chỉ phát ra cảnh báo (warning) mà KHÔNG làm gián đoạn quá trình `apply` (phù hợp kiểm tra health endpoint/SLA liên tục)",
+        "`check` block chỉ dùng cho `variable`, không thể truy vấn `data` source"
+      ],
+      "answer": 2,
+      "explanation": "`precondition`/`postcondition` là chốt chặn bắt buộc (blocking) đảm bảo giả định hạ tầng luôn đúng. Ngược lại, `check` block (thường kết hợp scoped `data` source như `data \"http\"` kiểm tra HTTP 200) chạy ở cuối `plan`/`apply` để cảnh báo tình trạng vận hành mà không làm hỏng pipeline nếu dịch vụ tạm chậm khởi động."
+    },
+    {
+      "id": 95,
+      "category": "Security, Testing & CI/CD",
+      "difficulty": "advanced",
+      "question": "Tính năng `ephemeral` resources (Terraform 1.10+) kết hợp với Write-Only Arguments (như `password_wo` từ Terraform 1.11+) giải quyết triệt để lỗ hổng bảo mật kinh điển nào của Terraform?",
+      "options": [
+        "Ngăn chặn tấn công DDoS vào Terraform Registry khi tải provider",
+        "Cho phép sinh hoặc đọc bí mật tạm thời (mật khẩu DB, token từ Secrets Manager/Vault) và truyền vào tài nguyên đích mà KHÔNG BAO GIỜ lưu giá trị bí mật đó vào tệp `terraform.tfstate` hay tệp `tfplan`",
+        "Tự động ẩn toàn bộ mã nguồn HCL trong Git repository khỏi các thành viên khác",
+        "Tự động xóa tài nguyên Cloud sau 24 giờ để tiết kiệm chi phí"
+      ],
+      "answer": 1,
+      "explanation": "Trước đây dù gắn `sensitive = true`, mật khẩu DB hay API key vẫn nằm plain-text trong `terraform.tfstate`. Với `ephemeral` resources (chỉ tồn tại trong bộ nhớ lúc chạy) và write-only arguments (`*_wo` + `*_wo_version`), bí mật được gửi thẳng tới Cloud API mà hoàn toàn không để lại dấu vết trong State hay Plan file."
+    },
+    {
+      "id": 96,
+      "category": "Security, Testing & CI/CD",
+      "difficulty": "basic",
+      "question": "Trong quy trình GitOps CI/CD chuẩn cho Terraform (ví dụ GitHub Actions hoặc Atlantis), trình tự thực thi đúng cho một thay đổi hạ tầng là gì?",
+      "options": [
+        "Chạy `terraform apply` ngay trên máy cá nhân, sau đó mới đẩy code lên nhánh `main`",
+        "Chạy `terraform apply -auto-approve` ngay khi mở Pull Request, sau đó mới chạy `terraform plan` lúc merge",
+        "Chỉ chạy `terraform fmt` trên CI, còn toàn bộ `plan` và `apply` luôn để quản trị viên làm thủ công qua SSH",
+        "Khi mở/cập nhật Pull Request thì tự động chạy lint, validate, security scan và `terraform plan` (comment kết quả lên PR để review); sau khi PR được phê duyệt và merge vào `main` thì pipeline mới tự động chạy `terraform apply`"
+      ],
+      "answer": 3,
+      "explanation": "Mô hình \"Plan on PR, Apply on Merge\" đảm bảo mọi thay đổi hạ tầng đều được nhìn thấy rõ ràng trước khi xảy ra, có peer review, có kiểm tra bảo mật/chính sách tự động và có lịch sử audit trọn vẹn trong Git."
+    },
+    {
+      "id": 97,
+      "category": "Security, Testing & CI/CD",
+      "difficulty": "advanced",
+      "question": "Trong GitHub Actions workflow chạy `terraform apply`, tại sao tuyệt đối KHÔNG nên cấu hình `concurrency: { cancel-in-progress: true }`?",
+      "options": [
+        "Vì hủy ngang đột ngột tiến trình `terraform apply` đang gọi Cloud API sẽ khiến hạ tầng rơi vào trạng thái dang dở, mất đồng bộ cục bộ và rất dễ để lại Remote State bị kẹt lock (`LockID` không kịp giải phóng); phải đặt `cancel-in-progress: false` để các job xếp hàng tuần tự",
+        "Vì `cancel-in-progress: true` sẽ tự động chuyển lệnh `apply` thành lệnh `destroy`",
+        "Vì GitHub Actions cấm sử dụng từ khóa `concurrency` khi dùng chung với OIDC",
+        "Vì `cancel-in-progress: false` cho phép 5 job `terraform apply` chạy song song cùng lúc vào chung một State"
+      ],
+      "answer": 0,
+      "explanation": "Cấu hình `concurrency` với `cancel-in-progress: false` đảm bảo chỉ một job `apply` chạy tại một thời điểm trên cùng môi trường và các commit sau sẽ xếp hàng đợi hoàn tất, tuyệt đối không bị giết ngang tiến trình (SIGKILL) giữa lúc đang cập nhật Cloud và ghi State."
+    },
+    {
+      "id": 98,
+      "category": "Security, Testing & CI/CD",
+      "difficulty": "advanced",
+      "question": "Khi thiết lập job Scheduled Drift Detection chạy định kỳ mỗi ngày bằng lệnh `terraform plan -detailed-exitcode`, ý nghĩa chính xác của ba mã thoát (exit code) `0`, `1`, `2` là gì?",
+      "options": [
+        "`0`: phát hiện drift; `1`: không có thay đổi; `2`: lỗi cú pháp hoặc lỗi xác thực",
+        "`0`: không có thay đổi; `1`: phát hiện drift cần thông báo Slack; `2`: lỗi kết nối mạng",
+        "`0`: thành công và không có thay đổi nào (no drift); `1`: có lỗi thực thi (error); `2`: thành công và phát hiện có sự sai lệch/thay đổi cần áp dụng (drift detected)",
+        "`0`: đã tự động sửa drift xong; `1`: bị khóa state; `2`: chưa chạy `terraform init`"
+      ],
+      "answer": 2,
+      "explanation": "Cờ `-detailed-exitcode` phân biệt rõ 3 trạng thái để pipeline tự động hóa xử lý: `0` = sạch không đổi, `1` = pipeline lỗi cần debug, `2` = hạ tầng có diff/drift (gửi cảnh báo tới Slack/PagerDuty hoặc tự tạo GitHub Issue)."
+    },
+    {
+      "id": 99,
+      "category": "Security, Testing & CI/CD",
+      "difficulty": "intermediate",
+      "question": "Tập hợp biện pháp nào sau đây là chuẩn Best Practice để bảo vệ tệp `terraform.tfstate` lưu trữ trên AWS S3 Backend?",
+      "options": [
+        "Bật S3 Static Website Hosting và chia sẻ URL public chỉ đọc cho các lập trình viên",
+        "Bật mã hóa SSE-KMS (Encryption at Rest), ép buộc kết nối HTTPS (TLS in Transit), chặn hoàn toàn Public Access (`Block Public Access`), bật Versioning và áp dụng IAM Policy theo nguyên tắc Least Privilege",
+        "Nén file state bằng lệnh `zip` có mật khẩu rồi commit thẳng lên nhánh `main` của Git",
+        "Đổi đuôi file từ `.tfstate` sang `.txt` để kẻ tấn công không nhận ra đó là State của Terraform"
+      ],
+      "answer": 1,
+      "explanation": "Remote State là tài sản bảo mật tối mật (crown jewel) vì chứa toàn bộ topology hạ tầng và có thể chứa secret. Cần kết hợp phòng thủ nhiều lớp: SSE-KMS, TLS-only bucket policy, Block Public Access, Versioning, Access Logging và phân quyền IAM tối thiểu."
+    },
+    {
+      "id": 100,
+      "category": "Security, Testing & CI/CD",
+      "difficulty": "advanced",
+      "question": "Giả sử PR #101 đã chạy `terraform plan -out=tfplan` thành công lúc 10:00. Đến 10:05, PR #100 được merge và `apply` lên `main` (làm thay đổi Remote State). Nếu 10:10 bạn cố áp dụng lại đúng tệp `tfplan` cũ của PR #101, điều gì xảy ra và cách thiết kế GitOps an toàn là gì?",
+      "options": [
+        "Terraform tự động hợp nhất hai file plan lại và chạy thành công không cần quan tâm thay đổi từ PR #100",
+        "Tệp `tfplan` cũ luôn ghi đè sạch mọi thay đổi của PR #100 trên AWS mà không báo lỗi nào",
+        "File `tfplan` sẽ tự động cập nhật lại nội dung theo nhánh `main` mới mà không cần chạy `plan` lại",
+        "Tệp `tfplan` cũ bị lỗi thời (stale plan) do state serial đã thay đổi nên `terraform apply tfplan` sẽ thất bại (hoặc nếu không dùng saved plan có nguy cơ áp dụng thay đổi chưa được review); giải pháp chuẩn là yêu cầu nhánh PR cập nhật (rebase/merge `main`) và chạy lại `plan` (hoặc khóa PR bằng Atlantis/merge queue) trước khi apply"
+      ],
+      "answer": 3,
+      "explanation": "Saved plan file gắn chặt với `serial` của State tại thời điểm lập kế hoạch; khi PR khác thay đổi State, plan cũ trở thành stale và bị Terraform từ chối khi apply. Trong GitOps chuẩn (Atlantis lock, GitHub Merge Queue, HCP Terraform speculative/apply runs), cần đảm bảo nhánh luôn up-to-date với `main` và chạy kế hoạch mới nhất trên trạng thái State hiện hành."
+    }
+  ]
+}
