@@ -1,8 +1,8 @@
-.jekyll-cache/
-_site/
-.sass-cache/
-.jekyll-metadata
-gemfiles
-Gemfile.lock
 node_modules/
+dist/
+*.tsbuildinfo
 .DS_Store
+*.local
+.env
+.env.*
+!.env.example

@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" fill="none">
+  <defs>
+    <linearGradient id="mcBg" x1="0" y1="0" x2="960" y2="540" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0a0a0f" />
+      <stop offset="50%" stop-color="#0f1119" />
+      <stop offset="100%" stop-color="#09090d" />
+    </linearGradient>
+    <radialGradient id="mcGlow" cx="50%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#f97316" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#f97316" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="960" height="540" fill="url(#mcBg)" />
+  <rect width="960" height="540" fill="url(#mcGlow)" />
+  <!-- Subtle grid -->
+  <g stroke="rgba(255,255,255,0.04)" stroke-width="1">
+    <path d="M0 90H960M0 180H960M0 270H960M0 360H960M0 450H960" />
+    <path d="M120 0V540M240 0V540M360 0V540M480 0V540M600 0V540M720 0V540M840 0V540" />
+  </g>
+
+  <!-- Header Badge -->
+  <rect x="44" y="34" width="290" height="32" rx="16" fill="rgba(249,115,22,0.14)" stroke="#f97316" stroke-opacity="0.45" />
+  <circle cx="64" cy="50" r="5" fill="#f97316" />
+  <text x="80" y="55" fill="#fed7aa" font-family="monospace" font-size="13" font-weight="700">
+    HYBRID CLOUD ARCHITECTURE
+  </text>
+
+  <!-- Node 1: Clients -->
+  <rect x="48" y="195" width="160" height="142" rx="16" fill="#13151f" stroke="rgba(255,255,255,0.18)" stroke-width="1.5" />
+  <text x="128" y="232" text-anchor="middle" fill="#a1a1aa" font-family="monospace" font-size="11">ANDROID / WEB</text>
+  <text x="128" y="258" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="18" font-weight="700">MyChat App</text>
+  <text x="128" y="284" text-anchor="middle" fill="#f97316" font-family="monospace" font-size="11">REST + Socket.io</text>
+  <text x="128" y="308" text-anchor="middle" fill="#71717a" font-family="monospace" font-size="11">MMKV &lt; 50ms</text>
+
+  <!-- Arrow Client -> Edge -->
+  <path d="M208 266H282" stroke="#f97316" stroke-width="2.5" stroke-dasharray="6 4" />
+  <polygon points="282,260 294,266 282,272" fill="#f97316" />
+
+  <!-- Node 2: Cloudflare Edge LB -->
+  <rect x="296" y="185" width="186" height="162" rx="16" fill="#181311" stroke="#f97316" stroke-opacity="0.65" stroke-width="1.8" />
+  <text x="389" y="220" text-anchor="middle" fill="#fb923c" font-family="monospace" font-size="11">GLOBAL EDGE LB</text>
+  <text x="389" y="248" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="18" font-weight="700">Cloudflare SIN</text>
+  <text x="389" y="274" text-anchor="middle" fill="#d4d4d8" font-family="monospace" font-size="11">WAF + TLS + QUIC</text>
+  <rect x="322" y="294" width="134" height="28" rx="14" fill="rgba(249,115,22,0.18)" />
+  <text x="389" y="312" text-anchor="middle" fill="#fed7aa" font-family="monospace" font-size="11">100/0 → 50/50</text>
+
+  <!-- Branch 1: On-Premise K3s -->
+  <path d="M482 232C522 232 528 168 574 168" stroke="#34d399" stroke-width="2.4" fill="none" />
+  <polygon points="574,162 586,168 574,174" fill="#34d399" />
+
+  <rect x="588" y="88" width="324" height="162" rx="16" fill="#0f1716" stroke="#34d399" stroke-opacity="0.55" stroke-width="1.6" />
+  <text x="612" y="118" fill="#34d399" font-family="monospace" font-size="11" font-weight="700">PRIMARY · SELF-HOSTED (qm-server)</text>
+  <text x="612" y="146" fill="#ffffff" font-family="sans-serif" font-size="19" font-weight="700">K3s + Traefik + cloudflared ×2</text>
+  <text x="612" y="174" fill="#a1a1aa" font-family="monospace" font-size="12">MongoDB 8.0 rs0 (0.5GB) · Redis 8.0 (64MB)</text>
+  <text x="612" y="200" fill="#71717a" font-family="monospace" font-size="11">Zero Open NAT Ports · HPA 1→3 · Sticky Cookie</text>
+  <rect x="612" y="214" width="142" height="22" rx="11" fill="rgba(52,211,153,0.14)" />
+  <text x="683" y="229" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="10">0 USD BASELINE</text>
+
+  <!-- Branch 2: AWS Burst / Failover -->
+  <path d="M482 300C522 300 528 364 574 364" stroke="#38bdf8" stroke-width="2.4" stroke-dasharray="6 4" fill="none" />
+  <polygon points="574,358 586,364 574,370" fill="#38bdf8" />
+
+  <rect x="588" y="286" width="324" height="162" rx="16" fill="#0f141e" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.6" />
+  <text x="612" y="316" fill="#38bdf8" font-family="monospace" font-size="11" font-weight="700">BURST &amp; FAILOVER · AWS (ap-southeast-1)</text>
+  <text x="612" y="344" fill="#ffffff" font-family="sans-serif" font-size="19" font-weight="700">AWS ALB + ECS Fargate + Lambda</text>
+  <text x="612" y="372" fill="#a1a1aa" font-family="monospace" font-size="12">Scale-to-Zero → 2–4 Spot Tasks · Tailscale Mesh</text>
+  <text x="612" y="398" fill="#71717a" font-family="monospace" font-size="11">CDC Change Streams (RPO &lt; 5s) · RTO &lt; 30s</text>
+  <rect x="612" y="412" width="166" height="22" rx="11" fill="rgba(56,189,248,0.14)" />
+  <text x="695" y="427" text-anchor="middle" fill="#7dd3fc" font-family="monospace" font-size="10">k6 BENCHMARKED · 600 VUs</text>
+
+  <!-- Tailscale sync link between On-Prem and AWS -->
+  <path d="M750 250V286" stroke="#a855f7" stroke-width="2.2" stroke-dasharray="4 3" />
+  <rect x="762" y="256" width="136" height="22" rx="11" fill="#1e1529" stroke="#a855f7" stroke-opacity="0.6" />
+  <text x="830" y="271" text-anchor="middle" fill="#d8b4fe" font-family="monospace" font-size="10">Tailscale VPN Sync</text>
+
+  <!-- Footer strip -->
+  <text x="48" y="504" fill="#71717a" font-family="monospace" font-size="12">
+    api.minhng.id.vn · Interactive Architecture, Workflows, CI/CD Pipelines &amp; Experimental Metrics
+  </text>
+</svg>

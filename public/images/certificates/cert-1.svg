@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" fill="none">
+  <defs>
+    <linearGradient id="bg1" x1="0" y1="0" x2="960" y2="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f6f1e7" />
+      <stop offset="50%" stop-color="#ede6d9" />
+      <stop offset="100%" stop-color="#e3d8c6" />
+    </linearGradient>
+    <linearGradient id="gold1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#d97706" />
+      <stop offset="50%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#b45309" />
+    </linearGradient>
+  </defs>
+  <rect width="960" height="640" fill="url(#bg1)" />
+  <rect x="28" y="28" width="904" height="584" stroke="#b45309" stroke-width="3" stroke-opacity="0.5" />
+  <rect x="42" y="42" width="876" height="556" stroke="#18181b" stroke-width="1.2" stroke-opacity="0.22" />
+  <!-- Geometric corner accents -->
+  <path d="M28 28H120L28 120V28Z" fill="#1e293b" fill-opacity="0.85" />
+  <path d="M932 28H840L932 120V28Z" fill="#1e293b" fill-opacity="0.85" />
+  <path d="M28 28H86L28 86V28Z" fill="#f97316" />
+  <path d="M932 28H874L932 86V28Z" fill="#f97316" />
+
+  <text x="480" y="122" text-anchor="middle" fill="#18181b" font-family="Georgia, serif" font-size="38" font-weight="700" letter-spacing="4">
+    CERTIFICATE OF ACHIEVEMENT
+  </text>
+  <text x="480" y="160" text-anchor="middle" fill="#52525b" font-family="monospace" font-size="16" letter-spacing="2">
+    CREDENTIAL ID • DEVOPS-2026-MINHNG
+  </text>
+
+  <!-- Ribbon banner -->
+  <rect x="330" y="186" width="300" height="44" rx="4" fill="url(#gold1)" />
+  <text x="480" y="214" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="18" font-weight="700" letter-spacing="2.5">
+    DEVOPS &amp; CLOUD SYSTEMS
+  </text>
+
+  <text x="480" y="274" text-anchor="middle" fill="#52525b" font-family="sans-serif" font-size="15" letter-spacing="3">
+    PROUDLY PRESENTED TO
+  </text>
+  <text x="480" y="344" text-anchor="middle" fill="#09090b" font-family="Georgia, serif" font-style="italic" font-size="56" font-weight="700">
+    Minh Nguyen
+  </text>
+  <line x1="250" y1="366" x2="710" y2="366" stroke="#b45309" stroke-width="1.5" stroke-opacity="0.55" />
+
+  <text x="480" y="410" text-anchor="middle" fill="#3f3f46" font-family="sans-serif" font-size="18">
+    For completing comprehensive production architecture &amp; engineering study across
+  </text>
+  <text x="480" y="438" text-anchor="middle" fill="#18181b" font-family="sans-serif" font-size="19" font-weight="700">
+    Linux, Docker, Kubernetes, CI/CD, Terraform, Kafka &amp; Observability
+  </text>
+
+  <!-- Seal -->
+  <circle cx="480" cy="524" r="40" fill="url(#gold1)" fill-opacity="0.18" stroke="#d97706" stroke-width="2.5" />
+  <circle cx="480" cy="524" r="30" fill="none" stroke="#d97706" stroke-width="1.2" stroke-dasharray="4 3" />
+  <text x="480" y="530" text-anchor="middle" fill="#9a3412" font-family="monospace" font-size="16" font-weight="700">
+    2026
+  </text>
+</svg>

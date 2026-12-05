@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" fill="none">
+  <defs>
+    <linearGradient id="vstepBg" x1="0" y1="0" x2="960" y2="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fbf7ee" />
+      <stop offset="55%" stop-color="#f3ead8" />
+      <stop offset="100%" stop-color="#e8dac1" />
+    </linearGradient>
+    <linearGradient id="vstepRed" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#991b1b" />
+      <stop offset="100%" stop-color="#dc2626" />
+    </linearGradient>
+    <linearGradient id="vstepGold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#b45309" />
+      <stop offset="50%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#b45309" />
+    </linearGradient>
+  </defs>
+  <rect width="960" height="640" fill="url(#vstepBg)" />
+  <rect x="26" y="26" width="908" height="588" stroke="#991b1b" stroke-width="3" stroke-opacity="0.55" />
+  <rect x="40" y="40" width="880" height="560" stroke="#b45309" stroke-width="1.4" stroke-opacity="0.6" />
+  <!-- Top corners -->
+  <path d="M26 26H118L26 118V26Z" fill="#7f1d1d" />
+  <path d="M934 26H842L934 118V26Z" fill="#7f1d1d" />
+  <path d="M26 26H78L26 78V26Z" fill="#f59e0b" />
+  <path d="M934 26H882L934 78V26Z" fill="#f59e0b" />
+
+  <!-- University Emblem Circle -->
+  <circle cx="480" cy="108" r="36" fill="url(#vstepRed)" stroke="#f59e0b" stroke-width="3" />
+  <text x="480" y="114" text-anchor="middle" fill="#fef3c7" font-family="Georgia, serif" font-size="16" font-weight="700">
+    USSH
+  </text>
+
+  <text x="480" y="172" text-anchor="middle" fill="#7f1d1d" font-family="sans-serif" font-size="14" font-weight="700" letter-spacing="2.4">
+    VIETNAM NATIONAL UNIVERSITY, HO CHI MINH CITY — USSH-VNUHCM
+  </text>
+  <text x="480" y="220" text-anchor="middle" fill="#18181b" font-family="Georgia, serif" font-size="36" font-weight="700" letter-spacing="3">
+    VSTEP ENGLISH PROFICIENCY
+  </text>
+
+  <!-- B2 Ribbon -->
+  <rect x="330" y="242" width="300" height="44" rx="22" fill="url(#vstepGold)" />
+  <text x="480" y="270" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="18" font-weight="700" letter-spacing="2.2">
+    LEVEL B2 · CEFR B2
+  </text>
+
+  <text x="480" y="324" text-anchor="middle" fill="#52525b" font-family="sans-serif" font-size="14" letter-spacing="3">
+    CERTIFIES THAT
+  </text>
+  <text x="480" y="388" text-anchor="middle" fill="#09090b" font-family="Georgia, serif" font-style="italic" font-size="54" font-weight="700">
+    Nguyễn Quang Minh
+  </text>
+  <line x1="250" y1="410" x2="710" y2="410" stroke="#b45309" stroke-width="1.5" stroke-opacity="0.55" />
+
+  <text x="480" y="452" text-anchor="middle" fill="#3f3f46" font-family="sans-serif" font-size="17">
+    Vietnamese Standardized Test of English Proficiency (4 Skills)
+  </text>
+  <text x="480" y="486" text-anchor="middle" fill="#7f1d1d" font-family="monospace" font-size="16" font-weight="700" letter-spacing="1.5">
+    CREDENTIAL NO: QH58202503498 · ISSUED JUL 2026
+  </text>
+</svg>

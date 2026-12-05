@@ -1,39 +1,29 @@
----
-layout: default
-title: Home
----
-<main class="main-content">
-    <div class="top-bar">
-        <div class="page-title">Home</div>
-        <div class="search-bar">
-            <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" placeholder="Search...">
-        </div>
-    </div>
-
-    <div class="post-list">
-        {% for post in site.posts limit:4 %}
-        <article class="post-card">
-            <div class="post-content">
-                <div>
-                    <h2 class="post-title"><a href="{{ post.url | relative_url }}">{{ post.title }}</a></h2>
-                    <p class="post-excerpt">{{ post.excerpt | strip_html | truncatewords: 25 }}</p>
-                </div>
-                <div class="post-meta">
-                    <span><i class="fa-regular fa-calendar"></i> {{ post.date | date: "%b %d, %Y" }}</span>
-                    {% if post.categories.size > 0 %}
-                    <span><i class="fa-solid fa-folder-open"></i> {{ post.categories | join: ", " }}</span>
-                    {% endif %}
-                </div>
-            </div>
-            {% if post.cover_image %}
-            <div class="post-image">
-                <img src="{{ post.cover_image | relative_url }}" alt="{{ post.title }} thumbnail">
-            </div>
-            {% endif %}
-        </article>
-        {% else %}
-        <p style="color: var(--text-secondary);">Welcome! Please create some Markdown files in the _posts directory to see them appear here.</p>
-        {% endfor %}
-    </div>
-</main>
+<!doctype html>
+<html lang="en" class="dark scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#050505" />
+    <title>Minh Nguyen — Backend Engineer &amp; DevOps Enthusiast</title>
+    <meta
+      name="description"
+      content="Interactive developer portfolio of Minh Nguyen (minhng.id.vn) — Backend Engineer & DevOps enthusiast specializing in scalable APIs, Linux systems, containers, and cloud infrastructure."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23050505'/%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='none' stroke='%23f97316' stroke-width='3'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-weight='700' font-size='30'%3EM%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#050505] text-zinc-100 antialiased selection:bg-[#f97316]/30 selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
