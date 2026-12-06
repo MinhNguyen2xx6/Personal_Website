@@ -10,6 +10,7 @@ import { ProjectsSection } from '@/components/ProjectsSection';
 import { ShootingStars } from '@/components/ShootingStars';
 import { SkillsSection } from '@/components/SkillsSection';
 import { StarsBackground } from '@/components/StarsBackground';
+import { LanguageProvider, useLanguage } from '@/context/LanguageContext';
 import { MyChatProjectPage } from '@/pages/MyChatProjectPage';
 
 function normalizePath(pathname: string): string {
@@ -18,7 +19,8 @@ function normalizePath(pathname: string): string {
 
 const PROJECT_ROUTES = new Set(['/projects/mychat', '/project', '/projects']);
 
-export function App() {
+function AppContent() {
+  const { lang } = useLanguage();
   const [isCvOpen, setIsCvOpen] = useState(false);
   const [route, setRoute] = useState<string>(() => normalizePath(window.location.pathname));
 
@@ -44,15 +46,21 @@ export function App() {
 
   useEffect(() => {
     if (isMyChatPage) {
-      document.title = 'MyChat Hybrid Cloud Architecture & Benchmarks | Minh Nguyen';
+      document.title =
+        lang === 'vi'
+          ? 'MyChat — Kiến trúc Hybrid Cloud & Số liệu thực nghiệm | Minh Nguyễn'
+          : 'MyChat Hybrid Cloud Architecture & Benchmarks | Minh Nguyen';
       document.documentElement.style.colorScheme = 'light';
       document.body.style.backgroundColor = '#f8fafc';
     } else {
-      document.title = 'Minh Nguyen — Cloud, DevOps & Backend Engineer';
+      document.title =
+        lang === 'vi'
+          ? 'Minh Nguyễn — Kỹ sư Cloud, DevOps & Backend'
+          : 'Minh Nguyen — Cloud, DevOps & Backend Engineer';
       document.documentElement.style.colorScheme = 'dark';
       document.body.style.backgroundColor = '#050505';
     }
-  }, [isMyChatPage]);
+  }, [isMyChatPage, lang]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -84,6 +92,14 @@ export function App() {
         </div>
       )}
     </MotionConfig>
+  );
+}
+
+export function App() {
+  return (
+    <LanguageProvider>
+      <AppContent />
+    </LanguageProvider>
   );
 }
 

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRight, Github, Linkedin, Mail, Menu, X } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 import { profile } from '@/data/profile';
 import { shouldShowProjectsSection } from '@/data/projects';
 import { cn } from '@/lib/utils';
+import { LanguageToggle } from './LanguageToggle';
 
 interface NavItem {
   id: string;
@@ -12,27 +14,28 @@ interface NavItem {
 }
 
 export function Navbar() {
+  const { t } = useLanguage();
   const [activeId, setActiveId] = useState<string>('home');
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navItems = useMemo<NavItem[]>(() => {
     const items: NavItem[] = [
-      { id: 'home', label: 'Home', href: '#home' },
-      { id: 'about', label: 'About', href: '#about' },
+      { id: 'home', label: t({ en: 'Home', vi: 'Trang chủ' }), href: '#home' },
+      { id: 'about', label: t({ en: 'About', vi: 'Giới thiệu' }), href: '#about' },
     ];
 
     if (shouldShowProjectsSection) {
-      items.push({ id: 'projects', label: 'Portfolio', href: '#projects' });
+      items.push({ id: 'projects', label: t({ en: 'Portfolio', vi: 'Dự án' }), href: '#projects' });
     }
 
     items.push(
-      { id: 'skills', label: 'Skills', href: '#skills' },
-      { id: 'certificates', label: 'Certificates', href: '#certificates' },
-      { id: 'contact', label: 'Contact', href: '#contact' }
+      { id: 'skills', label: t({ en: 'Skills', vi: 'Kỹ năng' }), href: '#skills' },
+      { id: 'certificates', label: t({ en: 'Certificates', vi: 'Chứng chỉ' }), href: '#certificates' },
+      { id: 'contact', label: t({ en: 'Contact', vi: 'Liên hệ' }), href: '#contact' }
     );
 
     return items;
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const sectionIds = navItems.map((item) => item.id);
@@ -63,23 +66,23 @@ export function Navbar() {
   }, [navItems]);
 
   return (
-    <header className="fixed top-4 inset-x-0 z-50 px-4">
+    <header className="fixed inset-x-0 top-3 z-50 px-3 sm:top-4 sm:px-4">
       <nav
         aria-label="Primary navigation"
-        className="mx-auto flex max-w-5xl items-center justify-between rounded-full border border-white/10 bg-black/60 px-4 py-2.5 shadow-[0_8px_32px_rgba(0,0,0,0.55)] backdrop-blur-md sm:px-5"
+        className="mx-auto flex max-w-5xl items-center justify-between gap-2 rounded-full border border-white/10 bg-black/70 px-3.5 py-2 shadow-[0_8px_32px_rgba(0,0,0,0.55)] backdrop-blur-md sm:px-5 sm:py-2.5"
       >
         {/* Left: Text Logo */}
         <a
           href="#home"
-          className="group flex items-center gap-1.5 font-display text-sm font-bold tracking-tight text-white transition-colors hover:text-accent sm:text-base"
+          className="group flex shrink-0 items-center gap-1 font-display text-sm font-bold tracking-tight text-white transition-colors hover:text-accent sm:text-base"
         >
           <span className="font-mono text-accent">&lt;</span>
           <span>{profile.navbarLogo}</span>
           <span className="font-mono text-accent">/&gt;</span>
         </a>
 
-        {/* Center: Smooth-scrolling navigation links */}
-        <ul className="hidden items-center gap-1 md:flex">
+        {/* Center: Smooth-scrolling navigation links (Desktop) */}
+        <ul className="hidden items-center gap-0.5 lg:flex">
           {navItems.map((item) => {
             const isActive = activeId === item.id;
             return (
@@ -87,10 +90,8 @@ export function Navbar() {
                 <a
                   href={item.href}
                   className={cn(
-                    'relative rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors lg:text-sm',
-                    isActive
-                      ? 'text-white'
-                      : 'text-zinc-400 hover:text-zinc-100'
+                    'relative whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors xl:px-3.5 xl:text-sm',
+                    isActive ? 'text-white' : 'text-zinc-400 hover:text-zinc-100'
                   )}
                 >
                   {isActive && (
@@ -105,10 +106,10 @@ export function Navbar() {
               </li>
             );
           })}
-          <li className="ml-1 pl-1 border-l border-white/10">
+          <li className="ml-1 border-l border-white/10 pl-1">
             <a
               href={profile.learnHubUrl}
-              className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-accent/90 transition-colors hover:bg-accent/10 hover:text-accent lg:text-sm"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium text-accent/90 transition-colors hover:bg-accent/10 hover:text-accent xl:text-sm"
               title="Open DevOps Learning Hub (/learn)"
             >
               <span>Learn</span>
@@ -117,47 +118,51 @@ export function Navbar() {
           </li>
         </ul>
 
-        {/* Right: Social icons & mobile menu toggle */}
-        <div className="flex items-center gap-1.5">
-          <a
-            href={profile.socials.github}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="GitHub"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
-          >
-            <Github className="h-4 w-4" />
-          </a>
-          <a
-            href={profile.socials.linkedin}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="LinkedIn"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
-          >
-            <Linkedin className="h-4 w-4" />
-          </a>
-          <a
-            href={profile.socials.email}
-            aria-label="Email"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-accent"
-          >
-            <Mail className="h-4 w-4" />
-          </a>
+        {/* Right: Language Switcher + Social icons + Mobile menu toggle */}
+        <div className="flex shrink-0 items-center gap-1.5">
+          <LanguageToggle variant="dark" />
+
+          <div className="hidden items-center gap-0.5 sm:flex">
+            <a
+              href={profile.socials.github}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="GitHub"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <Github className="h-4 w-4" />
+            </a>
+            <a
+              href={profile.socials.linkedin}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="LinkedIn"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <Linkedin className="h-4 w-4" />
+            </a>
+            <a
+              href={profile.socials.email}
+              aria-label="Email"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-accent"
+            >
+              <Mail className="h-4 w-4" />
+            </a>
+          </div>
 
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
             aria-label="Toggle navigation menu"
-            className="ml-1 flex h-8 w-8 items-center justify-center rounded-full border border-white/10 text-zinc-300 transition-colors hover:border-accent/40 hover:text-white md:hidden"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 text-zinc-300 transition-colors hover:border-accent/40 hover:text-white lg:hidden"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
         </div>
       </nav>
 
-      {/* Mobile floating menu */}
+      {/* Mobile / Tablet floating menu */}
       <AnimatePresence>
         {mobileOpen && (
           <motion.div
@@ -165,7 +170,7 @@ export function Navbar() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.98 }}
             transition={{ duration: 0.18 }}
-            className="mx-auto mt-2 max-w-5xl rounded-3xl border border-white/10 bg-black/85 p-3 shadow-2xl backdrop-blur-xl md:hidden"
+            className="mx-auto mt-2 max-w-5xl rounded-3xl border border-white/10 bg-black/90 p-3 shadow-2xl backdrop-blur-xl lg:hidden"
           >
             <div className="flex flex-col gap-1">
               {navItems.map((item) => (
@@ -183,6 +188,7 @@ export function Navbar() {
                   {item.label}
                 </a>
               ))}
+
               <a
                 href={profile.learnHubUrl}
                 onClick={() => setMobileOpen(false)}
@@ -191,6 +197,39 @@ export function Navbar() {
                 <span>DevOps Learning Hub (/learn)</span>
                 <ArrowUpRight className="h-4 w-4" />
               </a>
+
+              <div className="mt-2 flex items-center justify-between border-t border-white/10 px-2 pt-3 sm:hidden">
+                <span className="font-mono text-[11px] text-zinc-500">
+                  {t({ en: 'Connect', vi: 'Kết nối' })}
+                </span>
+                <div className="flex items-center gap-2">
+                  <a
+                    href={profile.socials.github}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="GitHub"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 text-zinc-300"
+                  >
+                    <Github className="h-4 w-4" />
+                  </a>
+                  <a
+                    href={profile.socials.linkedin}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="LinkedIn"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 text-zinc-300"
+                  >
+                    <Linkedin className="h-4 w-4" />
+                  </a>
+                  <a
+                    href={profile.socials.email}
+                    aria-label="Email"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 text-accent"
+                  >
+                    <Mail className="h-4 w-4" />
+                  </a>
+                </div>
+              </div>
             </div>
           </motion.div>
         )}

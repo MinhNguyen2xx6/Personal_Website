@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { ArrowUpRight, FolderCode, Github } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 import { profile } from '@/data/profile';
 import { projects, SHOW_EMPTY_PROJECTS, shouldShowProjectsSection } from '@/data/projects';
 import { ProjectCard } from './ProjectCard';
@@ -10,18 +11,22 @@ interface ProjectsSectionProps {
 }
 
 export function ProjectsSection({ onNavigate }: ProjectsSectionProps) {
-  // Automatically hide entire section when empty & SHOW_EMPTY_PROJECTS is false
+  const { t } = useLanguage();
+
   if (!shouldShowProjectsSection) {
     return null;
   }
 
   return (
-    <section id="projects" className="relative mx-auto max-w-6xl px-5 py-24 sm:px-8">
+    <section id="projects" className="relative mx-auto max-w-6xl px-4 py-20 sm:px-8 sm:py-24">
       <SectionHeading
-        eyebrow="Portfolio"
-        title="Featured"
-        accentWord="Projects"
-        description="Production-oriented Hybrid Cloud, Kubernetes, and DevOps engineering work with interactive system diagrams, workflows, pipelines, and benchmark telemetry."
+        eyebrow={t({ en: 'Portfolio', vi: 'Dự án' })}
+        title={t({ en: 'Featured', vi: 'Dự án' })}
+        accentWord={t({ en: 'Projects', vi: 'Nổi bật' })}
+        description={t({
+          en: 'Production-oriented Hybrid Cloud, Kubernetes, and DevOps engineering work with interactive system diagrams, workflows, pipelines, and benchmark telemetry.',
+          vi: 'Các dự án Hybrid Cloud, Kubernetes và DevOps định hướng Production kèm sơ đồ kiến trúc tương tác, workflow, pipeline và biểu đồ số liệu thực nghiệm.',
+        })}
       />
 
       {projects.length === 0 && SHOW_EMPTY_PROJECTS ? (
@@ -36,11 +41,10 @@ export function ProjectsSection({ onNavigate }: ProjectsSectionProps) {
             <FolderCode className="h-7 w-7" />
           </div>
           <p className="max-w-md text-base font-medium text-zinc-200 sm:text-lg">
-            Selected works are being updated — check out my GitHub in the meantime
-          </p>
-          <p className="mt-2 max-w-md text-sm text-zinc-400">
-            Repositories, architecture write-ups, and demos are actively being curated for this
-            showcase.
+            {t({
+              en: 'Selected works are being updated — check out my GitHub in the meantime',
+              vi: 'Các dự án nổi bật đang được cập nhật — mời bạn xem qua GitHub của tôi trong lúc chờ',
+            })}
           </p>
           <a
             href={profile.socials.github}
@@ -49,7 +53,7 @@ export function ProjectsSection({ onNavigate }: ProjectsSectionProps) {
             className="mt-6 inline-flex items-center gap-2 rounded-full bg-accent px-6 py-2.5 text-sm font-semibold text-black transition-all hover:-translate-y-0.5 hover:bg-orange-400"
           >
             <Github className="h-4 w-4" />
-            <span>Explore GitHub</span>
+            <span>{t({ en: 'Explore GitHub', vi: 'Xem GitHub' })}</span>
             <ArrowUpRight className="h-4 w-4" />
           </a>
         </motion.div>

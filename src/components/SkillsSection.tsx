@@ -1,6 +1,12 @@
 import { motion } from 'framer-motion';
 import { Cloud, Database, Server } from 'lucide-react';
-import { skillCategories, type ProficiencyLevel, type SkillCategory } from '@/data/skills';
+import { useLanguage } from '@/context/LanguageContext';
+import {
+  proficiencyLabels,
+  skillCategories,
+  type ProficiencyLevel,
+  type SkillCategory,
+} from '@/data/skills';
 import { cn } from '@/lib/utils';
 import { SectionHeading } from './SectionHeading';
 import { TechOrbit } from './TechOrbit';
@@ -19,24 +25,29 @@ const proficiencyStyles: Record<ProficiencyLevel, string> = {
 };
 
 export function SkillsSection() {
+  const { t } = useLanguage();
+
   return (
     <section
       id="skills"
-      className="relative border-y border-white/5 bg-black/30 py-24 overflow-hidden"
+      className="relative overflow-hidden border-y border-white/5 bg-black/30 py-20 sm:py-24"
     >
-      <div className="mx-auto max-w-6xl px-5 sm:px-8">
+      <div className="mx-auto max-w-6xl px-4 sm:px-8">
         <SectionHeading
-          eyebrow="Skills"
-          title="Technical"
-          accentWord="Skills"
-          description="Interactive 3D tech stack orbit paired with core backend engineering, DevOps automation, and observable data infrastructure."
+          eyebrow={t({ en: 'Skills', vi: 'Kỹ năng' })}
+          title={t({ en: 'Technical', vi: 'Kỹ năng' })}
+          accentWord={t({ en: 'Skills', vi: 'Chuyên môn' })}
+          description={t({
+            en: 'Interactive 3D tech stack orbit paired with core backend engineering, DevOps automation, and observable data infrastructure.',
+            vi: 'Quỹ đạo công nghệ 3D xoay tương tác cùng 3 nhóm năng lực cốt lõi về Cloud/K8s, CI/CD & Mạng, và Lập trình/CSDL.',
+          })}
         />
 
         {/* Signature Rotating 3D Elliptical Tech Stack Orbit */}
         <TechOrbit />
 
         {/* 3 Categorized Skill Breakdown Cards */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-3">
           {skillCategories.map((category, categoryIdx) => {
             const Icon = categoryIconMap[category.icon];
             return (
@@ -50,29 +61,29 @@ export function SkillsSection() {
                   delay: categoryIdx * 0.08,
                   ease: [0.22, 1, 0.36, 1],
                 }}
-                className="glass-card glass-card-hover flex flex-col rounded-3xl p-6"
+                className="glass-card glass-card-hover flex flex-col rounded-3xl p-5 sm:p-6"
               >
                 {/* Category Header */}
-                <div className="mb-6 flex items-center gap-3.5 border-b border-white/10 pb-5">
+                <div className="mb-5 flex items-center gap-3.5 border-b border-white/10 pb-4 sm:mb-6 sm:pb-5">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-accent/25 bg-accent/10 text-accent">
                     <Icon className="h-5 w-5" />
                   </div>
-                  <div>
-                    <h3 className="font-display text-lg font-semibold text-white">
-                      {category.title}
+                  <div className="min-w-0">
+                    <h3 className="font-display text-base font-semibold text-white sm:text-lg">
+                      {t(category.title)}
                     </h3>
-                    <p className="text-xs text-zinc-400">{category.subtitle}</p>
+                    <p className="text-xs text-zinc-400">{t(category.subtitle)}</p>
                   </div>
                 </div>
 
                 {/* Skill List */}
-                <ul className="space-y-4">
+                <ul className="space-y-3.5 sm:space-y-4">
                   {category.skills.map((skill) => (
                     <li
                       key={skill.name}
                       className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3.5 transition-colors hover:border-white/15 hover:bg-white/[0.04]"
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-start justify-between gap-2">
                         <span className="font-display text-sm font-semibold text-zinc-100">
                           {skill.name}
                         </span>
@@ -82,11 +93,11 @@ export function SkillsSection() {
                             proficiencyStyles[skill.proficiency]
                           )}
                         >
-                          {skill.proficiency}
+                          {t(proficiencyLabels[skill.proficiency])}
                         </span>
                       </div>
                       <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-                        {skill.description}
+                        {t(skill.description)}
                       </p>
                     </li>
                   ))}

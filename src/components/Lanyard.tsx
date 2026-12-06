@@ -709,16 +709,16 @@ export function Lanyard({ variant = 'desktop-overlay' }: LanyardProps) {
   }, []);
 
   const isDesktopOverlay = variant === 'desktop-overlay';
-  const anchorPosition: [number, number, number] = isDesktopOverlay ? [2.15, 4.35, 0] : [0, 4.0, 0];
-  const cameraFov = isDesktopOverlay ? 21 : 25;
-  const cameraZ = isDesktopOverlay ? 13.5 : 14;
+  const anchorPosition: [number, number, number] = isDesktopOverlay ? [2.15, 4.35, 0] : [0, 3.65, 0];
+  const cameraFov = isDesktopOverlay ? 21 : 24;
+  const cameraZ = isDesktopOverlay ? 13.5 : 14.2;
 
   return (
     <div
       className={
         isDesktopOverlay
           ? 'relative h-full w-full select-none'
-          : 'relative h-[440px] w-full select-none sm:h-[500px]'
+          : 'relative h-[350px] w-full select-none touch-pan-y sm:h-[440px]'
       }
     >
       <LanyardErrorBoundary fallback={<StaticFallbackBadge />}>

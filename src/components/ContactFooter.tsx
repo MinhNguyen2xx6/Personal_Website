@@ -11,10 +11,12 @@ import {
   MapPin,
   Send,
 } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 import { profile } from '@/data/profile';
 import { SectionHeading } from './SectionHeading';
 
 export function ContactFooter() {
+  const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
 
   const handleCopyEmail = async () => {
@@ -23,7 +25,7 @@ export function ContactFooter() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard API may be blocked in insecure contexts
+      // Clipboard API may be blocked
     }
   };
 
@@ -32,12 +34,15 @@ export function ContactFooter() {
   )}`;
 
   return (
-    <footer id="contact" className="relative mx-auto max-w-6xl px-5 pb-12 pt-24 sm:px-8">
+    <footer id="contact" className="relative mx-auto max-w-6xl px-4 pb-12 pt-20 sm:px-8 sm:pt-24">
       <SectionHeading
-        eyebrow="Contact"
-        title="Get In"
-        accentWord="Touch"
-        description="Whether you have a backend role, DevOps project, or just want to talk Linux & infrastructure—feel free to reach out."
+        eyebrow={t({ en: 'Contact', vi: 'Liên hệ' })}
+        title={t({ en: 'Get In', vi: 'Kết nối' })}
+        accentWord={t({ en: 'Touch', vi: 'với tôi' })}
+        description={t({
+          en: 'Whether you have a DevOps/Cloud internship, backend project, or just want to talk Linux & Kubernetes—feel free to reach out.',
+          vi: 'Dù bạn có cơ hội thực tập DevOps/Cloud, dự án backend hay muốn trao đổi về Linux & Kubernetes—đừng ngần ngại liên hệ.',
+        })}
         align="center"
       />
 
@@ -64,12 +69,12 @@ export function ContactFooter() {
               {copied ? (
                 <>
                   <Check className="h-3 w-3 text-emerald-400" />
-                  <span>Copied</span>
+                  <span>{t({ en: 'Copied', vi: 'Đã chép' })}</span>
                 </>
               ) : (
                 <>
                   <Copy className="h-3 w-3" />
-                  <span>Copy</span>
+                  <span>{t({ en: 'Copy', vi: 'Sao chép' })}</span>
                 </>
               )}
             </button>
@@ -150,9 +155,9 @@ export function ContactFooter() {
           </div>
           <div className="mt-4">
             <p className="font-mono text-[11px] uppercase tracking-widest text-zinc-500">
-              Location
+              {t({ en: 'Location', vi: 'Địa điểm' })}
             </p>
-            <p className="mt-1 text-sm font-medium text-white">{profile.location}</p>
+            <p className="mt-1 text-sm font-medium text-white">{t(profile.location)}</p>
           </div>
         </motion.div>
       </div>
@@ -163,34 +168,40 @@ export function ContactFooter() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.2 }}
         transition={{ duration: 0.55 }}
-        className="glass-card mt-8 flex flex-col items-center justify-between gap-6 rounded-3xl p-7 text-center sm:flex-row sm:text-left"
+        className="glass-card mt-8 flex flex-col items-center justify-between gap-5 rounded-3xl p-6 text-center sm:flex-row sm:p-7 sm:text-left"
       >
         <div>
-          <h3 className="font-display text-xl font-bold text-white">
-            Have a question or an opportunity in mind?
+          <h3 className="font-display text-lg font-bold text-white sm:text-xl">
+            {t({
+              en: 'Have a question or an opportunity in mind?',
+              vi: 'Bạn có câu hỏi hoặc cơ hội hợp tác muốn trao đổi?',
+            })}
           </h3>
-          <p className="mt-1 text-sm text-zinc-400">
-            Drop a quick message directly to my inbox—I typically respond within 24 hours.
+          <p className="mt-1 text-xs text-zinc-400 sm:text-sm">
+            {t({
+              en: 'Drop a quick message directly to my inbox—I typically respond within 24 hours.',
+              vi: 'Gửi tin nhắn trực tiếp tới hộp thư của tôi — tôi thường phản hồi trong vòng 24 giờ.',
+            })}
           </p>
         </div>
 
         <a
           href={quickMailHref}
-          className="inline-flex shrink-0 items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-semibold text-black shadow-glow-sm transition-all hover:-translate-y-0.5 hover:bg-orange-400"
+          className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-semibold text-black shadow-glow-sm transition-all hover:-translate-y-0.5 hover:bg-orange-400 sm:w-auto"
         >
           <Send className="h-4 w-4" />
-          <span>Send Quick Message</span>
+          <span>{t({ en: 'Send Quick Message', vi: 'Gửi tin nhắn nhanh' })}</span>
         </a>
       </motion.div>
 
       {/* Bottom Copyright Footer */}
-      <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 text-xs text-zinc-500 sm:flex-row">
+      <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 text-center text-xs text-zinc-500 sm:mt-14 sm:flex-row sm:text-left">
         <p>
           &copy; {new Date().getFullYear()} {profile.displayName} &middot;{' '}
           <span className="font-mono text-zinc-400">minhng.id.vn</span>
         </p>
 
-        <div className="flex items-center gap-5">
+        <div className="flex flex-wrap items-center justify-center gap-5">
           <a
             href={profile.learnHubUrl}
             className="inline-flex items-center gap-1.5 text-zinc-400 transition-colors hover:text-accent"
@@ -199,7 +210,7 @@ export function ContactFooter() {
             <span>DevOps Learn (/learn)</span>
           </a>
           <a href="#home" className="text-zinc-400 transition-colors hover:text-white">
-            Back to top ↑
+            {t({ en: 'Back to top ↑', vi: 'Lên đầu trang ↑' })}
           </a>
         </div>
       </div>

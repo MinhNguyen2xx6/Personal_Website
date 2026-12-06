@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useLanguage } from '@/context/LanguageContext';
 import { orbitTechItems, type TechIconKey } from '@/data/skills';
 
 function TechBrandIcon({ id, className }: { id: TechIconKey; className?: string }) {
@@ -192,6 +193,7 @@ function TechBrandIcon({ id, className }: { id: TechIconKey; className?: string 
 }
 
 export function TechOrbit() {
+  const { t } = useLanguage();
   const clipId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -223,10 +225,11 @@ export function TechOrbit() {
       const height = rect.height;
       if (width === 0 || height === 0) return;
 
+      const isCompact = width < 540;
       const cx = width / 2;
       const cy = height / 2;
-      const rx = width * 0.375;
-      const ry = height * 0.255;
+      const rx = width * (isCompact ? 0.36 : 0.375);
+      const ry = height * (isCompact ? 0.29 : 0.255);
 
       for (let i = 0; i < count; i++) {
         const el = itemRefs.current[i];
@@ -240,7 +243,7 @@ export function TechOrbit() {
         const y = cy + ex * sinTilt + ey * cosTilt;
 
         const depth = (Math.sin(theta) + 1) / 2;
-        const scale = 0.62 + depth * 0.48;
+        const scale = isCompact ? 0.56 + depth * 0.38 : 0.62 + depth * 0.48;
         const opacity = 0.52 + depth * 0.48;
         const zIndex = Math.round(15 + depth * 135);
 
@@ -320,8 +323,11 @@ export function TechOrbit() {
           stateRef.current.isHovered = false;
         }}
         data-dragging={dragging ? '' : undefined}
-        className="relative isolate mx-auto aspect-[1.65/1] w-full max-w-5xl select-none cursor-grab touch-pan-y data-[dragging]:cursor-grabbing sm:aspect-[2.25/1] lg:aspect-[2.45/1]"
-        aria-label="Interactive rotating 3D Tech Stack orbit — drag horizontally to spin"
+        className="relative isolate mx-auto aspect-[1.28/1] w-full max-w-5xl select-none cursor-grab touch-pan-y data-[dragging]:cursor-grabbing sm:aspect-[2.15/1] lg:aspect-[2.45/1]"
+        aria-label={t({
+          en: 'Interactive rotating 3D Tech Stack orbit — drag horizontally to spin',
+          vi: 'Quỹ đạo công nghệ 3D xoay tương tác — kéo ngang để xoay',
+        })}
       >
         {/* Subtle ambient orange core glow */}
         <div
@@ -358,7 +364,7 @@ export function TechOrbit() {
             Tech <span className="text-accent">Stack</span>
           </p>
           <span className="mt-1 font-mono text-[10px] uppercase tracking-[0.22em] text-zinc-500">
-            Drag to rotate
+            {t({ en: 'Drag to rotate', vi: 'Kéo để xoay' })}
           </span>
         </div>
 
