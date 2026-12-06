@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" fill="none">
+  <defs>
+    <linearGradient id="osBg" x1="0" y1="0" x2="960" y2="540" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0a0b10" />
+      <stop offset="50%" stop-color="#10131d" />
+      <stop offset="100%" stop-color="#090a0f" />
+    </linearGradient>
+    <radialGradient id="osGlow" cx="48%" cy="46%" r="54%">
+      <stop offset="0%" stop-color="#f97316" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="#f97316" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="960" height="540" fill="url(#osBg)" />
+  <rect width="960" height="540" fill="url(#osGlow)" />
+  <g stroke="rgba(255,255,255,0.04)" stroke-width="1">
+    <path d="M0 90H960M0 180H960M0 270H960M0 360H960M0 450H960" />
+    <path d="M120 0V540M240 0V540M360 0V540M480 0V540M600 0V540M720 0V540M840 0V540" />
+  </g>
+
+  <!-- Header Badge -->
+  <rect x="44" y="34" width="320" height="32" rx="16" fill="rgba(249,115,22,0.14)" stroke="#f97316" stroke-opacity="0.45" />
+  <circle cx="64" cy="50" r="5" fill="#f97316" />
+  <text x="80" y="55" fill="#fed7aa" font-family="monospace" font-size="13" font-weight="700">
+    OPENSTACK REST AUTOMATION
+  </text>
+
+  <!-- Left: Python Tkinter Control Plane -->
+  <rect x="48" y="168" width="212" height="196" rx="16" fill="#131622" stroke="rgba(255,255,255,0.2)" stroke-width="1.6" />
+  <text x="154" y="202" text-anchor="middle" fill="#a1a1aa" font-family="monospace" font-size="11">PYTHON DESKTOP CLIENT</text>
+  <text x="154" y="232" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="19" font-weight="700">OpenStack GUI</text>
+  <text x="154" y="258" text-anchor="middle" fill="#f97316" font-family="monospace" font-size="11">Tkinter + Async Threads</text>
+  <rect x="72" y="276" width="164" height="24" rx="12" fill="rgba(255,255,255,0.06)" />
+  <text x="154" y="292" text-anchor="middle" fill="#d4d4d8" font-family="monospace" font-size="10">3 Tabs · Live Log Console</text>
+  <rect x="72" y="310" width="164" height="26" rx="13" fill="rgba(56,189,248,0.15)" />
+  <text x="154" y="327" text-anchor="middle" fill="#7dd3fc" font-family="monospace" font-size="10">PyInstaller .EXE CI/CD</text>
+
+  <!-- Arrow Client -> Keystone -->
+  <path d="M260 266H326" stroke="#f97316" stroke-width="2.5" stroke-dasharray="6 4" />
+  <polygon points="326,260 338,266 326,272" fill="#f97316" />
+
+  <!-- Center: Keystone Auth Gateway -->
+  <rect x="340" y="188" width="174" height="156" rx="16" fill="#1a130e" stroke="#f97316" stroke-opacity="0.7" stroke-width="1.8" />
+  <text x="427" y="220" text-anchor="middle" fill="#fb923c" font-family="monospace" font-size="11">IDENTITY v3</text>
+  <text x="427" y="248" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="19" font-weight="700">Keystone</text>
+  <text x="427" y="274" text-anchor="middle" fill="#d4d4d8" font-family="monospace" font-size="11">POST /v3/auth/tokens</text>
+  <rect x="364" y="294" width="126" height="26" rx="13" fill="rgba(249,115,22,0.2)" />
+  <text x="427" y="311" text-anchor="middle" fill="#fed7aa" font-family="monospace" font-size="10">X-Auth-Token</text>
+
+  <!-- Branches to 4 OpenStack Services -->
+  <path d="M514 232C554 232 554 114 596 114" stroke="#34d399" stroke-width="2.2" fill="none" />
+  <path d="M514 254C554 254 554 212 596 212" stroke="#38bdf8" stroke-width="2.2" fill="none" />
+  <path d="M514 278C554 278 554 310 596 310" stroke="#fbbf24" stroke-width="2.2" fill="none" />
+  <path d="M514 300C554 300 554 408 596 408" stroke="#c084fc" stroke-width="2.2" fill="none" />
+
+  <!-- Service 1: Nova Compute -->
+  <rect x="600" y="76" width="312" height="76" rx="14" fill="#0f1816" stroke="#34d399" stroke-opacity="0.55" stroke-width="1.5" />
+  <text x="622" y="104" fill="#6ee7b7" font-family="monospace" font-size="11" font-weight="700">NOVA COMPUTE v2.1</text>
+  <text x="622" y="128" fill="#ffffff" font-family="sans-serif" font-size="15" font-weight="700">Volume-Backed VMs · Cloud-Init · Scale</text>
+
+  <!-- Service 2: Neutron Networking -->
+  <rect x="600" y="174" width="312" height="76" rx="14" fill="#0f1520" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.5" />
+  <text x="622" y="202" fill="#7dd3fc" font-family="monospace" font-size="11" font-weight="700">NEUTRON NETWORKING v2.0</text>
+  <text x="622" y="226" fill="#ffffff" font-family="sans-serif" font-size="15" font-weight="700">Networks · 192.168.10.0/24 · Router · FIP</text>
+
+  <!-- Service 3: Glance Images -->
+  <rect x="600" y="272" width="312" height="76" rx="14" fill="#19160e" stroke="#fbbf24" stroke-opacity="0.55" stroke-width="1.5" />
+  <text x="622" y="300" fill="#fde68a" font-family="monospace" font-size="11" font-weight="700">GLANCE IMAGE SERVICE v2</text>
+  <text x="622" y="324" fill="#ffffff" font-family="sans-serif" font-size="15" font-weight="700">Cloud OS Image Discovery &amp; Mapping</text>
+
+  <!-- Service 4: Octavia LBaaS -->
+  <rect x="600" y="370" width="312" height="76" rx="14" fill="#181224" stroke="#c084fc" stroke-opacity="0.55" stroke-width="1.5" />
+  <text x="622" y="398" fill="#d8b4fe" font-family="monospace" font-size="11" font-weight="700">OCTAVIA LBAAS v2.0</text>
+  <text x="622" y="422" fill="#ffffff" font-family="sans-serif" font-size="15" font-weight="700">Automated Subnet Load Balancer VIP</text>
+
+  <!-- Footer strip -->
+  <text x="48" y="504" fill="#71717a" font-family="monospace" font-size="12">
+    UIT NT533 Cloud Lab · Pure HTTPS REST Orchestration (Keystone · Nova · Neutron · Glance · Octavia)
+  </text>
+</svg>

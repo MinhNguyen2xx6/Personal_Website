@@ -75,6 +75,60 @@ export const projects: Project[] = [
     demoUrl: 'https://api.minhng.id.vn/health',
     caseStudyUrl: '/projects/mychat',
   },
+  {
+    id: 'openstack-rest-app',
+    title: {
+      en: 'OpenStack REST API Dashboard & Provisioning Tool',
+      vi: 'OpenStack REST API Dashboard & Công cụ Tự động Cấp phát',
+    },
+    subtitle: {
+      en: 'Pure Python REST Orchestration for Keystone, Nova, Neutron, Glance & Octavia',
+      vi: 'Điều phối trực tiếp 5 dịch vụ OpenStack REST API bằng Python + Tkinter',
+    },
+    period: {
+      en: '10/2026',
+      vi: '10/2026',
+    },
+    role: {
+      en: 'Cloud Automation Developer',
+      vi: 'Lập trình viên Cloud Automation',
+    },
+    description: {
+      en: 'Lightweight desktop cloud control plane built in Python (Tkinter + multithreaded Requests) that directly orchestrates 5 OpenStack HTTPS REST APIs without SDK overhead—supporting 1-click VPC/Subnet/Router provisioning, Cloud-Init Nginx web VM deployment, Floating IP binding, Octavia Load Balancer creation, elastic Scale Up/Down, and automated Windows .exe builds via GitHub Actions.',
+      vi: 'Ứng dụng desktop quản trị đám mây viết bằng Python (Tkinter + Requests đa luồng) gọi trực tiếp 5 OpenStack HTTPS REST API mà không phụ thuộc SDK nặng—hỗ trợ cấp phát 1-click Mạng/Subnet/Router, khởi tạo máy ảo Web Nginx bằng Cloud-Init, gán Floating IP, tạo Octavia Load Balancer, Scale Up/Down và đóng gói tự động file .exe qua GitHub Actions.',
+    },
+    highlights: [
+      {
+        en: 'Direct HTTPS REST integration across Keystone v3, Nova v2.1, Neutron v2.0, Glance v2 & Octavia',
+        vi: 'Gọi trực tiếp 5 HTTPS REST API: Keystone v3, Nova v2.1, Neutron v2.0, Glance v2 & Octavia',
+      },
+      {
+        en: '1-click Auto Deploy: Network → 192.168.10.0/24 Subnet → Router GW → Cloud-Init Nginx VM → Floating IP',
+        vi: 'Auto Deploy 1-click: Mạng → Subnet 192.168.10.0/24 → Router GW → VM Nginx Cloud-Init → Floating IP',
+      },
+      {
+        en: 'Volume-backed Custom VM Builder + Elastic Scale Up/Down & Octavia LBaaS provisioning',
+        vi: 'Trình tạo VM tùy chỉnh (Volume-backed) + Scale Up/Down linh hoạt & tạo Octavia Load Balancer',
+      },
+      {
+        en: 'Automated Windows standalone .exe CI/CD pipeline with GitHub Actions & PyInstaller',
+        vi: 'Pipeline GitHub Actions tự động biên dịch file .exe độc lập bằng PyInstaller',
+      },
+    ],
+    tech: [
+      'Python 3.10',
+      'OpenStack REST API',
+      'Keystone / Nova',
+      'Neutron / Octavia',
+      'Cloud-Init',
+      'Tkinter',
+      'GitHub Actions',
+      'PyInstaller',
+    ],
+    image: '/images/projects/openstack-architecture.svg',
+    repoUrl: 'https://github.com/MinhNguyen2xx6/OpenStack-REST-App',
+    caseStudyUrl: '/projects/openstack',
+  },
 ];
 
 export const shouldShowProjectsSection = projects.length > 0 || SHOW_EMPTY_PROJECTS;

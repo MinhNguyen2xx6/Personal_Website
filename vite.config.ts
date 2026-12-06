@@ -185,7 +185,7 @@ function preserveLearnAppPlugin(): Plugin {
       // Emit static SPA entrypoints for deep-linked project pages on GitHub Pages
       const distIndexHtml = path.resolve(__dirname, 'dist', 'index.html');
       if (fs.existsSync(distIndexHtml)) {
-        for (const subRoute of ['projects/mychat', 'project', 'projects']) {
+        for (const subRoute of ['projects/mychat', 'projects/openstack', 'project', 'projects']) {
           const targetDir = path.resolve(__dirname, 'dist', subRoute);
           fs.mkdirSync(targetDir, { recursive: true });
           fs.copyFileSync(distIndexHtml, path.join(targetDir, 'index.html'));

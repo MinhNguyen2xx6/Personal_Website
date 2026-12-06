@@ -12,12 +12,14 @@ import { SkillsSection } from '@/components/SkillsSection';
 import { StarsBackground } from '@/components/StarsBackground';
 import { LanguageProvider, useLanguage } from '@/context/LanguageContext';
 import { MyChatProjectPage } from '@/pages/MyChatProjectPage';
+import { OpenStackProjectPage } from '@/pages/OpenStackProjectPage';
 
 function normalizePath(pathname: string): string {
   return pathname.replace(/\/+$/, '') || '/';
 }
 
-const PROJECT_ROUTES = new Set(['/projects/mychat', '/project', '/projects']);
+const MYCHAT_ROUTES = new Set(['/projects/mychat', '/project', '/projects']);
+const OPENSTACK_ROUTES = new Set(['/projects/openstack', '/openstack']);
 
 function AppContent() {
   const { lang } = useLanguage();
@@ -42,7 +44,9 @@ function AppContent() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const isMyChatPage = PROJECT_ROUTES.has(route);
+  const isMyChatPage = MYCHAT_ROUTES.has(route);
+  const isOpenStackPage = OPENSTACK_ROUTES.has(route);
+  const isLightCaseStudy = isMyChatPage || isOpenStackPage;
 
   useEffect(() => {
     if (isMyChatPage) {
@@ -50,22 +54,28 @@ function AppContent() {
         lang === 'vi'
           ? 'MyChat — Kiến trúc Hybrid Cloud & Số liệu thực nghiệm | Minh Nguyễn'
           : 'MyChat Hybrid Cloud Architecture & Benchmarks | Minh Nguyen';
-      document.documentElement.style.colorScheme = 'light';
-      document.body.style.backgroundColor = '#f8fafc';
+    } else if (isOpenStackPage) {
+      document.title =
+        lang === 'vi'
+          ? 'OpenStack REST App — Bảng điều khiển & Tự động Cấp phát | Minh Nguyễn'
+          : 'OpenStack REST API Dashboard & Provisioning Tool | Minh Nguyen';
     } else {
       document.title =
         lang === 'vi'
           ? 'Minh Nguyễn — Kỹ sư Cloud, DevOps & Backend'
           : 'Minh Nguyen — Cloud, DevOps & Backend Engineer';
-      document.documentElement.style.colorScheme = 'dark';
-      document.body.style.backgroundColor = '#050505';
     }
-  }, [isMyChatPage, lang]);
+
+    document.documentElement.style.colorScheme = isLightCaseStudy ? 'light' : 'dark';
+    document.body.style.backgroundColor = isLightCaseStudy ? '#f8fafc' : '#050505';
+  }, [isMyChatPage, isOpenStackPage, isLightCaseStudy, lang]);
 
   return (
     <MotionConfig reducedMotion="user">
       {isMyChatPage ? (
         <MyChatProjectPage onBackHome={() => navigate('/')} />
+      ) : isOpenStackPage ? (
+        <OpenStackProjectPage onBackHome={() => navigate('/')} />
       ) : (
         <div className="relative min-h-screen text-zinc-100">
           {/* Fixed Space Background Layer for Dark Portfolio */}
