@@ -70,7 +70,7 @@ export const projects: Project[] = [
       'Prometheus / Grafana',
       'k6',
     ],
-    image: '/images/projects/mychat-architecture.svg',
+    image: '/images/projects/mychat-architecture.png',
     repoUrl: 'https://github.com/MinhNguyen2xx6',
     demoUrl: 'https://api.minhng.id.vn/health',
     caseStudyUrl: '/projects/mychat',
