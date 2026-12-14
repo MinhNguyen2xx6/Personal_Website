@@ -1,13 +1,17 @@
 // Topic Detail Page (/learn/topic/?id=<slug>)
 // Features: Topic Overview (Intro + Interactive Concept Pipeline SVG + Use Cases + Performance/Security/Reliability)
-//           + 8 Detailed Theory Chapters + 200-Question Quiz Engine
+//           + Detailed Theory Chapters + Optional Bilingual (VI/EN) Mode
+//           + Optional AWS In-Scope Services Matrix + 200-500 Question Quiz Engine
 
 (function () {
   const { escapeHtml, renderInlineMarkdown, getBaseUrl, hubUrl, renderSidebar } = window.LearnShell;
 
+  const LANG_STORAGE_KEY = 'minhng_learn_topic_lang';
+
   let topicData = null;
   let topicMeta = null;
-  let activeTab = 'theory'; // 'theory' | 'quiz'
+  let activeTab = 'theory'; // 'theory' | 'services' | 'quiz'
+  let langMode = 'both'; // 'both' | 'vi' | 'en' (only active when topicData.bilingual is true)
 
   // Overview Concept Diagram state
   let selectedConceptNodeId = null;
@@ -16,8 +20,15 @@
   let theorySearch = '';
   let theoryOnlyUnread = false;
 
+  // Services Matrix filter state
+  let serviceSearch = '';
+  let serviceCategory = 'all';
+  let serviceScope = 'all';
+  let expandedServiceIds = new Set();
+  let servicesExpandAll = false;
+
   // Quiz state
-  let quizMode = 'practice'; // 'practice' | 'exam20' | 'exam40' | 'wrong' | 'bookmarked'
+  let quizMode = 'practice'; // 'practice' | 'exam20' | 'exam40' | 'exam65' | 'wrong' | 'bookmarked'
   let filterDifficulty = 'all';
   let filterCategory = 'all';
   let isShuffled = false;
@@ -34,10 +45,97 @@
 
   const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
   const DIFF_LABELS = {
-    basic: { text: 'Cơ bản', cls: 'green' },
-    intermediate: { text: 'Trung bình', cls: 'amber' },
-    advanced: { text: 'Nâng cao', cls: 'purple' }
+    basic: { vi: 'Cơ bản', en: 'Basic', cls: 'green' },
+    intermediate: { vi: 'Trung bình', en: 'Intermediate', cls: 'amber' },
+    advanced: { vi: 'Nâng cao', en: 'Advanced', cls: 'purple' }
   };
+
+  function isBilingualTopic() {
+    return Boolean(topicData && topicData.bilingual);
+  }
+
+  function getSavedLangMode() {
+    try {
+      const saved = localStorage.getItem(LANG_STORAGE_KEY);
+      if (saved === 'vi' || saved === 'en' || saved === 'both') return saved;
+    } catch {
+      // ignore
+    }
+    return 'both';
+  }
+
+  function setLangMode(mode) {
+    if (!['vi', 'en', 'both'].includes(mode)) return;
+    langMode = mode;
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, mode);
+    } catch {
+      // ignore
+    }
+    renderLangSwitcher();
+    renderTopicHeader();
+    updateTabLabels();
+    if (activeTab === 'theory') renderTheory();
+    else if (activeTab === 'services') renderServicesMatrix();
+    else renderQuiz();
+  }
+
+  function ui(vi, en) {
+    if (!isBilingualTopic()) return vi;
+    if (langMode === 'en') return en;
+    if (langMode === 'vi') return vi;
+    return `${vi} / ${en}`;
+  }
+
+  function uiShort(vi, en) {
+    if (!isBilingualTopic()) return vi;
+    if (langMode === 'en') return en;
+    return vi;
+  }
+
+  function renderBiText(vi, en, inline = false) {
+    const hasEn = isBilingualTopic() && en && String(en).trim();
+    if (!hasEn || langMode === 'vi') return escapeHtml(vi || '');
+    if (langMode === 'en') return escapeHtml(en);
+    if (inline) {
+      return `${escapeHtml(vi || '')}<span class="bi-en-inline"><span class="bi-badge">EN</span>${escapeHtml(en)}</span>`;
+    }
+    return `<div>${escapeHtml(vi || '')}</div><div class="bi-en-block"><span class="bi-badge">EN</span>${escapeHtml(en)}</div>`;
+  }
+
+  function renderBiMd(vi, en, inline = false) {
+    const hasEn = isBilingualTopic() && en && String(en).trim();
+    if (!hasEn || langMode === 'vi') return renderInlineMarkdown(vi || '');
+    if (langMode === 'en') return renderInlineMarkdown(en);
+    if (inline) {
+      return `${renderInlineMarkdown(vi || '')}<span class="bi-en-inline"><span class="bi-badge">EN</span>${renderInlineMarkdown(en)}</span>`;
+    }
+    return `<div>${renderInlineMarkdown(vi || '')}</div><div class="bi-en-block"><span class="bi-badge">EN</span>${renderInlineMarkdown(en)}</div>`;
+  }
+
+  function renderBiObj(obj, inline = false) {
+    if (!obj) return '';
+    if (typeof obj === 'string') return renderInlineMarkdown(obj);
+    return renderBiMd(obj.vi || '', obj.en || '', inline);
+  }
+
+  function renderLangSwitcher() {
+    const mount = document.getElementById('topic-lang-switcher');
+    if (!mount) return;
+    if (!isBilingualTopic()) {
+      mount.style.display = 'none';
+      return;
+    }
+    mount.style.display = 'inline-flex';
+    mount.innerHTML = `
+      <button class="lang-btn ${langMode === 'both' ? 'active' : ''}" type="button" data-lang-mode="both" title="Song ngữ Tiếng Việt + Tiếng Anh">VI+EN</button>
+      <button class="lang-btn ${langMode === 'vi' ? 'active' : ''}" type="button" data-lang-mode="vi" title="Chỉ Tiếng Việt">VI</button>
+      <button class="lang-btn ${langMode === 'en' ? 'active' : ''}" type="button" data-lang-mode="en" title="English Only">EN</button>
+    `;
+    mount.querySelectorAll('[data-lang-mode]').forEach(btn => {
+      btn.addEventListener('click', () => setLangMode(btn.getAttribute('data-lang-mode')));
+    });
+  }
 
   function getTopicIdFromUrl() {
     const params = new URLSearchParams(window.location.search);
@@ -62,7 +160,26 @@
   }
 
   function isExamMode() {
-    return quizMode === 'exam20' || quizMode === 'exam40';
+    return quizMode === 'exam20' || quizMode === 'exam40' || quizMode === 'exam65';
+  }
+
+  function updateTabLabels() {
+    const theoryLbl = document.getElementById('tab-theory-label');
+    const servicesLbl = document.getElementById('tab-services-label');
+    const quizLbl = document.getElementById('tab-quiz-label');
+    if (theoryLbl) theoryLbl.textContent = isBilingualTopic() && langMode === 'en' ? '📖 Theory & Diagrams' : '📖 Lí thuyết & Sơ đồ';
+    if (servicesLbl) servicesLbl.textContent = isBilingualTopic() && langMode === 'en' ? '🗂️ AWS In-Scope Services' : '🗂️ Danh mục AWS In-Scope';
+    if (quizLbl) quizLbl.textContent = isBilingualTopic() && langMode === 'en' ? '✍️ Practice Quiz' : '✍️ Luyện tập trắc nghiệm';
+
+    const servicesBtn = document.getElementById('tab-services-btn');
+    const servicesCount = document.getElementById('tab-services-count');
+    if (servicesBtn) {
+      const hasServices = Array.isArray(topicData && topicData.serviceCatalog) && topicData.serviceCatalog.length > 0;
+      servicesBtn.style.display = hasServices ? '' : 'none';
+      if (hasServices && servicesCount) {
+        servicesCount.textContent = `${topicData.serviceCatalog.length} ${isBilingualTopic() && langMode === 'en' ? 'services' : 'dịch vụ'}`;
+      }
+    }
   }
 
   function updateHeaderStats() {
@@ -70,31 +187,38 @@
     const totalQ = topicData.questions.length;
     const totalSec = topicData.theory.length;
     const stats = window.LearnStorage.getTopicStats(topicData.id, totalQ);
+    const isEn = isBilingualTopic() && langMode === 'en';
 
     const mount = document.getElementById('topic-properties');
     if (mount) {
       mount.innerHTML = `
         <div class="prop-item">
-          <span class="prop-label">Lí thuyết:</span>
-          <span class="prop-value">${stats.readCount}/${totalSec} chương đã học</span>
+          <span class="prop-label">${isEn ? 'Theory:' : 'Lí thuyết:'}</span>
+          <span class="prop-value">${stats.readCount}/${totalSec} ${isEn ? 'chapters read' : 'chương đã học'}</span>
+        </div>
+        ${Array.isArray(topicData.serviceCatalog) && topicData.serviceCatalog.length ? `
+          <div class="prop-item">
+            <span class="prop-label">AWS In-Scope:</span>
+            <span class="prop-value">${topicData.serviceCatalog.length} ${isEn ? 'services' : 'dịch vụ'}</span>
+          </div>
+        ` : ''}
+        <div class="prop-item">
+          <span class="prop-label">${isEn ? 'Quiz:' : 'Trắc nghiệm:'}</span>
+          <span class="prop-value">${stats.answered}/${totalQ} ${isEn ? 'answered' : 'câu đã làm'}</span>
         </div>
         <div class="prop-item">
-          <span class="prop-label">Trắc nghiệm:</span>
-          <span class="prop-value">${stats.answered}/${totalQ} câu đã làm</span>
+          <span class="prop-label">${isEn ? 'Accuracy:' : 'Chính xác:'}</span>
+          <span class="prop-value" style="color:var(--green);">${stats.correct} ${isEn ? 'correct' : 'đúng'} (${stats.accuracy}%)</span>
         </div>
         <div class="prop-item">
-          <span class="prop-label">Chính xác:</span>
-          <span class="prop-value" style="color:var(--green);">${stats.correct} đúng (${stats.accuracy}%)</span>
-        </div>
-        <div class="prop-item">
-          <span class="prop-label">Đánh dấu:</span>
-          <span class="prop-value">${stats.bookmarkCount} câu</span>
+          <span class="prop-label">${isEn ? 'Bookmarked:' : 'Đánh dấu:'}</span>
+          <span class="prop-value">${stats.bookmarkCount} ${isEn ? 'items' : 'câu'}</span>
         </div>
       `;
     }
 
     const tabQuizBadge = document.getElementById('tab-quiz-count');
-    if (tabQuizBadge) tabQuizBadge.textContent = `${totalQ} câu`;
+    if (tabQuizBadge) tabQuizBadge.textContent = `${totalQ} ${isEn ? 'Qs' : 'câu'}`;
 
     const tabTheoryBadge = document.getElementById('tab-theory-count');
     if (tabTheoryBadge) tabTheoryBadge.textContent = `${stats.readCount}/${totalSec}`;
@@ -103,25 +227,64 @@
   }
 
   function renderTopicHeader() {
-    const bcCurrent = document.getElementById('breadcrumb-current');
-    if (bcCurrent) bcCurrent.textContent = topicData.shortTitle || topicData.title;
+    const isEn = isBilingualTopic() && langMode === 'en';
+    const displayTitle = isEn && topicData.titleEn ? topicData.titleEn : topicData.title;
+    const displayShort = isEn && topicData.shortTitleEn ? topicData.shortTitleEn : (topicData.shortTitle || topicData.title);
 
-    document.title = `${topicData.title} | DevOps Learn — MinhNG`;
+    const bcCurrent = document.getElementById('breadcrumb-current');
+    if (bcCurrent) bcCurrent.textContent = displayShort;
+
+    document.title = `${displayTitle} | DevOps Learn — MinhNG`;
 
     const hero = document.getElementById('topic-hero');
     if (hero) {
       const accent = topicMeta ? topicMeta.accent : 'blue';
+      const hasServices = Array.isArray(topicData.serviceCatalog) && topicData.serviceCatalog.length > 0;
+      const refsHtml = Array.isArray(topicData.references) && topicData.references.length
+        ? `
+          <div class="hero-refs-row">
+            ${topicData.references.map(r => `
+              <a class="ref-link-pill" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">
+                <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.7rem;"></i>
+                <span>${escapeHtml(r.label)}</span>
+              </a>
+            `).join('')}
+          </div>
+        `
+        : '';
+
+      const langBannerHtml = isBilingualTopic()
+        ? `
+          <div class="hero-lang-bar">
+            <span>🌐 <strong>${isEn ? 'Bilingual Mode (EN · VI):' : 'Chế độ Song ngữ (VI · EN):'}</strong> ${isEn ? 'Switch between Bilingual, Vietnamese, or English for theory, services matrix, and all 500 SAA-C03 questions.' : 'Chuyển đổi linh hoạt giữa Song ngữ, Tiếng Việt hoặc Tiếng Anh cho lí thuyết, danh mục dịch vụ và toàn bộ 500 câu hỏi.'}</span>
+            <div class="lang-switcher" role="group" aria-label="Hero language switcher">
+              <button class="lang-btn ${langMode === 'both' ? 'active' : ''}" type="button" data-hero-lang="both">Song ngữ (VI+EN)</button>
+              <button class="lang-btn ${langMode === 'vi' ? 'active' : ''}" type="button" data-hero-lang="vi">Tiếng Việt</button>
+              <button class="lang-btn ${langMode === 'en' ? 'active' : ''}" type="button" data-hero-lang="en">English</button>
+            </div>
+          </div>
+        `
+        : '';
+
       hero.innerHTML = `
         <div class="page-emoji-row">
           <span class="page-emoji">${topicData.icon || '📘'}</span>
           <span class="notion-tag ${accent}">${escapeHtml(topicData.category)}</span>
-          <span class="notion-tag">${topicData.theory.length} chương lí thuyết</span>
-          <span class="notion-tag green">${topicData.questions.length} câu trắc nghiệm</span>
+          <span class="notion-tag">${topicData.theory.length} ${isEn ? 'theory chapters' : 'chương lí thuyết'}</span>
+          ${hasServices ? `<span class="notion-tag purple">${topicData.serviceCatalog.length} AWS In-Scope Services</span>` : ''}
+          <span class="notion-tag green">${topicData.questions.length} ${isEn ? 'quiz questions' : 'câu trắc nghiệm'}</span>
+          ${isBilingualTopic() ? `<span class="notion-tag blue">VI · EN Bilingual</span>` : ''}
         </div>
-        <h1 class="page-title">${escapeHtml(topicData.title)}</h1>
-        <p class="page-subtitle">${escapeHtml(topicData.description)}</p>
+        <h1 class="page-title">${escapeHtml(displayTitle)}</h1>
+        <div class="page-subtitle">${renderBiText(topicData.description, topicData.descriptionEn, false)}</div>
+        ${refsHtml}
+        ${langBannerHtml}
         <div class="notion-properties" id="topic-properties"></div>
       `;
+
+      hero.querySelectorAll('[data-hero-lang]').forEach(btn => {
+        btn.addEventListener('click', () => setLangMode(btn.getAttribute('data-hero-lang')));
+      });
     }
     updateHeaderStats();
   }
@@ -131,6 +294,7 @@
      ========================================================= */
   function buildConceptDiagramHtml(diagram) {
     if (!diagram || !Array.isArray(diagram.nodes) || !diagram.nodes.length) return '';
+    const isEn = isBilingualTopic() && langMode === 'en';
 
     const nodes = diagram.nodes;
     const edges = diagram.edges || [];
@@ -140,7 +304,6 @@
       selectedConceptNodeId = nodes[0].id;
     }
 
-    // 4-column x 2-row crisp grid math
     const BOX_W = 184;
     const BOX_H = 72;
     const COL_STEP = 228;
@@ -159,7 +322,6 @@
       return { x, y, w: BOX_W, h: BOX_H, cx: x + BOX_W / 2, cy: y + BOX_H / 2, row, col };
     }
 
-    // Determine active edges & neighbor nodes for selectedConceptNodeId
     const connectedNodeIds = new Set([selectedConceptNodeId]);
     const activeEdgeIndices = new Set();
     edges.forEach((e, idx) => {
@@ -193,7 +355,6 @@
           lx = (x1 + x2) / 2;
           ly = y - 14;
         } else {
-          // Curve gracefully outside the row
           const x1 = ra.cx;
           const x2 = rb.cx;
           const yEdge = ra.row === 0 ? ra.y : ra.y + ra.h;
@@ -236,19 +397,20 @@
       const isDimmed = !connectedNodeIds.has(n.id);
       const accent = n.accent || 'blue';
       const cls = ['concept-node-group', isSelected ? 'selected' : '', isDimmed ? 'dimmed' : ''].filter(Boolean).join(' ');
+      const nLabel = (isEn && n.labelEn) ? n.labelEn : n.label;
+      const nSub = (isEn && n.subEn) ? n.subEn : (n.sub || '');
 
       return `
-        <g class="${cls}" data-concept-node="${escapeHtml(n.id)}" tabindex="0" role="button" aria-label="${escapeHtml(n.label)}">
+        <g class="${cls}" data-concept-node="${escapeHtml(n.id)}" tabindex="0" role="button" aria-label="${escapeHtml(nLabel)}">
           <rect class="concept-node-box" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="10" />
           <rect class="concept-node-accent-${escapeHtml(accent)}" x="${r.x}" y="${r.y}" width="${r.w}" height="4" rx="2" />
           <text x="${r.x + 12}" y="${r.y + 34}" style="font-size:17px;">${n.icon || '🔹'}</text>
-          <text class="concept-node-title" x="${r.x + 36}" y="${r.y + 33}">${escapeHtml(n.label)}</text>
-          <text class="concept-node-sub" x="${r.x + 12}" y="${r.y + 55}">${escapeHtml(n.sub || '')}</text>
+          <text class="concept-node-title" x="${r.x + 36}" y="${r.y + 33}">${escapeHtml(nLabel)}</text>
+          <text class="concept-node-sub" x="${r.x + 12}" y="${r.y + 55}">${escapeHtml(nSub)}</text>
         </g>
       `;
     }).join('');
 
-    // Selected node relationship inspector
     const sel = nodeMap[selectedConceptNodeId];
     const targetSec = (topicData.theory || []).find(s => s.id === sel.sectionId);
     const incoming = edges.filter(e => e.to === sel.id && nodeMap[e.from]);
@@ -257,25 +419,27 @@
     const relChips = [
       ...incoming.map(e => `
         <button class="concept-rel-chip" type="button" data-concept-node="${escapeHtml(e.from)}">
-          <span>← Từ ${nodeMap[e.from].icon || ''} <strong>${escapeHtml(nodeMap[e.from].label)}</strong></span>
+          <span>← ${isEn ? 'From' : 'Từ'} ${nodeMap[e.from].icon || ''} <strong>${escapeHtml((isEn && nodeMap[e.from].labelEn) ? nodeMap[e.from].labelEn : nodeMap[e.from].label)}</strong></span>
           ${e.label ? `<span style="color:var(--text-muted);">(${escapeHtml(e.label)})</span>` : ''}
         </button>
       `),
       ...outgoing.map(e => `
         <button class="concept-rel-chip" type="button" data-concept-node="${escapeHtml(e.to)}">
-          <span>→ Tới ${nodeMap[e.to].icon || ''} <strong>${escapeHtml(nodeMap[e.to].label)}</strong></span>
+          <span>→ ${isEn ? 'To' : 'Tới'} ${nodeMap[e.to].icon || ''} <strong>${escapeHtml((isEn && nodeMap[e.to].labelEn) ? nodeMap[e.to].labelEn : nodeMap[e.to].label)}</strong></span>
           ${e.label ? `<span style="color:var(--text-muted);">(${escapeHtml(e.label)})</span>` : ''}
         </button>
       `)
     ].join('');
 
+    const targetTitle = targetSec ? ((isEn && targetSec.titleEn) ? targetSec.titleEn : targetSec.title) : '';
+
     return `
       <div class="overview-card" id="overview-diagram">
         <div class="overview-card-header">
-          <h2 class="overview-card-title">🔗 ${escapeHtml(diagram.title || 'Sơ đồ liên kết kiến thức')}</h2>
-          <span class="notion-tag blue">Click vào khối để xem mối quan hệ</span>
+          <h2 class="overview-card-title">🔗 ${renderBiText(diagram.title || 'Sơ đồ liên kết kiến thức', diagram.titleEn || 'Architecture & Concept Diagram', true)}</h2>
+          <span class="notion-tag blue">${isEn ? 'Click a node to inspect relationships' : 'Click vào khối để xem mối quan hệ'}</span>
         </div>
-        ${diagram.subtitle ? `<p class="overview-card-sub">${escapeHtml(diagram.subtitle)}</p>` : ''}
+        ${diagram.subtitle ? `<p class="overview-card-sub">${renderBiText(diagram.subtitle, diagram.subtitleEn, false)}</p>` : ''}
 
         <div class="concept-svg-wrap">
           <svg class="concept-svg" viewBox="0 0 920 ${svgHeight}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(diagram.title || 'Concept Diagram')}">
@@ -296,15 +460,15 @@
           <div style="flex:1;min-width:260px;">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
               <span style="font-size:1.25rem;">${sel.icon || '🔹'}</span>
-              <strong style="font-size:0.98rem;">${escapeHtml(sel.label)}</strong>
-              ${sel.sub ? `<span class="notion-tag">${escapeHtml(sel.sub)}</span>` : ''}
+              <strong style="font-size:0.98rem;">${escapeHtml((isEn && sel.labelEn) ? sel.labelEn : sel.label)}</strong>
+              ${sel.sub ? `<span class="notion-tag">${escapeHtml((isEn && sel.subEn) ? sel.subEn : sel.sub)}</span>` : ''}
             </div>
-            <p style="font-size:0.89rem;color:var(--text-secondary);line-height:1.65;">${renderInlineMarkdown(sel.relation || '')}</p>
+            <div style="font-size:0.89rem;color:var(--text-secondary);line-height:1.65;">${renderBiMd(sel.relation || '', sel.relationEn || '', false)}</div>
             ${relChips ? `<div class="concept-relations-chips">${relChips}</div>` : ''}
           </div>
           ${targetSec ? `
             <button class="pill-btn primary" type="button" data-jump-section="${escapeHtml(targetSec.id)}" style="flex-shrink:0;">
-              📖 Đọc ${escapeHtml(targetSec.title.length > 34 ? targetSec.title.slice(0, 33) + '…' : targetSec.title)} ↓
+              📖 ${isEn ? 'Read' : 'Đọc'} ${escapeHtml(targetTitle.length > 34 ? targetTitle.slice(0, 33) + '…' : targetTitle)} ↓
             </button>
           ` : ''}
         </div>
@@ -312,17 +476,26 @@
     `;
   }
 
+  function renderBiList(viArr, enArr) {
+    const list = viArr || [];
+    const enList = enArr || [];
+    return list.map((item, idx) => `<li>${renderBiMd(item, enList[idx], false)}</li>`).join('');
+  }
+
   function buildOverviewHtml(overview) {
     if (!overview) return '';
+    const isEn = isBilingualTopic() && langMode === 'en';
 
-    const introParagraphs = normalizeParagraphs(overview.intro)
-      .map(p => `<p class="theory-paragraph">${renderInlineMarkdown(p)}</p>`)
+    const introVi = normalizeParagraphs(overview.intro);
+    const introEn = normalizeParagraphs(overview.introEn);
+    const introParagraphs = introVi
+      .map((p, idx) => `<div class="theory-paragraph">${renderBiMd(p, introEn[idx], false)}</div>`)
       .join('');
 
     const introCard = introParagraphs ? `
       <div class="overview-card" id="overview-intro">
         <div class="overview-card-header">
-          <h2 class="overview-card-title">📌 Giới thiệu tổng quan về ${escapeHtml(topicData.shortTitle)}</h2>
+          <h2 class="overview-card-title">📌 ${isEn ? `Overview of ${escapeHtml(topicData.shortTitleEn || topicData.shortTitle)}` : `Giới thiệu tổng quan về ${escapeHtml(topicData.shortTitle)}`}</h2>
           <span class="notion-tag">Overview</span>
         </div>
         ${introParagraphs}
@@ -336,32 +509,32 @@
     const useCasesCard = hasUseCases ? `
       <div class="overview-card" id="overview-usecases">
         <div class="overview-card-header">
-          <h2 class="overview-card-title">🎯 Khi nào áp dụng ${escapeHtml(topicData.shortTitle)}?</h2>
+          <h2 class="overview-card-title">🎯 ${isEn ? `When to use ${escapeHtml(topicData.shortTitleEn || topicData.shortTitle)}?` : `Khi nào áp dụng ${escapeHtml(topicData.shortTitle)}?`}</h2>
           <span class="notion-tag green">Use Cases &amp; Trade-offs</span>
         </div>
         <div class="usecases-grid">
           ${uc.whenToUse && uc.whenToUse.length ? `
             <div class="usecase-box do">
-              <div class="usecase-box-title">✅ Khi NÊN áp dụng</div>
+              <div class="usecase-box-title">✅ ${isEn ? 'When TO Use' : 'Khi NÊN áp dụng'}</div>
               <ul class="usecase-list">
-                ${uc.whenToUse.map(item => `<li>${renderInlineMarkdown(item)}</li>`).join('')}
+                ${renderBiList(uc.whenToUse, uc.whenToUseEn)}
               </ul>
             </div>
           ` : ''}
           ${uc.whenNotToUse && uc.whenNotToUse.length ? `
             <div class="usecase-box dont">
-              <div class="usecase-box-title">⚠️ Khi KHÔNG nên áp dụng / Cân nhắc thay thế</div>
+              <div class="usecase-box-title">⚠️ ${isEn ? 'When NOT to Use / Alternatives' : 'Khi KHÔNG nên áp dụng / Cân nhắc thay thế'}</div>
               <ul class="usecase-list">
-                ${uc.whenNotToUse.map(item => `<li>${renderInlineMarkdown(item)}</li>`).join('')}
+                ${renderBiList(uc.whenNotToUse, uc.whenNotToUseEn)}
               </ul>
             </div>
           ` : ''}
         </div>
         ${uc.realWorldScenarios && uc.realWorldScenarios.length ? `
           <div class="usecase-box scenarios">
-            <div class="usecase-box-title">🌍 Kịch bản áp dụng Production thực tế</div>
+            <div class="usecase-box-title">🌍 ${isEn ? 'Real-World Production Scenarios' : 'Kịch bản áp dụng Production thực tế'}</div>
             <ul class="usecase-list">
-              ${uc.realWorldScenarios.map(item => `<li>${renderInlineMarkdown(item)}</li>`).join('')}
+              ${renderBiList(uc.realWorldScenarios, uc.realWorldScenariosEn)}
             </ul>
           </div>
         ` : ''}
@@ -373,31 +546,31 @@
     const aspectsCard = hasAspects ? `
       <div class="overview-card" id="overview-production">
         <div class="overview-card-header">
-          <h2 class="overview-card-title">⚙️ Hiệu năng, Bảo mật &amp; Vận hành Production</h2>
+          <h2 class="overview-card-title">⚙️ ${isEn ? 'Performance, Security & Production Reliability' : 'Hiệu năng, Bảo mật & Vận hành Production'}</h2>
           <span class="notion-tag red">Production Engineering</span>
         </div>
         <div class="aspects-grid">
           ${pa.performance && pa.performance.length ? `
             <div class="aspect-card perf">
-              <div class="aspect-card-title">⚡ Hiệu năng (Performance)</div>
+              <div class="aspect-card-title">⚡ ${isEn ? 'Performance' : 'Hiệu năng (Performance)'}</div>
               <ul class="usecase-list">
-                ${pa.performance.map(item => `<li>${renderInlineMarkdown(item)}</li>`).join('')}
+                ${renderBiList(pa.performance, pa.performanceEn)}
               </ul>
             </div>
           ` : ''}
           ${pa.security && pa.security.length ? `
             <div class="aspect-card sec">
-              <div class="aspect-card-title">🔒 Bảo mật (Security)</div>
+              <div class="aspect-card-title">🔒 ${isEn ? 'Security' : 'Bảo mật (Security)'}</div>
               <ul class="usecase-list">
-                ${pa.security.map(item => `<li>${renderInlineMarkdown(item)}</li>`).join('')}
+                ${renderBiList(pa.security, pa.securityEn)}
               </ul>
             </div>
           ` : ''}
           ${pa.reliability && pa.reliability.length ? `
             <div class="aspect-card rel">
-              <div class="aspect-card-title">🛡️ Vận hành &amp; Độ tin cậy</div>
+              <div class="aspect-card-title">🛡️ ${isEn ? 'Reliability & Operations' : 'Vận hành & Độ tin cậy'}</div>
               <ul class="usecase-list">
-                ${pa.reliability.map(item => `<li>${renderInlineMarkdown(item)}</li>`).join('')}
+                ${renderBiList(pa.reliability, pa.reliabilityEn)}
               </ul>
             </div>
           ` : ''}
@@ -414,6 +587,7 @@
   function renderTheory() {
     const mount = document.getElementById('theory-tab-content');
     if (!mount || !topicData) return;
+    const isEn = isBilingualTopic() && langMode === 'en';
 
     const progress = window.LearnStorage.getTopicProgress(topicData.id);
     const readSet = new Set(progress.readSections || []);
@@ -423,30 +597,33 @@
       if (theoryOnlyUnread && readSet.has(sec.id)) return false;
       if (!term) return true;
       const hay = [
-        sec.title,
-        sec.summary,
+        sec.title, sec.titleEn || '',
+        sec.summary, sec.summaryEn || '',
         ...normalizeParagraphs(sec.content),
+        ...normalizeParagraphs(sec.contentEn),
         ...(sec.keyPoints || []),
+        ...(sec.keyPointsEn || []),
         sec.code ? sec.code.snippet : '',
-        sec.callout ? sec.callout.text : ''
+        sec.callout ? (sec.callout.text + ' ' + (sec.callout.textEn || '')) : ''
       ].join(' ').toLowerCase();
       return hay.includes(term);
     });
 
     const overviewTocItems = topicData.overview ? `
-      <li><a class="toc-link" href="#overview-intro"><span>📌 Giới thiệu tổng quan</span></a></li>
-      <li><a class="toc-link" href="#overview-diagram"><span>🔗 Sơ đồ liên kết kiến thức</span></a></li>
-      <li><a class="toc-link" href="#overview-usecases"><span>🎯 Khi nào áp dụng?</span></a></li>
-      <li><a class="toc-link" href="#overview-production"><span>⚙️ Hiệu năng &amp; Bảo mật</span></a></li>
+      <li><a class="toc-link" href="#overview-intro"><span>📌 ${isEn ? 'Overview' : 'Giới thiệu tổng quan'}</span></a></li>
+      <li><a class="toc-link" href="#overview-diagram"><span>🔗 ${isEn ? 'Architecture Diagram' : 'Sơ đồ liên kết kiến thức'}</span></a></li>
+      <li><a class="toc-link" href="#overview-usecases"><span>🎯 ${isEn ? 'When to Use?' : 'Khi nào áp dụng?'}</span></a></li>
+      <li><a class="toc-link" href="#overview-production"><span>⚙️ ${isEn ? 'Perf & Security' : 'Hiệu năng & Bảo mật'}</span></a></li>
       <li style="border-bottom:1px solid var(--border);margin:6px 0;"></li>
     ` : '';
 
     const tocItems = topicData.theory.map(sec => {
       const learned = readSet.has(sec.id);
+      const tLabel = (isEn && sec.titleEn) ? sec.titleEn : sec.title;
       return `
         <li>
           <a class="toc-link" href="#${escapeHtml(sec.id)}">
-            <span>${escapeHtml(sec.title)}</span>
+            <span>${escapeHtml(tLabel)}</span>
             ${learned ? '<i class="fa-solid fa-check toc-check"></i>' : ''}
           </a>
         </li>
@@ -457,34 +634,44 @@
       ? filtered.map(sec => {
           const learned = readSet.has(sec.id);
 
-          const paragraphs = normalizeParagraphs(sec.content)
-            .map(p => `<p class="theory-paragraph">${renderInlineMarkdown(p)}</p>`)
+          const viParas = normalizeParagraphs(sec.content);
+          const enParas = normalizeParagraphs(sec.contentEn);
+          const paragraphs = viParas
+            .map((p, idx) => `<div class="theory-paragraph">${renderBiMd(p, enParas[idx], false)}</div>`)
             .join('');
 
           const keyPoints = (sec.keyPoints && sec.keyPoints.length)
-            ? `<ul class="theory-keypoints">${sec.keyPoints.map(k => `<li>${renderInlineMarkdown(k)}</li>`).join('')}</ul>`
+            ? `<ul class="theory-keypoints">${sec.keyPoints.map((k, idx) => `<li>${renderBiMd(k, (sec.keyPointsEn || [])[idx], false)}</li>`).join('')}</ul>`
             : '';
 
-          const tableHtml = sec.table && sec.table.headers
-            ? `
+          let tableHtml = '';
+          if (sec.table && sec.table.headers) {
+            const hEn = sec.table.headersEn || [];
+            const rEn = sec.table.rowsEn || [];
+            tableHtml = `
               <div class="notion-table-wrap">
                 <table class="notion-table">
                   <thead>
-                    <tr>${sec.table.headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr>
+                    <tr>${sec.table.headers.map((h, ci) => `<th>${renderBiText(h, hEn[ci], true)}</th>`).join('')}</tr>
                   </thead>
                   <tbody>
-                    ${(sec.table.rows || []).map(row => `<tr>${row.map(cell => `<td>${renderInlineMarkdown(cell)}</td>`).join('')}</tr>`).join('')}
+                    ${(sec.table.rows || []).map((row, ri) => `
+                      <tr>${row.map((cell, ci) => `<td>${renderBiMd(cell, (rEn[ri] || [])[ci], true)}</td>`).join('')}</tr>
+                    `).join('')}
                   </tbody>
                 </table>
               </div>
-            `
-            : '';
+            `;
+          }
 
+          const codeTitle = sec.code
+            ? (isEn && sec.code.titleEn ? sec.code.titleEn : sec.code.title)
+            : '';
           const codeHtml = sec.code && sec.code.snippet
             ? `
               <div class="code-block">
                 <div class="code-block-header">
-                  <span><span class="code-lang">${escapeHtml(sec.code.lang || 'code')}</span> ${sec.code.title ? '· ' + escapeHtml(sec.code.title) : ''}</span>
+                  <span><span class="code-lang">${escapeHtml(sec.code.lang || 'code')}</span> ${codeTitle ? '· ' + escapeHtml(codeTitle) : ''}</span>
                   <button class="copy-code-btn" type="button" data-copy-code="${escapeHtml(sec.id)}">
                     <i class="fa-regular fa-copy"></i> Copy
                   </button>
@@ -503,8 +690,8 @@
               <div class="notion-callout ${escapeHtml(sec.callout.type || 'info')}">
                 <div class="callout-icon">${calloutIcon}</div>
                 <div>
-                  ${sec.callout.title ? `<div class="callout-title">${escapeHtml(sec.callout.title)}</div>` : ''}
-                  <div>${renderInlineMarkdown(sec.callout.text)}</div>
+                  ${sec.callout.title ? `<div class="callout-title">${renderBiText(sec.callout.title, sec.callout.titleEn, true)}</div>` : ''}
+                  <div>${renderBiMd(sec.callout.text, sec.callout.textEn, false)}</div>
                 </div>
               </div>
             `
@@ -513,13 +700,13 @@
           return `
             <article class="theory-section-card ${learned ? 'learned' : ''}" id="${escapeHtml(sec.id)}">
               <div class="theory-sec-header">
-                <h2 class="theory-sec-title">${escapeHtml(sec.title)}</h2>
+                <h2 class="theory-sec-title">${renderBiText(sec.title, sec.titleEn, true)}</h2>
                 <button class="learned-toggle ${learned ? 'checked' : ''}" type="button" data-toggle-learned="${escapeHtml(sec.id)}">
                   <i class="fa-solid ${learned ? 'fa-circle-check' : 'fa-regular fa-circle'}"></i>
-                  <span>${learned ? 'Đã học' : 'Đánh dấu đã học'}</span>
+                  <span>${learned ? (isEn ? 'Completed' : 'Đã học') : (isEn ? 'Mark read' : 'Đánh dấu đã học')}</span>
                 </button>
               </div>
-              ${sec.summary ? `<p class="theory-sec-summary">${escapeHtml(sec.summary)}</p>` : ''}
+              ${sec.summary ? `<div class="theory-sec-summary">${renderBiText(sec.summary, sec.summaryEn, false)}</div>` : ''}
               ${paragraphs}
               ${keyPoints}
               ${tableHtml}
@@ -528,22 +715,28 @@
             </article>
           `;
         }).join('')
-      : `<div class="empty-state">Không có chương lí thuyết nào khớp với bộ lọc hiện tại.</div>`;
+      : `<div class="empty-state">${isEn ? 'No theory chapters match the current filter.' : 'Không có chương lí thuyết nào khớp với bộ lọc hiện tại.'}</div>`;
 
     const showOverview = !term && !theoryOnlyUnread && topicData.overview;
+    const hasServices = Array.isArray(topicData.serviceCatalog) && topicData.serviceCatalog.length > 0;
 
     mount.innerHTML = `
       <div class="theory-controls">
         <div class="search-input-wrap">
           <i class="fa-solid fa-magnifying-glass"></i>
-          <input type="text" class="notion-input" id="theory-search-input" value="${escapeHtml(theorySearch)}" placeholder="Tìm trong lí thuyết ${escapeHtml(topicData.shortTitle)}...">
+          <input type="text" class="notion-input" id="theory-search-input" value="${escapeHtml(theorySearch)}" placeholder="${isEn ? `Search ${escapeHtml(topicData.shortTitleEn || topicData.shortTitle)} theory...` : `Tìm trong lí thuyết ${escapeHtml(topicData.shortTitle)}...`}">
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="pill-btn ${theoryOnlyUnread ? 'primary' : ''}" type="button" id="toggle-unread-btn">
-            <i class="fa-regular fa-eye"></i> Chỉ hiện chưa học
+            <i class="fa-regular fa-eye"></i> ${isEn ? 'Unread only' : 'Chỉ hiện chưa học'}
           </button>
+          ${hasServices ? `
+            <button class="pill-btn" type="button" id="jump-to-services-top">
+              🗂️ ${topicData.serviceCatalog.length} AWS Services →
+            </button>
+          ` : ''}
           <button class="pill-btn primary" type="button" id="jump-to-quiz-top">
-            ✍️ Luyện tập ${topicData.questions.length} câu →
+            ✍️ ${isEn ? `Practice ${topicData.questions.length} Qs` : `Luyện tập ${topicData.questions.length} câu`} →
           </button>
         </div>
       </div>
@@ -551,28 +744,27 @@
       <div class="theory-layout">
         <div>
           ${showOverview ? buildOverviewHtml(topicData.overview) : ''}
-          ${showOverview ? `<h2 class="section-heading" style="margin:6px 0 16px;">📚 Chi tiết ${topicData.theory.length} chương lí thuyết</h2>` : ''}
+          ${showOverview ? `<h2 class="section-heading" style="margin:6px 0 16px;">📚 ${isEn ? `Detailed ${topicData.theory.length} Theory Chapters` : `Chi tiết ${topicData.theory.length} chương lí thuyết`}</h2>` : ''}
           ${sectionsHtml}
           <div class="notion-callout tip" style="justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:24px;">
             <div style="display:flex;gap:12px;align-items:center;">
               <span class="callout-icon">🎯</span>
               <div>
-                <div class="callout-title">Sẵn sàng kiểm tra kiến thức ${escapeHtml(topicData.shortTitle)}?</div>
-                <div>Chuyển sang bộ ${topicData.questions.length} câu hỏi trắc nghiệm có giải thích chi tiết từng câu.</div>
+                <div class="callout-title">${isEn ? `Ready to test your ${escapeHtml(topicData.shortTitleEn || topicData.shortTitle)} mastery?` : `Sẵn sàng kiểm tra kiến thức ${escapeHtml(topicData.shortTitle)}?`}</div>
+                <div>${isEn ? `Switch to the ${topicData.questions.length}-question bank with detailed bilingual explanations.` : `Chuyển sang bộ ${topicData.questions.length} câu hỏi trắc nghiệm có giải thích chi tiết từng câu.`}</div>
               </div>
             </div>
-            <button class="pill-btn primary" type="button" id="jump-to-quiz-bottom">Bắt đầu làm trắc nghiệm →</button>
+            <button class="pill-btn primary" type="button" id="jump-to-quiz-bottom">${isEn ? 'Start Quiz →' : 'Bắt đầu làm trắc nghiệm →'}</button>
           </div>
         </div>
 
         <aside class="toc-panel" aria-label="Mục lục lí thuyết">
-          <div class="toc-title">Mục lục (${readSet.size}/${topicData.theory.length})</div>
+          <div class="toc-title">${isEn ? 'Contents' : 'Mục lục'} (${readSet.size}/${topicData.theory.length})</div>
           <ul class="toc-list">${overviewTocItems}${tocItems}</ul>
         </aside>
       </div>
     `;
 
-    // Bind Concept Diagram interactive events
     mount.querySelectorAll('[data-concept-node]').forEach(el => {
       const nodeId = el.getAttribute('data-concept-node');
       const activate = () => {
@@ -599,7 +791,6 @@
 
     bindJumpSectionButtons(mount);
 
-    // Search & filter controls
     const searchInput = document.getElementById('theory-search-input');
     if (searchInput) {
       searchInput.addEventListener('input', e => {
@@ -621,6 +812,9 @@
         renderTheory();
       });
     }
+
+    const jumpServicesTop = document.getElementById('jump-to-services-top');
+    if (jumpServicesTop) jumpServicesTop.addEventListener('click', () => switchTab('services'));
 
     ['jump-to-quiz-top', 'jump-to-quiz-bottom'].forEach(id => {
       const btn = document.getElementById(id);
@@ -694,7 +888,234 @@
   }
 
   /* =========================================================
-     Tab 2: 200-Question Interactive Quiz Engine
+     Tab 2 (Optional): AWS SAA-C03 In-Scope Services Matrix
+     ========================================================= */
+  function getScopePillClass(scope) {
+    const s = String(scope || '').toLowerCase();
+    if (s.includes('global')) return 'scope-pill-global';
+    if (s.includes('regional')) return 'scope-pill-regional';
+    if (s.includes('az')) return 'scope-pill-az';
+    if (s.includes('edge')) return 'scope-pill-edge';
+    return 'scope-pill-hybrid';
+  }
+
+  function renderServicesMatrix() {
+    const mount = document.getElementById('services-tab-content');
+    if (!mount || !topicData || !Array.isArray(topicData.serviceCatalog)) return;
+    const isEn = isBilingualTopic() && langMode === 'en';
+    const catalog = topicData.serviceCatalog;
+
+    if (expandedServiceIds.size === 0 && !servicesExpandAll) {
+      catalog.slice(0, 4).forEach(s => expandedServiceIds.add(s.id));
+    }
+
+    const categories = Array.from(new Set(catalog.map(s => s.category)));
+    const scopes = ['all', 'Global', 'Regional', 'AZ', 'Edge', 'Hybrid'];
+    const term = serviceSearch.trim().toLowerCase();
+
+    const filtered = catalog.filter(svc => {
+      if (serviceCategory !== 'all' && svc.category !== serviceCategory) return false;
+      if (serviceScope !== 'all' && String(svc.scope || '').toLowerCase() !== serviceScope.toLowerCase()) return false;
+      if (!term) return true;
+      const fields = [
+        svc.name, svc.category, svc.scope,
+        svc.scopeNote && svc.scopeNote.vi, svc.scopeNote && svc.scopeNote.en,
+        svc.problem && svc.problem.vi, svc.problem && svc.problem.en,
+        svc.deploymentScaleHa && svc.deploymentScaleHa.vi, svc.deploymentScaleHa && svc.deploymentScaleHa.en,
+        svc.siblingDiff && svc.siblingDiff.vi, svc.siblingDiff && svc.siblingDiff.en,
+        svc.pricing && svc.pricing.vi, svc.pricing && svc.pricing.en,
+        svc.hardLimits && svc.hardLimits.vi, svc.hardLimits && svc.hardLimits.en,
+        svc.nativeIntegrations && svc.nativeIntegrations.vi, svc.nativeIntegrations && svc.nativeIntegrations.en,
+        svc.networkCrossAccount && svc.networkCrossAccount.vi, svc.networkCrossAccount && svc.networkCrossAccount.en,
+        svc.tradeoffKeywords && svc.tradeoffKeywords.vi, svc.tradeoffKeywords && svc.tradeoffKeywords.en
+      ];
+      return fields.filter(Boolean).join(' ').toLowerCase().includes(term);
+    });
+
+    const cardsHtml = filtered.length
+      ? filtered.map(svc => {
+          const isOpen = servicesExpandAll || expandedServiceIds.has(svc.id) || (filtered.length <= 8);
+          const scopeCls = getScopePillClass(svc.scope);
+          const previewText = svc.problem
+            ? (isEn ? svc.problem.en : svc.problem.vi)
+            : '';
+
+          return `
+            <article class="service-card ${isOpen ? 'expanded' : ''}" id="svc-${escapeHtml(svc.id)}">
+              <button class="service-card-head" type="button" data-toggle-svc="${escapeHtml(svc.id)}" aria-expanded="${isOpen ? 'true' : 'false'}">
+                <div class="service-card-head-left">
+                  <span class="service-card-name">${escapeHtml(svc.name)}</span>
+                  <span class="notion-tag">${escapeHtml(svc.category)}</span>
+                  <span class="notion-tag ${scopeCls}">${escapeHtml(svc.scope)}</span>
+                </div>
+                <i class="fa-solid fa-chevron-${isOpen ? 'up' : 'down'}" style="color:var(--text-muted);font-size:0.85rem;"></i>
+              </button>
+
+              ${!isOpen ? `
+                <div class="service-card-preview">${renderInlineMarkdown(previewText)}</div>
+              ` : `
+                <div class="service-card-body">
+                  ${svc.scopeNote ? `
+                    <div style="font-size:0.82rem;color:var(--text-secondary);">
+                      <strong>🌍 ${isEn ? 'Scope Detail:' : 'Phạm vi chi tiết:'}</strong> ${renderBiObj(svc.scopeNote, true)}
+                    </div>
+                  ` : ''}
+
+                  <div class="service-qa-grid">
+                    <div class="service-qa-box q-problem">
+                      <div class="service-qa-label">🎯 ${ui('1. Bài toán giải quyết', '1. Problem Solved')}</div>
+                      <div>${renderBiObj(svc.problem, false)}</div>
+                    </div>
+                    <div class="service-qa-box q-scale">
+                      <div class="service-qa-label">📈 ${ui('2. Triển khai, Mở rộng & HA', '2. Deployment, Scalability & HA')}</div>
+                      <div>${renderBiObj(svc.deploymentScaleHa, false)}</div>
+                    </div>
+                    <div class="service-qa-box q-sibling">
+                      <div class="service-qa-label">⚖️ ${ui('3. Khác biệt với dịch vụ anh em', '3. Closest Sibling Comparison')}</div>
+                      <div>${renderBiObj(svc.siblingDiff, false)}</div>
+                    </div>
+                    <div class="service-qa-box q-pricing">
+                      <div class="service-qa-label">💰 ${ui('4. Cơ chế tính phí', '4. Pricing Factors')}</div>
+                      <div>${renderBiObj(svc.pricing, false)}</div>
+                    </div>
+                  </div>
+
+                  <div class="service-pillars-grid">
+                    <div class="service-pillar-box">
+                      <div class="service-pillar-title">🚧 ${ui('Giới hạn kỹ thuật cứng (Hard Limits / Quotas)', 'Hard Limits & Quotas')}</div>
+                      <div>${renderBiObj(svc.hardLimits, false)}</div>
+                    </div>
+                    <div class="service-pillar-box">
+                      <div class="service-pillar-title">🔗 ${ui('Tích hợp trực tiếp (Native Integrations)', 'Native Integrations')}</div>
+                      <div>${renderBiObj(svc.nativeIntegrations, false)}</div>
+                    </div>
+                    <div class="service-pillar-box">
+                      <div class="service-pillar-title">🛡️ ${ui('Đường đi gói tin & Phân quyền chéo', 'Network Path & Cross-Account')}</div>
+                      <div>${renderBiObj(svc.networkCrossAccount, false)}</div>
+                    </div>
+                    <div class="service-pillar-box p-keywords">
+                      <div class="service-pillar-title">🔑 ${ui('Từ khóa đánh đổi (Trade-off Keywords)', 'SAA-C03 Trade-off Keywords')}</div>
+                      <div>${renderBiObj(svc.tradeoffKeywords, false)}</div>
+                    </div>
+                  </div>
+                </div>
+              `}
+            </article>
+          `;
+        }).join('')
+      : `<div class="empty-state">${isEn ? 'No AWS services match your filter.' : 'Không có dịch vụ AWS nào khớp với bộ lọc hiện tại.'}</div>`;
+
+    mount.innerHTML = `
+      <div class="services-header-card">
+        <div class="overview-card-header" style="margin-bottom:6px;">
+          <h2 class="overview-card-title">🗂️ ${ui('Ma trận dịch vụ AWS SAA-C03 In-Scope (4 Câu hỏi + 5 Trụ cột)', 'AWS SAA-C03 In-Scope Services Matrix (4 Core Questions + 5 Pillars)')}</h2>
+          <span class="notion-tag purple">${catalog.length} Services</span>
+        </div>
+        <div style="font-size:0.88rem;color:var(--text-secondary);">
+          ${renderBiText(
+            'Mỗi dịch vụ trong danh sách AWS SAA-C03 In-Scope được tổng hợp trực tiếp theo chuẩn AWS Documentation & Tutorials Dojo: trả lời đúng 4 câu hỏi cốt lõi (Bài toán, Triển khai/Scale/HA, So sánh anh em, Tính phí) kèm 5 trụ cột kỹ thuật (Hard Limits, Native Integrations, Scope, Network/Cross-Account, Từ khóa đánh đổi).',
+            'Every service in the official AWS SAA-C03 In-Scope list is structured from AWS Documentation & Tutorials Dojo: answering the 4 core questions (Problem Solved, Deployment/Scalability/HA, Closest Sibling Diff, Pricing) plus 5 mastery pillars (Hard Limits, Native Integrations, Scope, Network/Cross-Account, Trade-off Keywords).',
+            false
+          )}
+        </div>
+      </div>
+
+      <div class="services-toolbar">
+        <div class="services-toolbar-row">
+          <div class="search-input-wrap" style="flex:1;min-width:240px;">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" class="notion-input" id="services-search-input" value="${escapeHtml(serviceSearch)}" placeholder="${isEn ? 'Search by service name, hard limit (e.g. 15 min, 256 KB), keyword, sibling...' : 'Tìm theo tên dịch vụ, hard limit (vd: 15 phút, 256 KB, 400 KB), từ khóa đánh đổi...'}">
+          </div>
+          <select class="quiz-select" id="services-category-select" aria-label="Filter by AWS Category">
+            <option value="all" ${serviceCategory === 'all' ? 'selected' : ''}>${isEn ? `All Categories (${catalog.length})` : `Tất cả nhóm (${catalog.length})`}</option>
+            ${categories.map(cat => {
+              const cnt = catalog.filter(s => s.category === cat).length;
+              return `<option value="${escapeHtml(cat)}" ${serviceCategory === cat ? 'selected' : ''}>${escapeHtml(cat)} (${cnt})</option>`;
+            }).join('')}
+          </select>
+          <button class="pill-btn ${servicesExpandAll ? 'primary' : ''}" type="button" id="toggle-expand-all-svc">
+            <i class="fa-solid fa-${servicesExpandAll ? 'compress' : 'expand'}"></i>
+            <span>${servicesExpandAll ? (isEn ? 'Collapse all' : 'Thu gọn tất cả') : (isEn ? 'Expand all' : 'Mở rộng tất cả')}</span>
+          </button>
+        </div>
+
+        <div class="services-toolbar-row">
+          <div class="services-scope-pills" role="group" aria-label="Filter by Scope">
+            <span style="font-size:0.78rem;color:var(--text-muted);font-weight:600;margin-right:4px;">Scope:</span>
+            ${scopes.map(sc => `
+              <button class="flow-pill ${serviceScope === sc ? 'active' : ''}" type="button" data-svc-scope="${sc}">
+                ${sc === 'all' ? (isEn ? 'All' : 'Tất cả') : sc}
+              </button>
+            `).join('')}
+          </div>
+          <div style="font-size:0.82rem;color:var(--text-muted);">
+            ${isEn ? `Showing ${filtered.length} / ${catalog.length} services` : `Đang hiển thị ${filtered.length} / ${catalog.length} dịch vụ`}
+          </div>
+        </div>
+      </div>
+
+      <div class="service-cards-stack">
+        ${cardsHtml}
+      </div>
+    `;
+
+    const sInput = document.getElementById('services-search-input');
+    if (sInput) {
+      sInput.addEventListener('input', e => {
+        serviceSearch = e.target.value;
+        const pos = e.target.selectionStart;
+        renderServicesMatrix();
+        const next = document.getElementById('services-search-input');
+        if (next) {
+          next.focus();
+          next.setSelectionRange(pos, pos);
+        }
+      });
+    }
+
+    const catSel = document.getElementById('services-category-select');
+    if (catSel) {
+      catSel.addEventListener('change', e => {
+        serviceCategory = e.target.value;
+        renderServicesMatrix();
+      });
+    }
+
+    mount.querySelectorAll('[data-svc-scope]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        serviceScope = btn.getAttribute('data-svc-scope');
+        renderServicesMatrix();
+      });
+    });
+
+    const expandAllBtn = document.getElementById('toggle-expand-all-svc');
+    if (expandAllBtn) {
+      expandAllBtn.addEventListener('click', () => {
+        servicesExpandAll = !servicesExpandAll;
+        if (!servicesExpandAll) expandedServiceIds.clear();
+        renderServicesMatrix();
+      });
+    }
+
+    mount.querySelectorAll('[data-toggle-svc]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-toggle-svc');
+        if (servicesExpandAll) {
+          servicesExpandAll = false;
+          expandedServiceIds = new Set(filtered.map(s => s.id));
+          expandedServiceIds.delete(id);
+        } else if (expandedServiceIds.has(id)) {
+          expandedServiceIds.delete(id);
+        } else {
+          expandedServiceIds.add(id);
+        }
+        renderServicesMatrix();
+      });
+    });
+  }
+
+  /* =========================================================
+     Tab 3: Interactive Quiz Engine (200–500 Questions)
      ========================================================= */
   function stopExamTimer() {
     if (examTimerInterval) {
@@ -713,7 +1134,7 @@
   function startExamMode(size = 20) {
     stopExamTimer();
     examSize = size;
-    quizMode = size === 40 ? 'exam40' : 'exam20';
+    quizMode = size === 65 ? 'exam65' : size === 40 ? 'exam40' : 'exam20';
     examAnswers = {};
     examSubmitted = false;
     examStartTime = Date.now();
@@ -802,6 +1223,7 @@
   function renderQuiz() {
     const mount = document.getElementById('quiz-tab-content');
     if (!mount || !topicData) return;
+    const isEn = isBilingualTopic() && langMode === 'en';
 
     const progress = window.LearnStorage.getTopicProgress(topicData.id);
     const answersMap = progress.answers || {};
@@ -809,21 +1231,24 @@
     const stats = window.LearnStorage.getTopicStats(topicData.id, topicData.questions.length);
 
     const categories = Array.from(new Set(topicData.questions.map(q => q.category))).sort();
+    const has65Exam = topicData.questions.length >= 300;
 
     let examBannerHtml = '';
     if (isExamMode() && examSubmitted) {
       const total = activeQuestions.length;
       const correctCount = activeQuestions.filter(q => examAnswers[String(q.id)] === q.answer).length;
       const pct = total > 0 ? Math.round((correctCount / total) * 100) : 0;
-      const verdict = pct >= 80 ? 'Xuất sắc! Bạn đã nắm rất vững chủ đề này.' : pct >= 60 ? 'Khá tốt! Hãy xem lại các câu sai để lấp lỗ hổng.' : 'Cần ôn thêm lí thuyết và luyện lại bộ câu hỏi nhé!';
+      const verdict = isEn
+        ? (pct >= 80 ? 'Excellent! Ready for AWS SAA-C03 exam level.' : pct >= 72 ? 'Passing range (~720/1000)! Review missed questions to lock it in.' : 'Review the explanations and service matrix, then try again!')
+        : (pct >= 80 ? 'Xuất sắc! Bạn đã nắm rất vững chủ đề này.' : pct >= 72 ? 'Đạt ngưỡng đậu SAA-C03 (~72%)! Hãy xem lại các câu sai để lấp lỗ hổng.' : 'Cần ôn thêm lí thuyết, ma trận dịch vụ và luyện lại bộ câu hỏi nhé!');
       examBannerHtml = `
         <div class="exam-summary-card">
-          <div class="notion-tag ${pct >= 80 ? 'green' : pct >= 60 ? 'amber' : 'red'}">Kết quả Thi thử (${total} câu)</div>
+          <div class="notion-tag ${pct >= 80 ? 'green' : pct >= 72 ? 'amber' : 'red'}">${isEn ? `Mock Exam Result (${total} Qs)` : `Kết quả Thi thử (${total} câu)`}</div>
           <div class="exam-score-big">${correctCount} / ${total} (${pct}%)</div>
-          <p style="color:var(--text-secondary);margin-bottom:14px;">${verdict} · Thời gian: ${formatElapsed(Date.now() - examStartTime)}</p>
+          <p style="color:var(--text-secondary);margin-bottom:14px;">${verdict} · ${isEn ? 'Time' : 'Thời gian'}: ${formatElapsed(Date.now() - examStartTime)}</p>
           <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
-            <button class="pill-btn primary" type="button" id="retake-exam-btn">🎯 Làm đề thi mới (${examSize} câu)</button>
-            <button class="pill-btn" type="button" id="back-practice-btn">📚 Về chế độ ôn tập ${topicData.questions.length} câu</button>
+            <button class="pill-btn primary" type="button" id="retake-exam-btn">🎯 ${isEn ? `New Mock Exam (${examSize} Qs)` : `Làm đề thi mới (${examSize} câu)`}</button>
+            <button class="pill-btn" type="button" id="back-practice-btn">📚 ${isEn ? `Back to Practice (${topicData.questions.length})` : `Về chế độ ôn tập ${topicData.questions.length} câu`}</button>
           </div>
         </div>
       `;
@@ -833,23 +1258,24 @@
       <div class="quiz-toolbar">
         <div class="quiz-toolbar-row">
           <div class="quiz-mode-group">
-            <button class="flow-pill ${quizMode === 'practice' ? 'active' : ''}" type="button" data-quiz-mode="practice">📚 Ôn tập (${topicData.questions.length})</button>
-            <button class="flow-pill ${quizMode === 'exam20' ? 'active' : ''}" type="button" data-quiz-mode="exam20">🎯 Thi thử (20 câu)</button>
-            <button class="flow-pill ${quizMode === 'exam40' ? 'active' : ''}" type="button" data-quiz-mode="exam40">🏆 Thi tổng hợp (40 câu)</button>
-            <button class="flow-pill ${quizMode === 'wrong' ? 'active' : ''}" type="button" data-quiz-mode="wrong">❌ Câu sai (${stats.wrong})</button>
-            <button class="flow-pill ${quizMode === 'bookmarked' ? 'active' : ''}" type="button" data-quiz-mode="bookmarked">🔖 Đánh dấu (${stats.bookmarkCount})</button>
+            <button class="flow-pill ${quizMode === 'practice' ? 'active' : ''}" type="button" data-quiz-mode="practice">📚 ${isEn ? 'Practice' : 'Ôn tập'} (${topicData.questions.length})</button>
+            <button class="flow-pill ${quizMode === 'exam20' ? 'active' : ''}" type="button" data-quiz-mode="exam20">🎯 ${isEn ? 'Mock 20' : 'Thi thử (20 câu)'}</button>
+            <button class="flow-pill ${quizMode === 'exam40' ? 'active' : ''}" type="button" data-quiz-mode="exam40">📝 ${isEn ? 'Mock 40' : 'Thi tổng hợp (40 câu)'}</button>
+            ${has65Exam ? `<button class="flow-pill ${quizMode === 'exam65' ? 'active' : ''}" type="button" data-quiz-mode="exam65">🏆 ${isEn ? 'SAA-C03 Full (65)' : 'Đề chuẩn SAA-C03 (65 câu)'}</button>` : ''}
+            <button class="flow-pill ${quizMode === 'wrong' ? 'active' : ''}" type="button" data-quiz-mode="wrong">❌ ${isEn ? 'Wrong' : 'Câu sai'} (${stats.wrong})</button>
+            <button class="flow-pill ${quizMode === 'bookmarked' ? 'active' : ''}" type="button" data-quiz-mode="bookmarked">🔖 ${isEn ? 'Bookmarked' : 'Đánh dấu'} (${stats.bookmarkCount})</button>
           </div>
 
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             ${isExamMode() ? `
               <span class="notion-tag blue"><i class="fa-regular fa-clock"></i> <span id="exam-timer-display">${formatElapsed(Date.now() - examStartTime)}</span></span>
-              ${!examSubmitted ? `<button class="pill-btn primary" type="button" id="submit-exam-btn">Nộp bài (${Object.keys(examAnswers).length}/${activeQuestions.length})</button>` : ''}
+              ${!examSubmitted ? `<button class="pill-btn primary" type="button" id="submit-exam-btn">${isEn ? 'Submit' : 'Nộp bài'} (${Object.keys(examAnswers).length}/${activeQuestions.length})</button>` : ''}
             ` : `
-              <button class="pill-btn ${isShuffled ? 'primary' : ''}" type="button" id="toggle-shuffle-btn" title="Xáo trộn thứ tự câu hỏi">
-                <i class="fa-solid fa-shuffle"></i> Xáo trộn
+              <button class="pill-btn ${isShuffled ? 'primary' : ''}" type="button" id="toggle-shuffle-btn" title="${isEn ? 'Shuffle questions' : 'Xáo trộn thứ tự câu hỏi'}">
+                <i class="fa-solid fa-shuffle"></i> ${isEn ? 'Shuffle' : 'Xáo trộn'}
               </button>
-              <button class="pill-btn" type="button" id="reset-topic-quiz-btn" title="Xóa lịch sử làm câu hỏi chủ đề này">
-                <i class="fa-solid fa-rotate-left"></i> Làm lại
+              <button class="pill-btn" type="button" id="reset-topic-quiz-btn" title="${isEn ? 'Reset quiz progress for this topic' : 'Xóa lịch sử làm câu hỏi chủ đề này'}">
+                <i class="fa-solid fa-rotate-left"></i> ${isEn ? 'Reset' : 'Làm lại'}
               </button>
             `}
           </div>
@@ -858,20 +1284,20 @@
         ${!isExamMode() ? `
           <div class="quiz-toolbar-row">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <select class="quiz-select" id="filter-difficulty" aria-label="Lọc theo độ khó">
-                <option value="all" ${filterDifficulty === 'all' ? 'selected' : ''}>Độ khó: Tất cả</option>
-                <option value="basic" ${filterDifficulty === 'basic' ? 'selected' : ''}>Cơ bản</option>
-                <option value="intermediate" ${filterDifficulty === 'intermediate' ? 'selected' : ''}>Trung bình</option>
-                <option value="advanced" ${filterDifficulty === 'advanced' ? 'selected' : ''}>Nâng cao</option>
+              <select class="quiz-select" id="filter-difficulty" aria-label="Filter difficulty">
+                <option value="all" ${filterDifficulty === 'all' ? 'selected' : ''}>${isEn ? 'Difficulty: All' : 'Độ khó: Tất cả'}</option>
+                <option value="basic" ${filterDifficulty === 'basic' ? 'selected' : ''}>${isEn ? 'Basic' : 'Cơ bản'}</option>
+                <option value="intermediate" ${filterDifficulty === 'intermediate' ? 'selected' : ''}>${isEn ? 'Intermediate' : 'Trung bình'}</option>
+                <option value="advanced" ${filterDifficulty === 'advanced' ? 'selected' : ''}>${isEn ? 'Advanced' : 'Nâng cao'}</option>
               </select>
 
-              <select class="quiz-select" id="filter-category" aria-label="Lọc theo chuyên mục">
-                <option value="all" ${filterCategory === 'all' ? 'selected' : ''}>Chuyên mục: Tất cả</option>
+              <select class="quiz-select" id="filter-category" aria-label="Filter category">
+                <option value="all" ${filterCategory === 'all' ? 'selected' : ''}>${isEn ? 'Category: All' : 'Chuyên mục: Tất cả'}</option>
                 ${categories.map(c => `<option value="${escapeHtml(c)}" ${filterCategory === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
               </select>
             </div>
             <div style="font-size:0.8rem;color:var(--text-muted);">
-              Phím tắt: <span class="kbd-hint">A-D</span> chọn · <span class="kbd-hint">←</span> <span class="kbd-hint">→</span> chuyển câu
+              ${isEn ? 'Shortcuts:' : 'Phím tắt:'} <span class="kbd-hint">A-D</span> ${isEn ? 'select' : 'chọn'} · <span class="kbd-hint">←</span> <span class="kbd-hint">→</span> ${isEn ? 'navigate' : 'chuyển câu'}
             </div>
           </div>
         ` : ''}
@@ -883,9 +1309,9 @@
         ${toolbarHtml}
         <div class="empty-state">
           <div style="font-size:2rem;margin-bottom:8px;">✨</div>
-          <p style="font-weight:600;margin-bottom:6px;">Không có câu hỏi nào trong mục này.</p>
-          <p style="font-size:0.86rem;margin-bottom:16px;">Thử đổi chế độ hoặc bỏ bộ lọc độ khó / chuyên mục.</p>
-          <button class="pill-btn primary" type="button" id="clear-quiz-filters-btn">Quay lại bộ ${topicData.questions.length} câu</button>
+          <p style="font-weight:600;margin-bottom:6px;">${isEn ? 'No questions in this filter.' : 'Không có câu hỏi nào trong mục này.'}</p>
+          <p style="font-size:0.86rem;margin-bottom:16px;">${isEn ? 'Try switching mode or clearing difficulty/category filters.' : 'Thử đổi chế độ hoặc bỏ bộ lọc độ khó / chuyên mục.'}</p>
+          <button class="pill-btn primary" type="button" id="clear-quiz-filters-btn">${isEn ? `Back to all ${topicData.questions.length} Qs` : `Quay lại bộ ${topicData.questions.length} câu`}</button>
         </div>
       `;
       bindQuizEvents();
@@ -907,6 +1333,7 @@
       showResult = rec !== undefined;
     }
 
+    const optionsEn = q.optionsEn || [];
     const optionsHtml = q.options.map((opt, idx) => {
       let cls = 'option-btn';
       if (showResult) {
@@ -918,7 +1345,7 @@
       return `
         <button class="${cls}" type="button" data-option-idx="${idx}">
           <span class="option-key">${OPTION_LETTERS[idx]}</span>
-          <span>${renderInlineMarkdown(opt)}</span>
+          <span>${renderBiMd(opt, optionsEn[idx], true)}</span>
         </button>
       `;
     }).join('');
@@ -929,14 +1356,16 @@
       explanationHtml = `
         <div class="explanation-box ${isRight ? 'is-correct' : 'is-wrong'}">
           <div class="explanation-heading">
-            <span>${isRight ? '✅ Chính xác!' : `❌ Chưa đúng — Đáp án đúng là ${OPTION_LETTERS[q.answer]}`}</span>
+            <span>${isRight
+              ? (isEn ? '✅ Correct!' : '✅ Chính xác!')
+              : (isEn ? `❌ Incorrect — Correct answer is ${OPTION_LETTERS[q.answer]}` : `❌ Chưa đúng — Đáp án đúng là ${OPTION_LETTERS[q.answer]}`)
+            }</span>
           </div>
-          <div>${renderInlineMarkdown(q.explanation)}</div>
+          <div>${renderBiMd(q.explanation, q.explanationEn, false)}</div>
         </div>
       `;
     }
 
-    // Question Navigator Grid with 50-question pages for clean 200-question UX
     const PAGE_SIZE = 50;
     const totalPages = Math.ceil(activeQuestions.length / PAGE_SIZE);
     if (navRangePage >= totalPages) navRangePage = 0;
@@ -971,7 +1400,7 @@
         if (rec) classes.push(rec.correct ? 'correct' : 'wrong');
       }
 
-      return `<button class="${classes.join(' ')}" type="button" data-goto-idx="${i}" title="Câu ${i + 1} (#${item.id})">${i + 1}</button>`;
+      return `<button class="${classes.join(' ')}" type="button" data-goto-idx="${i}" title="${isEn ? 'Question' : 'Câu'} ${i + 1} (#${item.id})">${i + 1}</button>`;
     }).join('');
 
     mount.innerHTML = `
@@ -981,18 +1410,18 @@
         <div class="question-card">
           <div class="question-meta-bar">
             <div class="question-badges">
-              <span class="question-num">Câu ${currentIndex + 1} / ${activeQuestions.length}</span>
+              <span class="question-num">${isEn ? 'Question' : 'Câu'} ${currentIndex + 1} / ${activeQuestions.length}</span>
               <span class="notion-tag">#${q.id}</span>
-              <span class="notion-tag ${diff.cls}">${diff.text}</span>
+              <span class="notion-tag ${diff.cls}">${isEn ? diff.en : diff.vi}</span>
               <span class="notion-tag blue">${escapeHtml(q.category)}</span>
             </div>
             <button class="bookmark-btn ${isBookmarked ? 'active' : ''}" type="button" id="toggle-bookmark-btn">
               <i class="fa-${isBookmarked ? 'solid' : 'regular'} fa-bookmark"></i>
-              <span>${isBookmarked ? 'Đã lưu' : 'Đánh dấu'}</span>
+              <span>${isBookmarked ? (isEn ? 'Saved' : 'Đã lưu') : (isEn ? 'Bookmark' : 'Đánh dấu')}</span>
             </button>
           </div>
 
-          <div class="question-text">${renderInlineMarkdown(q.question)}</div>
+          <div class="question-text">${renderBiMd(q.question, q.questionEn, false)}</div>
 
           <div class="options-list">
             ${optionsHtml}
@@ -1002,26 +1431,26 @@
 
           <div class="question-nav-footer">
             <button class="pill-btn" type="button" id="prev-q-btn" ${currentIndex === 0 ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>
-              <i class="fa-solid fa-arrow-left"></i> Câu trước
+              <i class="fa-solid fa-arrow-left"></i> ${isEn ? 'Previous' : 'Câu trước'}
             </button>
             <span style="font-size:0.8rem;color:var(--text-muted);">${currentIndex + 1} / ${activeQuestions.length}</span>
             <button class="pill-btn primary" type="button" id="next-q-btn" ${currentIndex >= activeQuestions.length - 1 ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>
-              Câu tiếp <i class="fa-solid fa-arrow-right"></i>
+              ${isEn ? 'Next' : 'Câu tiếp'} <i class="fa-solid fa-arrow-right"></i>
             </button>
           </div>
         </div>
 
         <aside class="quiz-sidebar-card">
           <div class="quiz-sidebar-title">
-            <span>Danh sách câu hỏi</span>
-            <span style="color:var(--text-muted);font-weight:500;">${activeQuestions.length} câu</span>
+            <span>${isEn ? 'Question Navigator' : 'Danh sách câu hỏi'}</span>
+            <span style="color:var(--text-muted);font-weight:500;">${activeQuestions.length} ${isEn ? 'Qs' : 'câu'}</span>
           </div>
           ${rangeTabsHtml}
           <div class="q-grid">${dotsHtml}</div>
           <div class="q-legend">
-            <span><i class="legend-dot" style="background:var(--green);"></i> Đúng</span>
-            <span><i class="legend-dot" style="background:var(--red);"></i> Sai</span>
-            <span><i class="legend-dot" style="background:var(--amber);"></i> Đánh dấu</span>
+            <span><i class="legend-dot" style="background:var(--green);"></i> ${isEn ? 'Correct' : 'Đúng'}</span>
+            <span><i class="legend-dot" style="background:var(--red);"></i> ${isEn ? 'Wrong' : 'Sai'}</span>
+            <span><i class="legend-dot" style="background:var(--amber);"></i> ${isEn ? 'Saved' : 'Đánh dấu'}</span>
           </div>
         </aside>
       </div>
@@ -1033,6 +1462,7 @@
   function bindQuizEvents() {
     const mount = document.getElementById('quiz-tab-content');
     if (!mount) return;
+    const isEn = isBilingualTopic() && langMode === 'en';
 
     mount.querySelectorAll('[data-quiz-mode]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1041,6 +1471,8 @@
           startExamMode(20);
         } else if (mode === 'exam40') {
           startExamMode(40);
+        } else if (mode === 'exam65') {
+          startExamMode(65);
         } else {
           quizMode = mode;
           rebuildQuizList(false);
@@ -1079,7 +1511,10 @@
     const resetBtn = document.getElementById('reset-topic-quiz-btn');
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
-        if (confirm(`Đặt lại toàn bộ lịch sử làm trắc nghiệm của chủ đề ${topicData.shortTitle}?`)) {
+        const msg = isEn
+          ? `Reset all quiz history for ${topicData.shortTitleEn || topicData.shortTitle}?`
+          : `Đặt lại toàn bộ lịch sử làm trắc nghiệm của chủ đề ${topicData.shortTitle}?`;
+        if (confirm(msg)) {
           window.LearnStorage.resetTopicQuiz(topicData.id);
           updateHeaderStats();
           rebuildQuizList(false);
@@ -1175,9 +1610,11 @@
   function switchTab(tab) {
     activeTab = tab;
     const theoryPanel = document.getElementById('theory-tab-content');
+    const servicesPanel = document.getElementById('services-tab-content');
     const quizPanel = document.getElementById('quiz-tab-content');
 
     if (theoryPanel) theoryPanel.style.display = tab === 'theory' ? '' : 'none';
+    if (servicesPanel) servicesPanel.style.display = tab === 'services' ? '' : 'none';
     if (quizPanel) quizPanel.style.display = tab === 'quiz' ? '' : 'none';
 
     document.querySelectorAll('[data-topic-tab]').forEach(btn => {
@@ -1189,6 +1626,8 @@
         rebuildQuizList(false);
       }
       renderQuiz();
+    } else if (tab === 'services') {
+      renderServicesMatrix();
     } else {
       renderTheory();
     }
@@ -1254,9 +1693,13 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       topicData = await res.json();
 
+      langMode = topicData.bilingual ? getSavedLangMode() : 'vi';
+
       if (statusEl) statusEl.style.display = 'none';
       if (workspaceEl) workspaceEl.style.display = '';
 
+      renderLangSwitcher();
+      updateTabLabels();
       renderTopicHeader();
       rebuildQuizList(false);
 
@@ -1264,7 +1707,9 @@
         btn.addEventListener('click', () => switchTab(btn.getAttribute('data-topic-tab')));
       });
 
-      const initialTab = window.location.hash === '#quiz' ? 'quiz' : 'theory';
+      const hash = window.location.hash;
+      const hasServices = Array.isArray(topicData.serviceCatalog) && topicData.serviceCatalog.length > 0;
+      const initialTab = hash === '#quiz' ? 'quiz' : (hash === '#services' && hasServices ? 'services' : 'theory');
       switchTab(initialTab);
     } catch (err) {
       console.error('Failed to load topic data:', err);

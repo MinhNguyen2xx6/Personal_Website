@@ -60,7 +60,7 @@
             </div>
 
             <div class="node-footer">
-              <span>${stats.correct}/${topic.questionCount} câu · ${stats.readCount}/8 chương</span>
+              <span>${stats.correct}/${topic.questionCount} câu · ${stats.readCount}/${topic.theoryCount || 8} chương</span>
               <div class="node-mini-bar">
                 <div class="node-mini-bar-fill" style="width:${stats.masteryPct}%"></div>
               </div>
@@ -272,7 +272,7 @@
         </ul>
       </div>
       <div class="inspector-actions">
-        <div style="font-size:0.75rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Lí thuyết &amp; 200 câu trắc nghiệm</div>
+        <div style="font-size:0.75rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Lí thuyết &amp; ${primaryTopic ? primaryTopic.questionCount : 200} câu trắc nghiệm</div>
         ${buttonsHtml}
         ${primaryTopic ? `<a class="pill-btn" href="${topicUrl(primaryTopic.id, '#quiz')}" style="justify-content:center;padding:8px 12px;">✍️ Làm trắc nghiệm ngay</a>` : ''}
       </div>
@@ -297,7 +297,7 @@
             ${t.tags.map(tag => `<span class="node-chip">${escapeHtml(tag)}</span>`).join('')}
           </div>
           <div class="topic-card-meta">
-            <span>📖 ${stats.readCount}/8 chương</span>
+            <span>📖 ${stats.readCount}/${t.theoryCount || 8} chương</span>
             <span>✍️ ${stats.correct}/${t.questionCount} câu đúng</span>
           </div>
         </a>

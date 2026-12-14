@@ -81,16 +81,18 @@ window.DEVOPS_TOPICS = [
   },
   {
     id: 'cloud',
-    title: 'Cloud Computing (AWS · GCP · Azure)',
-    shortTitle: 'Cloud',
+    title: 'Cloud Computing & AWS SAA-C03 (VI · EN)',
+    shortTitle: 'Cloud · AWS',
     icon: '☁️',
     faIcon: 'fa-solid fa-cloud',
     category: 'Cloud & Infra',
     stage: 4,
     accent: 'blue',
-    tags: ['VPC', 'IAM', 'EC2/EKS', 'S3/CDN', 'FinOps'],
-    description: 'Thiết kế hạ tầng đám mây chịu tải cao: VPC Networking, IAM, Compute, Storage, Load Balancing và Disaster Recovery.',
-    questionCount: 200
+    tags: ['AWS SAA-C03', 'In-Scope Services', 'VPC/IAM', 'Serverless', 'EN/VI'],
+    description: 'Kiến trúc Cloud & AWS SAA-C03 song ngữ Anh–Việt: 120+ dịch vụ In-Scope theo 4 câu hỏi cốt lõi, Hard Limits, Native Integrations, Scope, Network/Cross-Account, Trade-off Keywords & 500 câu hỏi.',
+    questionCount: 500,
+    theoryCount: 14,
+    bilingual: true
   },
   {
     id: 'terraform',
@@ -219,8 +221,8 @@ window.ROADMAP_STAGES = [
     nodes: [
       {
         topicId: 'cloud',
-        role: 'AWS · GCP · Azure',
-        highlights: ['VPC, Subnets & NAT', 'IAM & KMS Security', 'ALB/NLB, S3 & CDN', 'HA, DR & FinOps']
+        role: 'AWS SAA-C03 · Bilingual VI/EN',
+        highlights: ['120+ In-Scope Services', 'Hard Limits & Scope', 'Network & Cross-Account', 'Trade-offs · 500 Qs']
       },
       {
         topicId: 'terraform',

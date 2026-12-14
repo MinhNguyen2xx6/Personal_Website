@@ -38,6 +38,7 @@ title: Chủ đề học DevOps | MinhNG
         </div>
 
         <div class="topbar-right">
+          <div id="topic-lang-switcher" class="lang-switcher" style="display:none;" role="group" aria-label="Language mode"></div>
           <a class="pill-btn" href="{{ site.baseurl }}/learn/">
             <i class="fa-solid fa-map"></i>
             <span>Roadmap</span>
@@ -55,22 +56,26 @@ title: Chủ đề học DevOps | MinhNG
       <main class="notion-page">
         <div class="loading-state" id="topic-loading">
           <i class="fa-solid fa-circle-notch fa-spin" style="font-size:1.6rem;margin-bottom:10px;display:block;"></i>
-          Đang tải sơ đồ kiến thức, lí thuyết và bộ 200 câu hỏi trắc nghiệm...
+          Đang tải sơ đồ kiến thức, lí thuyết và ngân hàng câu hỏi trắc nghiệm...
         </div>
 
         <div id="topic-workspace" style="display:none;">
           <section class="page-hero" id="topic-hero"></section>
 
           <div class="view-tabs" role="tablist" aria-label="Nội dung chủ đề">
-            <button class="view-tab active" type="button" data-topic-tab="theory" role="tab">
-              📖 Lí thuyết &amp; Sơ đồ <span class="notion-tag" id="tab-theory-count" style="margin-left:4px;">0/8</span>
+            <button class="view-tab active" type="button" data-topic-tab="theory" role="tab" id="tab-theory-btn">
+              <span id="tab-theory-label">📖 Lí thuyết &amp; Sơ đồ</span> <span class="notion-tag" id="tab-theory-count" style="margin-left:4px;">0/8</span>
             </button>
-            <button class="view-tab" type="button" data-topic-tab="quiz" role="tab">
-              ✍️ Luyện tập trắc nghiệm <span class="notion-tag blue" id="tab-quiz-count" style="margin-left:4px;">200 câu</span>
+            <button class="view-tab" type="button" data-topic-tab="services" role="tab" id="tab-services-btn" style="display:none;">
+              <span id="tab-services-label">🗂️ AWS In-Scope Services</span> <span class="notion-tag purple" id="tab-services-count" style="margin-left:4px;">0</span>
+            </button>
+            <button class="view-tab" type="button" data-topic-tab="quiz" role="tab" id="tab-quiz-btn">
+              <span id="tab-quiz-label">✍️ Luyện tập trắc nghiệm</span> <span class="notion-tag blue" id="tab-quiz-count" style="margin-left:4px;">200 câu</span>
             </button>
           </div>
 
           <section id="theory-tab-content"></section>
+          <section id="services-tab-content" style="display:none;"></section>
           <section id="quiz-tab-content" style="display:none;"></section>
         </div>
       </main>

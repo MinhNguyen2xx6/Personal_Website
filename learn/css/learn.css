@@ -2251,6 +2251,318 @@ button, input, select {
 }
 
 /* =========================================================
+   Bilingual Switcher & Bilingual Content Presentation
+   ========================================================= */
+.lang-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.lang-btn {
+  border: none;
+  background: transparent;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+  white-space: nowrap;
+}
+
+.lang-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.lang-btn.active {
+  background: var(--blue);
+  color: #ffffff;
+}
+
+.bi-en-block {
+  display: block;
+  margin-top: 5px;
+  padding-left: 10px;
+  border-left: 2px solid var(--blue-border);
+  color: var(--text-secondary);
+  font-size: 0.91em;
+  line-height: 1.58;
+}
+
+.bi-en-inline {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 0.87em;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.bi-badge {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--blue-bg);
+  color: var(--blue);
+  border: 1px solid var(--blue-border);
+  margin-right: 5px;
+  vertical-align: 1px;
+  letter-spacing: 0.03em;
+}
+
+.option-btn .bi-en-inline {
+  font-size: 0.84rem;
+  margin-top: 4px;
+  opacity: 0.88;
+}
+
+.notion-table td .bi-en-inline,
+.notion-table th .bi-en-inline {
+  font-size: 0.8rem;
+  margin-top: 3px;
+}
+
+.hero-lang-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--blue-border);
+  background: var(--blue-bg);
+  font-size: 0.84rem;
+}
+
+.hero-refs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ref-link-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  font-size: 0.77rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.ref-link-pill:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+  background: var(--blue-bg);
+}
+
+/* =========================================================
+   AWS SAA-C03 In-Scope Services Matrix Tab
+   ========================================================= */
+.services-header-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+
+.services-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.services-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.services-scope-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.services-cat-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.service-cards-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.service-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.service-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-xs);
+}
+
+.service-card-head {
+  width: 100%;
+  border: none;
+  background: var(--bg-subtle);
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  text-align: left;
+  border-bottom: 1px solid transparent;
+}
+
+.service-card.expanded .service-card-head {
+  border-bottom-color: var(--border);
+}
+
+.service-card-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.service-card-name {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.service-card-preview {
+  padding: 10px 18px 14px;
+  font-size: 0.87rem;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.service-card-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.service-qa-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.service-qa-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+.service-qa-box.q-problem { border-left: 3px solid var(--blue); }
+.service-qa-box.q-scale { border-left: 3px solid var(--green); }
+.service-qa-box.q-sibling { border-left: 3px solid var(--purple); }
+.service-qa-box.q-pricing { border-left: 3px solid var(--amber); }
+
+.service-qa-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text);
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.service-pillars-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.service-pillar-box {
+  padding: 10px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg);
+  font-size: 0.83rem;
+  line-height: 1.55;
+}
+
+.service-pillar-box.p-keywords {
+  background: var(--amber-bg);
+  border-color: var(--amber-border);
+  border-style: solid;
+}
+
+.service-pillar-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.scope-pill-global { background: var(--purple-bg); color: var(--purple); border: 1px solid var(--purple-border); }
+.scope-pill-regional { background: var(--blue-bg); color: var(--blue); border: 1px solid var(--blue-border); }
+.scope-pill-az { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+.scope-pill-edge,
+.scope-pill-hybrid { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+
+@media (max-width: 860px) {
+  .service-qa-grid,
+  .service-pillars-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* =========================================================
    Responsive Design
    ========================================================= */
 @media (max-width: 1080px) {
