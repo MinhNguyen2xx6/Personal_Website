@@ -14,10 +14,15 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return getDefaultState();
       const parsed = JSON.parse(raw);
+      const topics = parsed.topics || {};
+      if (topics.cloud && !topics.aws) {
+        topics.aws = topics.cloud;
+        delete topics.cloud;
+      }
       return {
         ...getDefaultState(),
         ...parsed,
-        topics: parsed.topics || {}
+        topics
       };
     } catch {
       return getDefaultState();

@@ -1666,7 +1666,8 @@
 
   async function init() {
     window.LearnTheme.init();
-    const id = getTopicIdFromUrl();
+    const rawId = getTopicIdFromUrl();
+    const id = rawId === 'cloud' ? 'aws' : rawId;
     topicMeta = window.TOPIC_MAP[id];
     renderSidebar(id);
 

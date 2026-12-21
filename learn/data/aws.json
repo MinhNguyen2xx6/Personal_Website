@@ -1,14 +1,14 @@
 {
-  "id": "cloud",
+  "id": "aws",
   "bilingual": true,
-  "title": "Cloud Computing & AWS SAA-C03 (Song ngữ VI · EN)",
-  "titleEn": "Cloud Computing & AWS SAA-C03 (Bilingual EN · VI)",
-  "shortTitle": "Cloud · AWS",
-  "shortTitleEn": "Cloud · AWS",
+  "title": "AWS Solutions Architect Associate (SAA-C03 · Song ngữ VI · EN)",
+  "titleEn": "AWS Certified Solutions Architect – Associate (SAA-C03 · Bilingual)",
+  "shortTitle": "AWS SAA-C03",
+  "shortTitleEn": "AWS SAA-C03",
   "icon": "☁️",
-  "category": "Cloud & Infra",
-  "description": "Kiến trúc hạ tầng đám mây & AWS Certified Solutions Architect – Associate (SAA-C03) song ngữ Anh–Việt: phân tích đầy đủ danh sách In-Scope Services theo 4 câu hỏi cốt lõi AWS Docs, Giới hạn cứng (Hard Limits), Tích hợp gốc (Native Integrations), Phạm vi (Global/Regional/AZ), Đường đi gói tin & Phân quyền chéo, Kỹ năng đọc Từ khóa đánh đổi và ngân hàng 500 câu hỏi trắc nghiệm chuyên sâu.",
-  "descriptionEn": "Bilingual Cloud Architecture & AWS Certified Solutions Architect – Associate (SAA-C03) master guide: complete In-Scope Services matrix answering the 4 core AWS Docs questions, Hard Technical Limits & Quotas, Native Integrations, Service Scope (Global/Regional/AZ/Edge), Packet Flow & Cross-Account Access, Trade-off Keywords mastery, and a 500-question bilingual practice bank.",
+  "category": "AWS Cloud",
+  "description": "Lộ trình ôn thi AWS Certified Solutions Architect – Associate (SAA-C03) song ngữ Anh–Việt: 120+ dịch vụ In-Scope theo 4 câu hỏi cốt lõi AWS Docs, Giới hạn cứng (Hard Limits), Tích hợp gốc (Native Integrations), Phạm vi (Global/Regional/AZ), Đường đi gói tin & Phân quyền chéo, Từ khóa đánh đổi và ngân hàng 500 câu hỏi trắc nghiệm.",
+  "descriptionEn": "Bilingual AWS Certified Solutions Architect – Associate (SAA-C03) master guide: complete 120+ In-Scope Services matrix answering the 4 core AWS Docs questions, Hard Limits & Quotas, Native Integrations, Service Scope (Global/Regional/AZ/Edge), Packet Flow & Cross-Account Access, Trade-off Keywords, and 500 bilingual practice questions.",
   "references": [
     {
       "label": "AWS SAA-C03 In-Scope Services",
