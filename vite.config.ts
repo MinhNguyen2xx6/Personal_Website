@@ -103,6 +103,7 @@ function preserveLearnAppPlugin(): Plugin {
         if (fs.existsSync(htmlPath)) {
           res.statusCode = 200;
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache');
           res.end(renderLearnHtml(fs.readFileSync(htmlPath, 'utf-8')));
           return;
         }
@@ -117,6 +118,7 @@ function preserveLearnAppPlugin(): Plugin {
         if (fs.existsSync(htmlPath)) {
           res.statusCode = 200;
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache');
           res.end(renderLearnHtml(fs.readFileSync(htmlPath, 'utf-8')));
           return;
         }
@@ -133,6 +135,7 @@ function preserveLearnAppPlugin(): Plugin {
           const ext = path.extname(resolved).toLowerCase();
           res.statusCode = 200;
           res.setHeader('Content-Type', MIME_TYPES[ext] || 'application/octet-stream');
+          res.setHeader('Cache-Control', 'no-cache');
           res.end(fs.readFileSync(resolved));
           return;
         }
