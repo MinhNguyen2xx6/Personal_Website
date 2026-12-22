@@ -457,7 +457,7 @@
         </div>
 
         <div class="concept-detail-bar">
-          <div style="flex:1;min-width:260px;">
+          <div class="concept-detail-main">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
               <span style="font-size:1.25rem;">${sel.icon || '🔹'}</span>
               <strong style="font-size:0.98rem;">${escapeHtml((isEn && sel.labelEn) ? sel.labelEn : sel.label)}</strong>
@@ -1022,7 +1022,7 @@
 
       <div class="services-toolbar">
         <div class="services-toolbar-row">
-          <div class="search-input-wrap" style="flex:1;min-width:240px;">
+          <div class="search-input-wrap">
             <i class="fa-solid fa-magnifying-glass"></i>
             <input type="text" class="notion-input" id="services-search-input" value="${escapeHtml(serviceSearch)}" placeholder="${isEn ? 'Search by service name, hard limit (e.g. 15 min, 256 KB), keyword, sibling...' : 'Tìm theo tên dịch vụ, hard limit (vd: 15 phút, 256 KB, 400 KB), từ khóa đánh đổi...'}">
           </div>
@@ -1296,7 +1296,7 @@
                 ${categories.map(c => `<option value="${escapeHtml(c)}" ${filterCategory === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
               </select>
             </div>
-            <div style="font-size:0.8rem;color:var(--text-muted);">
+            <div class="quiz-shortcuts-hint" style="font-size:0.8rem;color:var(--text-muted);">
               ${isEn ? 'Shortcuts:' : 'Phím tắt:'} <span class="kbd-hint">A-D</span> ${isEn ? 'select' : 'chọn'} · <span class="kbd-hint">←</span> <span class="kbd-hint">→</span> ${isEn ? 'navigate' : 'chuyển câu'}
             </div>
           </div>

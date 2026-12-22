@@ -250,6 +250,16 @@
       btn.onclick = () => window.LearnTheme.toggle();
     });
 
+    document.querySelectorAll('[data-font-zoom]').forEach(btn => {
+      btn.onclick = () => {
+        if (!window.LearnFontScale) return;
+        const action = btn.getAttribute('data-font-zoom');
+        if (action === 'in') window.LearnFontScale.step(0.1);
+        else if (action === 'out') window.LearnFontScale.step(-0.1);
+        else window.LearnFontScale.reset();
+      };
+    });
+
     if (resetBtn) {
       resetBtn.onclick = () => {
         if (confirm('Bạn có chắc muốn xóa toàn bộ tiến độ đọc lí thuyết và lịch sử làm trắc nghiệm trên trình duyệt này không?')) {
@@ -259,9 +269,12 @@
       };
     }
 
-    // Re-sync theme button icons
+    // Re-sync theme button icons & font scale labels
     const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
     window.LearnTheme.apply(currentTheme);
+    if (window.LearnFontScale) {
+      window.LearnFontScale.init();
+    }
 
     if (!globalKeysBound) {
       globalKeysBound = true;
@@ -274,7 +287,122 @@
           if (m) m.classList.remove('open');
         }
       });
+
+      bindPinchTextReflow();
     }
+  }
+
+  function isInsideZoomableDiagram(target) {
+    return Boolean(target && target.closest && target.closest('.arch-diagram-wrapper, .concept-svg-wrap'));
+  }
+
+  function getTouchDistance(t1, t2) {
+    const dx = t1.clientX - t2.clientX;
+    const dy = t1.clientY - t2.clientY;
+    return Math.hypot(dx, dy);
+  }
+
+  function bindPinchTextReflow() {
+    let pinchActive = false;
+    let startDist = 0;
+    let startScale = 1;
+    let lastAppliedScale = 1;
+    let rafPending = false;
+    let pendingScale = null;
+    let anchorEl = null;
+    let anchorOffsetRatio = 0;
+
+    function captureAnchor(midX, midY) {
+      const el = document.elementFromPoint(midX, midY);
+      const block = el && el.closest
+        ? el.closest('.theory-section-card, .overview-card, .question-card, .service-card, .roadmap-node, .topic-card, .theory-paragraph, .page-hero')
+        : null;
+      anchorEl = block;
+      if (block) {
+        const rect = block.getBoundingClientRect();
+        anchorOffsetRatio = rect.height > 0 ? (midY - rect.top) / rect.height : 0;
+      } else {
+        anchorOffsetRatio = 0;
+      }
+    }
+
+    function restoreAnchor(midY) {
+      if (!anchorEl || !document.body.contains(anchorEl)) return;
+      const rect = anchorEl.getBoundingClientRect();
+      const targetTop = midY - anchorOffsetRatio * rect.height;
+      const deltaY = rect.top - targetTop;
+      if (Math.abs(deltaY) > 1) {
+        window.scrollBy(0, deltaY);
+      }
+    }
+
+    document.addEventListener('touchstart', e => {
+      if (!window.LearnFontScale) return;
+      if (e.touches.length === 2) {
+        if (isInsideZoomableDiagram(e.target)) {
+          pinchActive = false;
+          return;
+        }
+        const dist = getTouchDistance(e.touches[0], e.touches[1]);
+        if (dist < 10) return;
+        pinchActive = true;
+        startDist = dist;
+        startScale = window.LearnFontScale.get();
+        lastAppliedScale = startScale;
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        captureAnchor(midX, midY);
+      } else {
+        pinchActive = false;
+      }
+    }, { passive: true });
+
+    document.addEventListener('touchmove', e => {
+      if (!pinchActive || e.touches.length !== 2 || !window.LearnFontScale) return;
+      e.preventDefault();
+      const dist = getTouchDistance(e.touches[0], e.touches[1]);
+      const ratio = dist / Math.max(startDist, 10);
+      const next = startScale * Math.pow(ratio, 0.85);
+      const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      pendingScale = { next, midY };
+
+      if (!rafPending) {
+        rafPending = true;
+        requestAnimationFrame(() => {
+          rafPending = false;
+          if (!pendingScale) return;
+          const { next: s, midY: y } = pendingScale;
+          pendingScale = null;
+          lastAppliedScale = window.LearnFontScale.apply(s, { persist: false, showToast: true });
+          restoreAnchor(y);
+        });
+      }
+    }, { passive: false });
+
+    const endPinch = () => {
+      if (!pinchActive) return;
+      pinchActive = false;
+      anchorEl = null;
+      if (window.LearnFontScale) {
+        window.LearnFontScale.apply(lastAppliedScale, { persist: true, showToast: true });
+      }
+    };
+
+    document.addEventListener('touchend', endPinch, { passive: true });
+    document.addEventListener('touchcancel', endPinch, { passive: true });
+
+    // Prevent iOS Safari native visual-viewport blowout when pinching on text content
+    document.addEventListener('gesturestart', e => {
+      if (!isInsideZoomableDiagram(e.target)) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    document.addEventListener('gesturechange', e => {
+      if (!isInsideZoomableDiagram(e.target)) {
+        e.preventDefault();
+      }
+    }, { passive: false });
   }
 
   window.LearnShell = {

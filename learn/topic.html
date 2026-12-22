@@ -10,7 +10,7 @@ title: Chủ đề học DevOps | MinhNG
   <title>{{ page.title }}</title>
   <meta name="description" content="Sơ đồ kiến thức, lí thuyết chi tiết, phân tích hiệu năng/bảo mật và 200 câu hỏi trắc nghiệm DevOps kèm giải thích chuyên sâu.">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="{{ site.baseurl }}/learn/css/learn.css?v=20261221">
+  <link rel="stylesheet" href="{{ site.baseurl }}/learn/css/learn.css?v=20261221b">
   <script>
     window.LEARN_BASE_URL = "{{ site.baseurl }}";
   </script>
@@ -29,8 +29,8 @@ title: Chủ đề học DevOps | MinhNG
             <i class="fa-solid fa-bars"></i>
           </button>
           <nav class="breadcrumbs" aria-label="Breadcrumb">
-            <a href="{{ site.baseurl }}/">minhng.id.vn</a>
-            <span class="sep">/</span>
+            <a class="bc-root" href="{{ site.baseurl }}/">minhng.id.vn</a>
+            <span class="sep bc-root">/</span>
             <a href="{{ site.baseurl }}/learn/">DevOps Learn</a>
             <span class="sep">/</span>
             <span class="current" id="breadcrumb-current">Đang tải...</span>
@@ -39,11 +39,16 @@ title: Chủ đề học DevOps | MinhNG
 
         <div class="topbar-right">
           <div id="topic-lang-switcher" class="lang-switcher" style="display:none;" role="group" aria-label="Language mode"></div>
-          <a class="pill-btn" href="{{ site.baseurl }}/learn/">
+          <div class="font-zoom-control" role="group" aria-label="Điều chỉnh cỡ chữ">
+            <button class="font-zoom-btn" type="button" data-font-zoom="out" title="Thu nhỏ chữ" aria-label="Thu nhỏ chữ">A-</button>
+            <button class="font-zoom-pct" type="button" data-font-zoom="reset" title="Đặt lại cỡ chữ 100%" aria-label="Đặt lại cỡ chữ 100%"><span data-font-scale-label>100%</span></button>
+            <button class="font-zoom-btn" type="button" data-font-zoom="in" title="Phóng to chữ" aria-label="Phóng to chữ">A+</button>
+          </div>
+          <a class="pill-btn" href="{{ site.baseurl }}/learn/" title="DevOps Roadmap" aria-label="DevOps Roadmap">
             <i class="fa-solid fa-map"></i>
-            <span>Roadmap</span>
+            <span class="topbar-btn-label">Roadmap</span>
           </a>
-          <button class="pill-btn" type="button" onclick="window.openQuickSearch && window.openQuickSearch()">
+          <button class="pill-btn" type="button" onclick="window.openQuickSearch && window.openQuickSearch()" title="Tìm nhanh chủ đề" aria-label="Tìm nhanh chủ đề">
             <i class="fa-solid fa-magnifying-glass"></i>
             <span class="kbd-hint">Ctrl K</span>
           </button>
@@ -83,8 +88,8 @@ title: Chủ đề học DevOps | MinhNG
   </div>
 
   <script src="{{ site.baseurl }}/learn/js/topics-meta.js?v=20261221"></script>
-  <script src="{{ site.baseurl }}/learn/js/storage.js?v=20261221"></script>
-  <script src="{{ site.baseurl }}/learn/js/shell.js?v=20261221"></script>
-  <script src="{{ site.baseurl }}/learn/js/topic.js?v=20261221"></script>
+  <script src="{{ site.baseurl }}/learn/js/storage.js?v=20261221b"></script>
+  <script src="{{ site.baseurl }}/learn/js/shell.js?v=20261221b"></script>
+  <script src="{{ site.baseurl }}/learn/js/topic.js?v=20261221b"></script>
 </body>
 </html>

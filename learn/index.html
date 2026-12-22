@@ -10,7 +10,7 @@ title: DevOps Learning Hub | MinhNG
   <title>{{ page.title }}</title>
   <meta name="description" content="Web app học DevOps & Hệ tính toán phân bố theo lộ trình roadmap.sh, mô hình kiến trúc hệ thống production và 2,700+ câu hỏi trắc nghiệm chuyên sâu (AWS SAA-C03 song ngữ Anh-Việt, NT533 Cloud & Distributed Computing).">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="{{ site.baseurl }}/learn/css/learn.css?v=20261221">
+  <link rel="stylesheet" href="{{ site.baseurl }}/learn/css/learn.css?v=20261221b">
   <script>
     window.LEARN_BASE_URL = "{{ site.baseurl }}";
   </script>
@@ -29,16 +29,21 @@ title: DevOps Learning Hub | MinhNG
             <i class="fa-solid fa-bars"></i>
           </button>
           <nav class="breadcrumbs" aria-label="Breadcrumb">
-            <a href="{{ site.baseurl }}/">minhng.id.vn</a>
-            <span class="sep">/</span>
+            <a class="bc-root" href="{{ site.baseurl }}/">minhng.id.vn</a>
+            <span class="sep bc-root">/</span>
             <span class="current">DevOps Learn</span>
           </nav>
         </div>
 
         <div class="topbar-right">
-          <button class="pill-btn" type="button" onclick="window.openQuickSearch && window.openQuickSearch()">
+          <div class="font-zoom-control" role="group" aria-label="Điều chỉnh cỡ chữ">
+            <button class="font-zoom-btn" type="button" data-font-zoom="out" title="Thu nhỏ chữ" aria-label="Thu nhỏ chữ">A-</button>
+            <button class="font-zoom-pct" type="button" data-font-zoom="reset" title="Đặt lại cỡ chữ 100%" aria-label="Đặt lại cỡ chữ 100%"><span data-font-scale-label>100%</span></button>
+            <button class="font-zoom-btn" type="button" data-font-zoom="in" title="Phóng to chữ" aria-label="Phóng to chữ">A+</button>
+          </div>
+          <button class="pill-btn" type="button" onclick="window.openQuickSearch && window.openQuickSearch()" title="Tìm nhanh chủ đề" aria-label="Tìm nhanh chủ đề">
             <i class="fa-solid fa-magnifying-glass"></i>
-            <span>Tìm nhanh</span>
+            <span class="topbar-btn-label">Tìm nhanh</span>
             <span class="kbd-hint">Ctrl K</span>
           </button>
           <button class="icon-btn" type="button" data-theme-toggle title="Đổi giao diện Sáng/Tối" aria-label="Đổi giao diện Sáng/Tối">
@@ -127,8 +132,8 @@ title: DevOps Learning Hub | MinhNG
   </div>
 
   <script src="{{ site.baseurl }}/learn/js/topics-meta.js?v=20261221"></script>
-  <script src="{{ site.baseurl }}/learn/js/storage.js?v=20261221"></script>
-  <script src="{{ site.baseurl }}/learn/js/shell.js?v=20261221"></script>
+  <script src="{{ site.baseurl }}/learn/js/storage.js?v=20261221b"></script>
+  <script src="{{ site.baseurl }}/learn/js/shell.js?v=20261221b"></script>
   <script src="{{ site.baseurl }}/learn/js/hub.js?v=20261221"></script>
 </body>
 </html>

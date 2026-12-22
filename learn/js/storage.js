@@ -171,4 +171,116 @@
       this.apply(current === 'dark' ? 'light' : 'dark');
     }
   };
+
+  // Persistent reflowable text zoom (scales root rem so text enlarges and fits the viewport cleanly)
+  const FONT_SCALE_KEY = 'minhng_learn_font_scale_v1';
+  const MIN_FONT_SCALE = 0.85;
+  const MAX_FONT_SCALE = 2.0;
+  let zoomToastTimer = null;
+
+  function clampScale(val) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return 1;
+    return Math.round(Math.min(MAX_FONT_SCALE, Math.max(MIN_FONT_SCALE, n)) * 100) / 100;
+  }
+
+  function ensureZoomToast() {
+    let toast = document.getElementById('learn-zoom-toast');
+    if (!toast && document.body) {
+      toast = document.createElement('div');
+      toast.id = 'learn-zoom-toast';
+      toast.className = 'zoom-toast';
+      toast.setAttribute('role', 'status');
+      toast.setAttribute('aria-live', 'polite');
+      toast.innerHTML = `
+        <span id="learn-zoom-toast-text">Cỡ chữ: 100%</span>
+        <button class="zoom-toast-reset" type="button" id="learn-zoom-toast-reset">100%</button>
+      `;
+      document.body.appendChild(toast);
+      const resetBtn = document.getElementById('learn-zoom-toast-reset');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', () => window.LearnFontScale.reset({ showToast: true }));
+      }
+    }
+    return toast;
+  }
+
+  function showZoomToast(scale) {
+    const toast = ensureZoomToast();
+    if (!toast) return;
+    const pct = Math.round(scale * 100);
+    const textEl = document.getElementById('learn-zoom-toast-text');
+    const resetBtn = document.getElementById('learn-zoom-toast-reset');
+    if (textEl) textEl.textContent = `Cỡ chữ: ${pct}%`;
+    if (resetBtn) resetBtn.style.display = pct === 100 ? 'none' : '';
+    toast.classList.add('visible');
+    if (zoomToastTimer) clearTimeout(zoomToastTimer);
+    zoomToastTimer = setTimeout(() => {
+      toast.classList.remove('visible');
+    }, 1500);
+  }
+
+  window.LearnFontScale = {
+    MIN: MIN_FONT_SCALE,
+    MAX: MAX_FONT_SCALE,
+
+    get() {
+      try {
+        const raw = localStorage.getItem(FONT_SCALE_KEY);
+        if (raw !== null) return clampScale(parseFloat(raw));
+      } catch {
+        // ignore
+      }
+      return 1;
+    },
+
+    syncUi(scale) {
+      const pct = Math.round(scale * 100);
+      document.querySelectorAll('[data-font-scale-label]').forEach(el => {
+        el.textContent = `${pct}%`;
+      });
+      document.querySelectorAll('[data-font-zoom="out"]').forEach(btn => {
+        btn.disabled = scale <= MIN_FONT_SCALE + 0.001;
+      });
+      document.querySelectorAll('[data-font-zoom="in"]').forEach(btn => {
+        btn.disabled = scale >= MAX_FONT_SCALE - 0.001;
+      });
+    },
+
+    apply(scale, opts = {}) {
+      const clamped = clampScale(scale);
+      document.documentElement.style.setProperty('--learn-font-scale', String(clamped));
+      if (opts.persist !== false) {
+        try {
+          localStorage.setItem(FONT_SCALE_KEY, String(clamped));
+        } catch {
+          // ignore
+        }
+      }
+      this.syncUi(clamped);
+      if (opts.showToast) {
+        showZoomToast(clamped);
+      }
+      return clamped;
+    },
+
+    step(delta, opts = {}) {
+      const current = clampScale(
+        parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--learn-font-scale')) || this.get()
+      );
+      return this.apply(current + delta, { showToast: true, ...opts });
+    },
+
+    reset(opts = {}) {
+      return this.apply(1, { showToast: true, ...opts });
+    },
+
+    init() {
+      return this.apply(this.get(), { persist: false, showToast: false });
+    }
+  };
+
+  // Apply saved font scale immediately to prevent layout flash
+  window.LearnFontScale.init();
 })();
+
