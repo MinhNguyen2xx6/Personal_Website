@@ -102,10 +102,10 @@ window.DEVOPS_TOPICS = [
     category: 'Distributed & Cloud',
     stage: 4,
     accent: 'green',
-    tags: ['NT533', 'Amdahl/Cluster', 'Virtualization', 'OpenStack/Azure', 'Hadoop/HBase'],
-    description: 'Trọn bộ Hệ tính toán phân bố & Cloud Computing (NT533 — UIT): Client-Server & định luật song song, Cluster (HA/HPC/HTC, DRBD, MPI), Ảo hóa VM/Container/VXLAN/SAN, Case Study Eucalyptus/OpenStack/Azure/OpenFaaS/OpenWhisk, Hadoop (HDFS/MapReduce/HBase), Cloud-Native & ôn thi.',
+    tags: ['NT533', 'Week 1–2', 'Cloud 01–14', 'Tra cứu 81 khái niệm', 'Hadoop/HBase'],
+    description: 'Trọng tâm thi Hệ tính toán phân bố & Cloud Computing (NT533 — Đề đóng, Trắc nghiệm + Tự luận): Week 1–2 (Laws, Cluster), Cloud 01–14 (Ảo hóa, OpenStack/Azure/FaaS, Hadoop/HBase, K8s/Microservices/Controllers), Bảng tra cứu 81 khái niệm, 200 câu TN và mục Tham khảo thêm (15–18).',
     questionCount: 200,
-    theoryCount: 14
+    theoryCount: 15
   },
   {
     id: 'aws',

@@ -10,7 +10,7 @@ title: Chủ đề học DevOps | MinhNG
   <title>{{ page.title }}</title>
   <meta name="description" content="Sơ đồ kiến thức, lí thuyết chi tiết, phân tích hiệu năng/bảo mật và 200 câu hỏi trắc nghiệm DevOps kèm giải thích chuyên sâu.">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="{{ site.baseurl }}/learn/css/learn.css?v=20261223">
+  <link rel="stylesheet" href="{{ site.baseurl }}/learn/css/learn.css?v=20261225">
   <script>
     window.LEARN_BASE_URL = "{{ site.baseurl }}";
   </script>
@@ -74,6 +74,9 @@ title: Chủ đề học DevOps | MinhNG
             <button class="view-tab" type="button" data-topic-tab="services" role="tab" id="tab-services-btn" style="display:none;">
               <span id="tab-services-label">🗂️ AWS In-Scope Services</span> <span class="notion-tag purple" id="tab-services-count" style="margin-left:4px;">0</span>
             </button>
+            <button class="view-tab" type="button" data-topic-tab="glossary" role="tab" id="tab-glossary-btn" style="display:none;">
+              <span id="tab-glossary-label">🔍 Bảng tra cứu khái niệm</span> <span class="notion-tag green" id="tab-glossary-count" style="margin-left:4px;">0</span>
+            </button>
             <button class="view-tab" type="button" data-topic-tab="quiz" role="tab" id="tab-quiz-btn">
               <span id="tab-quiz-label">✍️ Luyện tập trắc nghiệm</span> <span class="notion-tag blue" id="tab-quiz-count" style="margin-left:4px;">200 câu</span>
             </button>
@@ -81,15 +84,16 @@ title: Chủ đề học DevOps | MinhNG
 
           <section id="theory-tab-content"></section>
           <section id="services-tab-content" style="display:none;"></section>
+          <section id="glossary-tab-content" style="display:none;"></section>
           <section id="quiz-tab-content" style="display:none;"></section>
         </div>
       </main>
     </div>
   </div>
 
-  <script src="{{ site.baseurl }}/learn/js/topics-meta.js?v=20261223"></script>
-  <script src="{{ site.baseurl }}/learn/js/storage.js?v=20261223"></script>
-  <script src="{{ site.baseurl }}/learn/js/shell.js?v=20261223"></script>
-  <script src="{{ site.baseurl }}/learn/js/topic.js?v=20261223"></script>
+  <script src="{{ site.baseurl }}/learn/js/topics-meta.js?v=20261225"></script>
+  <script src="{{ site.baseurl }}/learn/js/storage.js?v=20261225"></script>
+  <script src="{{ site.baseurl }}/learn/js/shell.js?v=20261225"></script>
+  <script src="{{ site.baseurl }}/learn/js/topic.js?v=20261225"></script>
 </body>
 </html>

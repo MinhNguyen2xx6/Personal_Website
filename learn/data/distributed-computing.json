@@ -4,7 +4,7 @@
   "shortTitle": "Hệ tính toán phân bố",
   "icon": "🌐",
   "category": "Distributed & Cloud",
-  "description": "Tổng hợp trọn bộ kiến thức học phần Hệ tính toán phân bố (NT533 — UIT) & Cloud Computing từ các định luật nền tảng (Moore, Von Neumann, Amdahl, Gustafson), Cluster Computing (HA/HPC/HTC, DRBD, MPI/PVM, Gearman), Hạ tầng & Ảo hóa Cloud (VM, Container, VXLAN/SDN, SAN/NAS/Object), Case Study IaaS/PaaS/FaaS/SaaS (Eucalyptus, OpenStack, Windows Azure, OpenFaaS, OpenWhisk), Hệ sinh thái Hadoop (HDFS, MapReduce, HBase) đến Orchestration, Microservices, Edge, Security và chiến lược ôn thi.",
+  "description": "Trọng tâm ôn thi Hệ tính toán phân bố & Cloud Computing (NT533 — Đề đóng, Trắc nghiệm + Tự luận): Week 1–2 (Client-Server, Moore/Von Neumann/Amdahl/Gustafson, SMP/AMP, Cluster HA/HPC/HTC, DRBD, PVM/MPI, Gearman), Week 3–11 Cloud Computing Chương 01–14 (Elasticity, Datacenter Pods/Leaf-Spine, VM/Container, VXLAN/NAT/SDN, SAN/NAS/Object, Case Study Eucalyptus/OpenStack/Windows Azure/eyeOS, Automation/K8s, Hadoop HDFS/MapReduce/HBase, Microservices/Controllers, Serverless/OpenFaaS/OpenWhisk), Bảng tra cứu 75 khái niệm cốt lõi, 200 câu trắc nghiệm và mục Tham khảo thêm (Slide 15–18).",
   "references": [
     {
       "label": "Ôn tập Hệ tính toán phân bố — thu4n.dev",
@@ -29,8 +29,8 @@
   ],
   "overview": {
     "intro": [
-      "**Hệ tính toán phân bố (Distributed Computing — NT533)** nghiên cứu cách kết nối nhiều máy tính độc lập qua mạng để vận hành như một hệ thống thống nhất (*\"The network is the computer\"*), giải quyết giới hạn hiệu năng đơn nhân của kiến trúc Von Neumann và đáp ứng nhu cầu tính toán, lưu trữ quy mô lớn. Lộ trình học đi từ nền tảng **Client–Server**, các định luật tăng tốc song song (**Moore, Von Neumann Bottleneck, Amdahl, Gustafson**), **Cluster Computing** (**HA, HPC, HTC**, Shared Nothing/DRBD vs Shared Disk, PVM/MPI, Gearman) cho tới bước chuyển dịch sang **Điện toán đám mây (Cloud Computing)** — nơi hạ tầng CNTT biến đổi từ sản phẩm phần cứng thành dịch vụ đàn hồi trả theo mức dùng.",
-      "Trọng tâm thực tiễn và thi cử bao phủ toàn diện 4 trụ cột: **(1) Nền tảng & Ảo hóa Cloud** (Datacenter Pods, Leaf-Spine/ECMP, Hypervisor Ring -1, Live Migration, Containers/Namespaces, VLAN/VXLAN/NAT/SDN, Block/File/Object Storage); **(2) Case Study IaaS, PaaS, FaaS & SaaS** (Eucalyptus, OpenStack, Windows Azure/SQL Azure/AppFabric, OpenFaaS, Apache OpenWhisk, eyeOS); **(3) Big Data & Hadoop Ecosystem** (HDFS NameNode/DataNode/Data Locality, MapReduce JobTracker/TaskTracker/WordCount, HBase HMaster/RegionServer/Column Family); và **(4) Cloud-Native Systems** (Automation, Kubernetes Orchestration, Microservices & Service Mesh, Control Loops/Hysteresis, DevOps/SRE, Edge Computing, Zero-Trust Security). Phần cuối cung cấp đầy đủ công thức tính toán và khung trả lời **tự luận thiết kế giải pháp** sát đề thi NT533 (90 phút, đề đóng: 30–40 câu trắc nghiệm 6đ + 2–3 câu tự luận 4đ)."
+      "**Hệ tính toán phân bố & Cloud Computing (NT533)** nghiên cứu cách kết nối nhiều máy tính độc lập qua mạng để vận hành như một hệ thống thống nhất (*\"The network is the computer\"*), vượt qua giới hạn đơn nhân Von Neumann và biến hạ tầng CNTT thành dịch vụ đàn hồi trả theo mức dùng. **Phạm vi thi chính thức (Đề đóng — không sử dụng tài liệu; Trắc nghiệm + Tự luận)** tập trung trọn vẹn vào **Week 1–2** (`slideset_01`, `slideset_02`) và **Week 3–11: Cloud Computing Chương 01–14** (`01-motivation` → `14-serverless`, kèm Case Study IaaS/PaaS/SaaS, FaaS và Hadoop/HBase).",
+      "Toàn bộ **14 chương trọng tâm thi** được biên soạn chi tiết đến từng công thức, thông số, luồng gói tin và vết chạy ví dụ; đi kèm **Bảng tra cứu khái niệm** hỗ trợ tìm nhanh định nghĩa/phân biệt tức thì và **200 câu hỏi trắc nghiệm** phân loại theo chuyên đề. Riêng **Chương 15** (*DevOps/SRE, Edge Computing, Cloud Security & Độ phức tạp* — Slide `15–18`) và nhóm câu hỏi tương ứng được **giữ lại và đánh dấu rõ `[Tham khảo thêm · Ngoài phạm vi thi 01–14]`** để bạn đọc mở rộng hoặc áp dụng thêm vào câu tự luận thiết kế giải pháp."
     ],
     "diagram": {
       "title": "Sơ đồ liên kết kiến thức Hệ tính toán phân bố & Cloud Computing (NT533)",
@@ -104,25 +104,25 @@
         },
         {
           "id": "cloud-native-ops",
-          "label": "Orchestration & Mesh",
-          "sub": "K8s · Controllers · DevOps",
+          "label": "Automation & K8s",
+          "sub": "Slide 09–10 & 12–13",
           "icon": "⚙️",
           "accent": "blue",
           "row": 1,
           "col": 2,
-          "sectionId": "automation-orchestration-controllers",
-          "relation": "Tự động hóa và điều phối ứng dụng Cloud-Native quy mô lớn: Imperative vs Declarative, Push vs Pull, Kubernetes Control Plane & Pods, kiến trúc Microservices & Service Mesh Proxy, vòng lặp điều khiển (Control Loop, Hysteresis, Stabilization Window) và DevOps/SRE (Canary, Blue-Green, Error Budgets)."
+          "sectionId": "automation-orchestration",
+          "relation": "Chương 12–13 (Cloud 09, 10, 12, 13): Tự động hóa Datacenter (5 cấp độ, Imperative/Declarative, Push/Pull), Điều phối Kubernetes (Pods, Init Containers, Control Plane), Microservices & Service Mesh Proxy, và Vòng lặp điều khiển (Control Loops, Hysteresis, Stabilization Window)."
         },
         {
           "id": "edge-security-exam",
-          "label": "Edge, Security & Exam",
-          "sub": "Zero-Trust · Đề thi NT533",
+          "label": "Ôn thi & Tham khảo",
+          "sub": "Đề đóng · C14 & Ref 15–18",
           "icon": "🛡️",
           "accent": "red",
           "row": 1,
           "col": 3,
           "sectionId": "exam-strategy-essay-design",
-          "relation": "Hoàn thiện bức tranh hệ thống phân tán hiện đại và ôn thi cuối kỳ: Edge Computing & In-ISP Caching giảm độ trễ, Cloud Security (Zero-Trust, E2E Encryption, SSO/IdM, VPN vs SSH Tunnel), xử lý độ phức tạp phân tán và bộ công thức + mẫu tự luận thiết kế giải pháp theo 4 trụ cột Scalability–Availability–Security–Cost."
+          "relation": "Chương 14 tổng hợp trọn bộ chiến lược thi đề đóng (Week 1–2 & Cloud 01–14): 6 công thức tính toán, phân loại đồ án, khung 4 trụ cột tự luận (Scalability–Availability–Security–Cost) kèm 2 bài mẫu thiết kế. Chương 15 lưu giữ phần Tham khảo thêm (Slide 15–18: DevOps/SRE, Edge, Zero-Trust Security)."
         }
       ],
       "edges": [
@@ -213,7 +213,7 @@
   "theory": [
     {
       "id": "fundamentals-laws",
-      "title": "1. Client–Server, Các định luật cơ bản & Kiến trúc Máy tính song song",
+      "title": "1. [Week 1] Client–Server, Các định luật cơ bản & Kiến trúc Máy tính song song",
       "summary": "Mô hình Client–Server (5 tác vụ, 4 loại Client, bài toán tính tiền điện Thin vs Fat Client), các định luật nền tảng (Moore, Von Neumann Bottleneck, Amdahl, Gustafson) và phân loại máy tính song song (Shared Memory SMP/AMP vs Distributed Memory).",
       "content": [
         "Lịch sử phát triển hệ thống máy tính trải qua 5 thế hệ, trong đó **Thế hệ thứ 5 (từ năm 2000 đến nay)** gắn liền với khẩu hiệu **\"The network is the computer\"** — đánh dấu sự bùng nổ của hệ tính toán phân bố (Cluster, Grid, Cloud, P2P), bộ xử lý đa nhân (Multicore), công nghệ ảo hóa (VMware, Xen, KVM, Docker) và phần mềm mã nguồn mở. Nền tảng sơ khai nhất của ứng dụng phân tán là **mô hình Client–Server (kiến trúc 2 tầng / two-tier model)**, bao gồm một hoặc nhiều **Client** (người tiêu thụ dịch vụ — *consumer*, chủ động khởi tạo kết nối) và **Server** (người cung cấp dịch vụ/dữ liệu — *producer*) giao tiếp theo một giao thức xác định.",
@@ -228,7 +228,11 @@
         "**Độ mịn (Granularity) — Ví dụ dán giấy tường**: 1 thợ mất 60 phút, 2 thợ mất 30 phút (hợp lý), nhưng 60 thợ không thể xong trong 1 phút vì vướng víu, tranh chấp tài nguyên (thang, bàn) — minh họa cho chi phí đồng bộ `o(N)` khiến đường cong SpeedUp đạt đỉnh rồi **đi xuống** khi `N` quá lớn.",
         "**Định luật Gustafson (John Gustafson, 1988)**: Khắc phục góc nhìn bi quan của Amdahl bằng nhận xét: *\"Khi số CPU tăng lên, kích thước bài toán cũng tăng theo\"* (*\"A problem, which is sufficiently large, can be parallelized efficiently\"*). Khi đó phần tuần tự trở nên không đáng kể và công thức là `S = (1 - P) + N * P` (hay `s + N*p`) → khi `N → ∞`, `SpeedUp` tăng **tuyến tính** theo `N` (phổ biến trong khí tượng, thủy động lực học, Monte Carlo tính số Pi, Ray Tracing POV-Ray).",
         "**Phân biệt đồ thị Amdahl vs Gustafson (hay ra trắc nghiệm)**: Đồ thị **Amdahl** cho thấy hiệu quả tăng chậm dần, tiệm cận trần `1/(1-P)` hoặc giảm xuống do `o(N)` khi tăng số core (kích thước bài toán nhỏ/cố định). Đồ thị **Gustafson** cho thấy đường SpeedUp gần tuyến tính khi bài toán đủ lớn.",
-        "**2 loại Máy tính song song (Parallel Computers)**: (1) **Shared Memory**: toàn bộ bộ nhớ thuộc một không gian địa chỉ thống nhất truy cập qua interconnect (dễ gặp vấn đề đồng bộ ghi & cache coherence). Gồm **SMP (Symmetric Multiprocessing)** — phân phối động tiến trình đều cho mọi CPU, mọi CPU truy cập bộ nhớ tốc độ như nhau — và **AMP (Asymmetric Multiprocessing)** — gán vai trò cố định cho từng CPU (VD: IBM Cell 1 PPE + 8 SPE, DEC VAX-11/782); (2) **Distributed Memory (Cluster / Multicomputer)**: mỗi CPU chỉ truy cập bộ nhớ cục bộ của riêng mình, giao tiếp giữa các nút qua mạng (chậm hơn nhiều so với bus bộ nhớ) — mỗi nút là một máy tính độc lập."
+        "**2 loại Máy tính song song (Parallel Computers)**: (1) **Shared Memory**: toàn bộ bộ nhớ thuộc một không gian địa chỉ thống nhất truy cập qua interconnect (dễ gặp vấn đề đồng bộ ghi & cache coherence). Gồm **SMP (Symmetric Multiprocessing)** — phân phối động tiến trình đều cho mọi CPU, mọi CPU truy cập bộ nhớ tốc độ như nhau — và **AMP (Asymmetric Multiprocessing)** — gán vai trò cố định cho từng CPU (VD: IBM Cell 1 PPE + 8 SPE, DEC VAX-11/782); (2) **Distributed Memory (Cluster / Multicomputer)**: mỗi CPU chỉ truy cập bộ nhớ cục bộ của riêng mình, giao tiếp giữa các nút qua mạng (chậm hơn nhiều so với bus bộ nhớ) — mỗi nút là một máy tính độc lập.",
+        "**5 Thế hệ Hệ thống Máy tính (Slideset 01)**: Đến 1940 (máy tính cơ-điện); 1940–1955 (ống chân không, rơ-le); 1955–1965 (Transistor, batch processing); 1965–1980 (Mạch tích hợp IC, time sharing); 1980–2000 (VLSI, Vi xử lý, PC/Workstation); **Thế hệ 5 (2000–nay)**: *\"The network is the computer\"* — Cluster/Cloud/Grid/P2P, Multicore, Ảo hóa (VMware/Xen/KVM/Docker), Mã nguồn mở (Linux/BSD).",
+        "**Tần số & Chu kỳ DRAM minh họa Von Neumann Bottleneck**: Công thức `f = 1 / T`. Với **DDR-400 SDRAM**, thời gian truy cập `T = 5 ns` → tương đương tần số chỉ **`200 MHz`** (`1 / (5×10^-9)`); **DDR3-2400** có `T = 0.833 ns` → **`1200 MHz`** — vẫn chậm hơn nhiều so với tốc độ xử lý CPU đa nhân.",
+        "**Thí nghiệm Monte Carlo tính π & POV-Ray (Slideset 01)**: Nội tiếp hình tròn bán kính `r` trong hình vuông cạnh `2r` → tỷ lệ số điểm rơi trong hình tròn `AC / AS = π / 4`. Khi dựng hình song song bằng `task-distributor + POV-Ray`: với ảnh nhỏ (`200×150`), phần tuần tự chi phối thể hiện **Định luật Amdahl**; khi tăng độ phân giải lên `6400×4800`, hiệu năng mở rộng tuyến tính thể hiện **Định luật Gustafson**.",
+        "**Bậc độ lớn dữ liệu & Hai quan điểm đối lập**: Thứ tự chuẩn `KB → MB → GB → TB → PB → EB → ZB`. Nhớ 2 câu trích dẫn kinh điển: **Seymour Cray** (*\"Bạn chọn 2 con bò khỏe hay 1024 con gà để cày ruộng?\"* — ủng hộ siêu máy tính ít CPU cực mạnh) đối lập với **W. Gropp, E. Lusk & A. Skjellum (Using MPI, 1996)** (*\"Để kéo xe lớn hơn, thêm nhiều bò dễ hơn là nuôi một con bò khổng lồ\"* — triết lý Cluster/Distributed Computing)."
       ],
       "table": {
         "headers": [
@@ -277,7 +281,7 @@
     },
     {
       "id": "cluster-computing",
-      "title": "2. Cluster Computing: Phân loại, HA/HPC/HTC, Shared Nothing/Disk & PVM/MPI/Gearman",
+      "title": "2. [Week 2] Cluster Computing: HA, HPC, HTC, Shared Nothing/Disk & PVM/MPI/Gearman",
       "summary": "Định nghĩa cụm máy tính (Cluster), tiêu chí phân loại, 3 lĩnh vực ứng dụng (HA, HPC, HTC), cơ chế Failover/Failback/Split-Brain, kiến trúc Shared Nothing (DRBD) vs Shared Disk (SAN/NAS/iSCSI), Beowulf vs Wulfpack, so sánh PVM vs MPI và Gearman.",
       "content": [
         "**Cluster Computing** là kỹ thuật tính toán song song trên hệ thống có **bộ nhớ phân tán (Distributed Memory)**. Một Cluster gồm tối thiểu **2 nút (nodes)** độc lập kết nối với nhau qua mạng máy tính (Fast/Gigabit Ethernet cho cụm nhỏ; InfiniBand/Myrinet tốc độ cao cho cụm hàng trăm nút), thường chịu sự điều phối của một **Master node** và gắn với bộ lưu trữ chia sẻ. Dưới góc nhìn người dùng, cả cụm vận hành như một hệ thống đơn nhất (**virtual uniprocessor system**). Nếu các nút chỉ tham gia cụm ngoài giờ hành chính còn ban ngày làm máy trạm nhân viên thì gọi là **Cluster of Workstations (COWs)** hoặc **Network of Workstations (NOWs)** (*Feierabendcluster*).",
@@ -293,7 +297,10 @@
         "**Beowulf vs Wulfpack (HPC)**: Cụm HPC dùng OS mã nguồn mở/miễn phí (Linux) gọi là **Beowulf Cluster**; dùng Windows gọi là **Wulfpack**. Đặc trưng của Beowulf: **không bao giờ là COW** (các nút chỉ phục vụ riêng cho cụm), điều khiển qua 1 Master node, các Worker node dùng phần cứng PC phổ thông (không dự phòng), không có thiết bị I/O (chỉ truy cập qua mạng). Ví dụ kinh điển: *Stone SouperComputer* (1997).",
         "**Thư viện lập trình Message Passing — PVM vs MPI**: Cả hai đều **không phải ngôn ngữ lập trình** mà là bộ thư viện cho C/C++ và Fortran 77/90. **PVM (1989)** gồm daemon + thư viện + công cụ, thiết kế cho môi trường **không đồng nhất (Heterogeneous)** (tự chuyển đổi little/big endian), chú trọng **tính khả chuyển (Portability)**. **MPI (1993–94)** **không có daemon**, thiết kế cho môi trường **đồng nhất (Homogeneous)**, chú trọng **hiệu năng và bảo mật (Performance & Security)**.",
         "**Các hàm MPI trọng tâm**: `MPI_Init` / `MPI_Finalize` (khởi tạo/đóng, tạo communicator `MPI_COMM_WORLD`), `MPI_Comm_size` (tổng số tiến trình), `MPI_Comm_rank` (ID duy nhất từ 0), `MPI_Send` / `MPI_Recv` (**1-to-1** blocking), `MPI_Bcast` (gửi cùng dữ liệu **1-to-many**), `MPI_Scatter` (chia mảng gửi **1-to-many**), `MPI_Gather` (gom dữ liệu **many-to-1**), `MPI_Allgather` (**many-to-many** = Gather + Bcast), `MPI_Barrier` (đồng bộ rào chắn), `MPI_Reduce` (gom kết quả tính toán về root, VD tính số Pi), `MPI_Wtime` (đo thời gian).",
-        "**Gearman Framework**: Tên viết đảo chữ của *\"manager\"*, hỗ trợ đa ngôn ngữ (C, Perl, PHP, Python, C#, Java, .NET, UNIX shell). Gán 1 trong **3 vai trò**: **Client** (gửi job) → **Job Server** (điều phối job) → **Worker** (đăng ký với Job Server và thực thi). **Lưu ý bảo mật quan trọng**: Gearman chạy trên **port 4730**, **không mã hóa và không có cơ chế xác thực** → chỉ được dùng trong mạng riêng an toàn (private network), chia sẻ dữ liệu qua NFS/Samba/GlusterFS."
+        "**Gearman Framework**: Tên viết đảo chữ của *\"manager\"*, hỗ trợ đa ngôn ngữ (C, Perl, PHP, Python, C#, Java, .NET, UNIX shell). Gán 1 trong **3 vai trò**: **Client** (gửi job) → **Job Server** (điều phối job) → **Worker** (đăng ký với Job Server và thực thi). **Lưu ý bảo mật quan trọng**: Gearman chạy trên **port 4730**, **không mã hóa và không có cơ chế xác thực** → chỉ được dùng trong mạng riêng an toàn (private network), chia sẻ dữ liệu qua NFS/Samba/GlusterFS.",
+        "**Lịch sử Cluster Computing (Slideset 02)**: Năm **1983**, DEC giới thiệu **VAXcluster** nối nhiều máy VAX-11 qua đường serial (CI = ComputerInterconnect, HSC = Hierarchical Storage Controller, Star Coupler); năm **1987** bán VAX 8974/8978 (4 hoặc 8 nút). Đầu thập niên **1990**, máy trạm UNIX trong công ty/trường đại học chỉ dùng **5–10% công suất** nên thúc đẩy sự ra đời của middleware Message Passing (**PVM, MPI**).",
+        "**Quy trình biên dịch và chạy chương trình MPI trên cụm (Slideset 02)**: (1) Tạo khóa SSH trên Master (`ssh-keygen -t rsa`) và chép public key sang `authorized_keys` các Worker; (2) Biên dịch bằng **`mpicc hello_world.c -o hello_world`**; (3) Phân phối file thực thi tới **cùng một đường dẫn thư mục trên mọi nút** bằng `scp`; (4) Chạy song song qua **`mpirun -np 6 --hostfile hostfile ./hello_world`**. Ngoài `MPI_Finalize()`, có **`MPI_Abort(comm, errorcode)`** để ngắt khẩn cấp và **`MPI_Get_count(status, datatype, &count)`** để đếm số phần tử nhận được.",
+        "**Ví dụ lệnh vận hành Gearman (Slideset 02)**: Worker đăng ký hàm xử lý bằng cờ `-w` (VD: chạy script `resizer-worker.sh` dùng ImageMagick trên thư mục chia sẻ `/src/media`), còn Client gửi hàng loạt job bất đồng bộ (background) bằng cờ `-b`: `find /srv/media/images -name \"*.jpg\" -exec gearman -b -h gman-jserver -f Resizer {} \\;`."
       ],
       "table": {
         "headers": [
@@ -342,7 +349,7 @@
     },
     {
       "id": "cloud-elasticity-models",
-      "title": "3. Nền tảng Cloud Computing, Elastic Computing & Mô hình Dịch vụ / Triển khai",
+      "title": "3. [Cloud 01–03] Nền tảng Cloud Computing, Elastic Computing & Mô hình Dịch vụ / Triển khai",
       "summary": "Bản chất chuyển đổi CNTT thành dịch vụ, động lực kinh tế (CAPEX/OPEX, Power Wall), 2 công nghệ nền tảng (Virtualization & Web Services RPC/SOAP/REST), Elastic Computing, Private/Public/Hybrid/Multi-Cloud, Vendor Lock-in và ma trận trách nhiệm IaaS/PaaS/FaaS/SaaS.",
       "content": [
         "**Cloud Computing (Điện toán đám mây)** là sự chuyển dịch căn bản của CNTT từ **Sản phẩm (Product)** sang **Dịch vụ (Service)**: cung cấp theo nhu cầu (*on-demand*) các tài nguyên tính toán (máy chủ, lưu trữ, mạng, CSDL, phần mềm, phân tích) qua Internet và tính phí theo mức sử dụng thực tế (*pay-as-you-go*). Mỗi dịch vụ đám mây cần được cam kết thông qua **SLA (Service Level Agreement)**. Nếu dịch vụ do bộ phận nội bộ doanh nghiệp vận hành thì gọi là **Inhouse**, còn thuê nhà cung cấp bên thứ ba gọi là **Outsourcing**.",
@@ -357,7 +364,10 @@
         "**IaaS (Infrastructure as a Service)**: Cung cấp tài nguyên ảo hóa tương đương hạ tầng vật lý (VM, mạng ảo, block storage, load balancer). Khách hàng có **toàn quyền kiểm soát OS và ứng dụng** (VD: AWS EC2, Azure VM, GCE, DigitalOcean, OpenStack, Eucalyptus).",
         "**PaaS (Platform as a Service)**: Trừu tượng hóa hạ tầng, OS và middleware; cung cấp sẵn trình biên dịch, thư viện, runtime để lập trình viên chỉ tập trung viết code (VD: Windows Azure, Google App Engine, Heroku, AWS Elastic Beanstalk, AppScale). Hạn chế: **kém linh hoạt** (OS cố định, giới hạn ngôn ngữ/legacy app) và **Vendor Lock-in cao**.",
         "**FaaS (Function as a Service / Serverless)**: Phân nhánh của PaaS cho phép chạy từng hàm sự kiện (*event-driven*), không quản trị server/VM/container, tự động scale-to-zero và trả phí theo lượt gọi (VD: AWS Lambda, Azure Functions, Google Cloud Functions, OpenFaaS, Apache OpenWhisk).",
-        "**SaaS (Software as a Service)**: Phần mềm hoàn chỉnh ở đỉnh ngăn xếp, truy cập trực tiếp qua trình duyệt (*thin client*), **không yêu cầu cài đặt phần mềm phía client**, đồng bộ trạng thái trên mây và HA cao (VD: Google Workspace, Office 365, Salesforce, GitHub, Dropbox, Zoom, eyeOS). Hạn chế: tính năng cố định, khó tích hợp ứng dụng nội bộ (*interoperability*) và khó rút dữ liệu (*vendor lock-in*)."
+        "**SaaS (Software as a Service)**: Phần mềm hoàn chỉnh ở đỉnh ngăn xếp, truy cập trực tiếp qua trình duyệt (*thin client*), **không yêu cầu cài đặt phần mềm phía client**, đồng bộ trạng thái trên mây và HA cao (VD: Google Workspace, Office 365, Salesforce, GitHub, Dropbox, Zoom, eyeOS). Hạn chế: tính năng cố định, khó tích hợp ứng dụng nội bộ (*interoperability*) và khó rút dữ liệu (*vendor lock-in*).",
+        "**Tiến hóa phần cứng siêu máy tính → Cụm thương phẩm (Slide 01)**: Từ **Cray Y-MP** (1988–1989: 2–8 bộ xử lý vector), **NEC Earth Simulator** (2002–2004: 640 nút SX-6), đến **Selene** (2021: AMD Epyc + NVIDIA GPUs) — xu hướng tất yếu là gom linh kiện phổ thông (*off-the-shelf commodity*) đạt tỷ lệ **GFLOPS/Watt** và hiệu năng/giá tốt hơn.",
+        "**Lợi thế phần cứng tự thiết kế của Public Cloud (Slide 03)**: Các ông lớn như Facebook (**Open Compute Project**, máy chủ 4×Intel Xeon + NIC 50Gbps không theo chuẩn 1U, switch **F16 Minipack 128×100Gbps** tự lắp ráp transceiver và tự viết phần mềm) hay Google (làm mát bằng tường lọc khí trời, công bố minh bạch **Incident Post-mortems**) đạt chi phí thấp hơn mọi Private Cloud.",
+        "**2 Chiến lược triển khai Multi-Cloud (Slide 03)**: (1) **Ánh xạ ứng dụng khác nhau lên các Public Cloud khác nhau** (VD chia theo đơn vị kinh doanh — ít phức tạp kỹ thuật hơn); (2) **Chạy mọi ứng dụng trên tất cả các Cloud** (đòi hỏi viết ứng dụng tương thích đa Cloud, tốn chi phí đồng bộ/di chuyển dữ liệu và lớp phần mềm trung gian)."
       ],
       "table": {
         "headers": [
@@ -420,7 +430,7 @@
     },
     {
       "id": "datacenter-infrastructure",
-      "title": "4. Hạ tầng Datacenter: Racks, Pods, Power/Cooling & Mạng Leaf-Spine",
+      "title": "4. [Cloud 04] Hạ tầng Datacenter: Racks, Pods, Power/Cooling & Mạng Leaf-Spine",
       "summary": "Cấu trúc vật lý của trung tâm dữ liệu đám mây (1U Server, Racks, Aisles, Pods), quản trị điện năng & làm mát (Hot/Cold Containment, Liquid Cooling), lưu lượng North–South vs East–West, mạng Fat-Tree / Leaf-Spine với ECMP và tiến hóa lưu trữ từ xa.",
       "content": [
         "Để phục vụ hàng trăm nghìn máy chủ cho hàng triệu ứng dụng đám mây, trung tâm dữ liệu hiện đại (*Cloud Datacenter*) được mô-đun hóa chặt chẽ theo phân cấp: các **máy chủ dạng rackable** (đo bằng đơn vị `U`, ví dụ máy chủ `1U`) lắp vào **Rack** → xếp thành các **Hàng (Rows)** xen kẽ **Lối đi (Aisles)** → nhóm thành các **Pod** (thường gồm 12–16 racks, đi kèm bộ phân phối điện PDU và hệ thống quản lý riêng, VD: *NVIDIA DGX SuperPod*) → nhiều Pod hợp thành một **Datacenter**.",
@@ -432,7 +442,9 @@
         "**Kết nối Rack & NIC Offloading**: Mỗi Rack có 1–2 **Top-of-Rack (ToR) switches**; mỗi server thường cắm 2 cổng (ví dụ 10Gbps) lên 2 ToR để dự phòng, còn ToR nối lên trên bằng các đường uplink tốc độ cao (40/100/400Gbps). Server hiện đại đẩy tác vụ mạng xuống card mạng (**NIC Offloading**) để giải phóng CPU: tính/kiểm tra **IP checksum**, **TCP segmentation**, và **mã hóa/giải mã TLS**.",
         "**Leaf–Spine Topology & ECMP**: Mỗi Leaf (ToR) switch kết nối trực tiếp tới **tất cả** các Spine switches (không cần kiến trúc cây phân cấp hẹp ở đỉnh). Các switch dùng **ECMP (Equal Cost Multipath)** để chia đều tải qua các đường song song có cùng chi phí (ví dụ 4 Spine → mỗi Spine gánh 25% lưu lượng). Khi 1 Spine hỏng, băng thông giảm một phần nhưng vẫn còn đường thay thế, hệ thống tiếp tục hoạt động.",
         "**Đường đi ngắn theo cục bộ (Multi-layer Topologies)**: Giao tiếp giữa 2 server **cùng Rack** chỉ qua **ToR switch**; giữa 2 server **cùng Pod** đi qua **ToR → Spine → ToR**; giữa 2 server **khác Pod** mới phải leo lên **Super-Spine switches**. Do đó, tối ưu đặt các VM/Container hay giao tiếp vào cùng Rack/Pod giúp giảm mạnh độ trễ và băng thông liên Pod.",
-        "**Tiến hóa Lưu trữ trong Datacenter**: Từ mô hình cổ điển (mỗi server gắn nhiều HDD cục bộ + phần cứng chuyên dụng SCSI/Fibre Channel) sang mô hình hiện đại: server tính toán chỉ gắn rất ít ổ đĩa cục bộ, còn **dữ liệu (SSD) được lưu tập trung từ xa (Remote Virtualized Block Storage)** và truy cập qua mạng tiêu chuẩn. Vì mỗi thao tác đọc/ghi đĩa của VM đều đi qua mạng, lưu trữ cần được đặt gần (trong cùng Rack hoặc Pod) để giảm độ trễ."
+        "**Tiến hóa Lưu trữ trong Datacenter**: Từ mô hình cổ điển (mỗi server gắn nhiều HDD cục bộ + phần cứng chuyên dụng SCSI/Fibre Channel) sang mô hình hiện đại: server tính toán chỉ gắn rất ít ổ đĩa cục bộ, còn **dữ liệu (SSD) được lưu tập trung từ xa (Remote Virtualized Block Storage)** và truy cập qua mạng tiêu chuẩn. Vì mỗi thao tác đọc/ghi đĩa của VM đều đi qua mạng, lưu trữ cần được đặt gần (trong cùng Rack hoặc Pod) để giảm độ trễ.",
+        "**Quy mô Mega Datacenter & Bài toán chọn kích thước Pod (Slide 04)**: Ví dụ thực tế Switch Tahoe-Reno có tổng công suất **815 MW** trên diện tích **670.000 m²**. Khi chọn kích thước Pod (thường **12–16 racks**) cần cân bằng 4 tiêu chí: *Incremental growth* (Pod nhỏ dễ mở rộng từng bước), *Impact of failures* (với **25 VM/rack unit**, Pod 16-rack chứa tới **16.000 VM**), *Management* (Pod nhỏ dễ test/sửa), và *Computing capacity* (Pod lớn chứa ứng dụng lớn không cần tách qua nhiều Pod).",
+        "**Tốc độ liên kết Ethernet & Link Aggregation (Slide 04)**: Chuẩn Ethernet Datacenter có các mức **`1, 10, 40, 100, 400 Gbps`**. Vì phần cứng tốc độ siêu cao đắt và ít được kiểm chứng hơn phần cứng phổ thông, Datacenter dùng **Link Aggregation (Bonding)** gộp nhiều liên kết vật lý thành 1 đường logic (tốn thêm cáp/cổng và chịu giới hạn phần cứng) kết hợp **Leaf–Spine + ECMP**."
       ],
       "table": {
         "headers": [
@@ -471,7 +483,7 @@
     },
     {
       "id": "virtualization-vm-container",
-      "title": "5. Ảo hóa Máy chủ: Virtual Machines (Hypervisor, Live Migration) & Containers",
+      "title": "5. [Cloud 05–06] Ảo hóa Máy chủ: Virtual Machines (Hypervisor, Live Migration) & Containers",
       "summary": "Cơ chế Protection Rings & MMU, so sánh 3 kỹ thuật ảo hóa (Software Emulation, Paravirtualization, Full Virtualization Ring -1), Virtual I/O, Type-1 vs Type-2 Hypervisor, quy trình Live Migration 3 pha và so sánh sâu VM vs Containers (Linux Namespaces, Docker vs LXC).",
       "content": [
         "Để chạy nhiều máy ảo của các khách thuê khác nhau (thậm chí chứa mã độc) trên cùng một máy chủ vật lý một cách an toàn, hệ thống phải bảo vệ tuyệt đối 3 tài nguyên: **CPU**, **Memory** và **I/O devices**. Trên máy tính bình thường, CPU có các **Vòng bảo vệ (Protection Rings)**: ứng dụng chạy ở **Ring 3** (không đặc quyền), còn hệ điều hành chạy ở **Ring 0** (toàn quyền cấu hình MMU, lập lịch CPU, truy cập I/O). Vấn đề nảy sinh khi chạy máy ảo: bản thân **Guest OS bên trong VM cũng có kernel** và muốn chạy các lệnh đặc quyền!",
@@ -485,7 +497,9 @@
         "**Live Migration 3 giai đoạn (tránh ngắt kết nối mạng của Stop-Migrate-Restart)**: **(1) Pre-copy**: sao chép toàn bộ RAM của VM sang server đích trong khi VM vẫn đang chạy; **(2) Stop-and-copy**: tạm dừng VM cực ngắn để sao chép lại các trang nhớ vừa bị thay đổi (*dirty pages*); **(3) Post-copy / Sync volatile state**: đồng bộ trạng thái CPU và thiết bị I/O rồi tiếp tục chạy tại server đích. Giai đoạn 2 và 3 diễn ra cực nhanh nên người dùng không cảm nhận được gián đoạn.",
         "**6 Linux Namespaces tạo nên Container**: **Mount** (hệ thống tập tin), **Processes (PID)**, **Network** (IP, cổng, bảng định tuyến riêng), **IPC** (giao tiếp liên tiến trình), **Users** (UID/GID), **Name resolution (UTS)** — cùng cơ chế chia sẻ có kiểm soát (ví dụ các container trong cùng 1 Kubernetes Pod có thể dùng chung Network Namespace).",
         "**Hạn chế của Container so với VM**: Container chạy chung **Host OS Kernel**, nên **không thể chạy ứng dụng Windows trên Linux container** (cần VM) và không thể dùng tính năng kernel chưa được Host OS hỗ trợ; mức cô lập kém tuyệt đối hơn VM.",
-        "**Docker vs LXC & Chuẩn hóa Runtime**: **Docker** hướng tới **1 ứng dụng nhỏ gọn / 1 container**, đóng gói kèm thư viện phụ thuộc trong **Read-Only Image** (bất biến, tái lập nhất quán, thay đổi mất khi khởi động lại), xây dựng bằng `Dockerfile`, chia sẻ qua Registry (DockerHub). Runtime đã được chuẩn hóa mã nguồn mở thành **`containerd`** (dùng bởi Docker, Kubernetes, Podman). Ngược lại, **LXC (Linux Containers)** dùng cùng Linux Namespaces nhưng tiếp cận giống VM hơn: image lớn chứa đầy đủ môi trường OS, chạy nhiều ứng dụng và **giữ trạng thái bền vững** qua các lần khởi động lại."
+        "**Docker vs LXC & Chuẩn hóa Runtime**: **Docker** hướng tới **1 ứng dụng nhỏ gọn / 1 container**, đóng gói kèm thư viện phụ thuộc trong **Read-Only Image** (bất biến, tái lập nhất quán, thay đổi mất khi khởi động lại), xây dựng bằng `Dockerfile`, chia sẻ qua Registry (DockerHub). Runtime đã được chuẩn hóa mã nguồn mở thành **`containerd`** (dùng bởi Docker, Kubernetes, Podman). Ngược lại, **LXC (Linux Containers)** dùng cùng Linux Namespaces nhưng tiếp cận giống VM hơn: image lớn chứa đầy đủ môi trường OS, chạy nhiều ứng dụng và **giữ trạng thái bền vững** qua các lần khởi động lại.",
+        "**Lập lịch CPU với VMCS & Bytecode/JIT (Slide 05)**: Trong Emulation, các ngôn ngữ như Java, JavaScript, Python (`.pyc`) biên dịch sang **bytecode** và dùng **Just-In-Time (JIT) compilation** để giảm độ chậm (vì mô phỏng 1 lệnh CPU 100MHz trên CPU 2GHz có thể tốn 20+ lệnh). Trong Full Virtualization, Hypervisor lập lịch CPU cho nhiều VM bằng cách lưu/khôi phục cấu trúc trạng thái **`VMCS`** (`VMCS0`, `VMCS1`) và có quyền thu hồi (preempt) CPU bất cứ lúc nào.",
+        "**Quy trình đóng gói 6 bước trong Dockerfile (Slide 06)**: (1) Chọn base OS image (VD: `FROM debian`); (2) Cài đặt gói hệ thống và runtime (VD: Python); (3) Copy mã nguồn ứng dụng vào container; (4) Cài đặt thư viện phụ thuộc (VD: `pip install django`); (5) Khai báo biến môi trường/cổng; (6) Thiết lập lệnh khởi chạy ứng dụng (`CMD`/`ENTRYPOINT`). Mọi thư viện gói gọn trong **read-only image** giúp chạy đồng nhất trên mọi Host OS Linux."
       ],
       "table": {
         "headers": [
@@ -528,7 +542,7 @@
     },
     {
       "id": "virtual-network-storage",
-      "title": "6. Ảo hóa Mạng (VLAN, VXLAN, NAT, SDN) & Ảo hóa Lưu trữ (Block, File, Object)",
+      "title": "6. [Cloud 07–08] Ảo hóa Mạng (VLAN, VXLAN, NAT, SDN) & Ảo hóa Lưu trữ (Block, File, Object)",
       "summary": "Mạng Overlay/Underlay, Virtual Switch, so sánh VLAN (12-bit) vs VXLAN encapsulation, cơ chế dịch địa chỉ NAT cho IPv4, định tuyến truyền thống vs SDN/OpenFlow, cùng phân biệt 3 giao diện lưu trữ Block (SAN) – File (NAS) – Object Storage.",
       "content": [
         "Mạng đám mây phải đáp ứng đồng thời hai yêu cầu khắt khe: **(1) Kết nối toàn diện bất kể vị trí vật lý (Placement-agnostic Universal Connectivity)** — các VM có thể di cư giữa các server/rack nhưng vẫn giao tiếp xuyên suốt; và **(2) Cô lập an toàn đa khách thuê (Multi-tenant Isolation)** — mỗi khách hàng sở hữu một mạng riêng ảo độc lập, không bị nghe lén hay truy cập trái phép từ khách thuê khác trên cùng hạ tầng switch vật lý. Để đạt điều này, nhà cung cấp Cloud dựng các **Mạng ảo chồng lấn (Overlay Networks)** chạy trên nền **Mạng vật lý bên dưới (Underlay Network)**, kết hợp **Virtual Switch** nằm ngay bên trong mỗi máy chủ vật lý để kiểm soát lưu lượng giữa các VM cùng host.",
@@ -542,7 +556,9 @@
         "**Định tuyến truyền thống vs SDN (Software-Defined Networking)**: Các giao thức phân tán truyền thống như **OSPF** (Link-state), **RIP** (Distance-vector) tìm đường ngắn nhất, **BGP** (Policy-based) tuân thủ chính sách; còn **SDN** dùng một **Bộ điều khiển tập trung (Centralized Controller)** nắm giữ toàn cục trạng thái mạng và đẩy quy tắc chuyển tiếp xuống cả switch vật lý lẫn virtual switch (ví dụ qua **OpenFlow**), mang lại sự linh hoạt cấu hình đường đi và chính sách tùy biến.",
         "**Giao diện Đĩa (Block) vs Tập tin (File)**: Đĩa cứng (HDD/SSD) dùng **Block interface** (khối cố định 512B hoặc 4096B được đánh số; muốn sửa 1 byte phải đọc cả block, sửa rồi ghi lại cả block). Hệ điều hành đặt lớp **Filesystem** (ext4, XFS, btrfs, NTFS, APFS) lên trên để cung cấp thao tác mức File (`open/close`, `read/write`, `seek`) cùng Metadata (thư mục, chủ sở hữu, quyền).",
         "**Local Storage (DAS) vs Remote Storage**: Lưu trữ cục bộ kết nối trực tiếp qua bus (như **PCI Express** — *Direct Attached Storage*). Lưu trữ từ xa nằm trên Storage Server khác và được phơi bày qua mạng ở mức File (Network Filesystem) hoặc mức Block (Remote Block Manager).",
-        "**So sánh NAS vs SAN vs Object Storage**: **NAS** cung cấp giao diện **File** (dễ mount vào mọi app kể cả container, nhưng phụ thuộc hệ thống file của OS); **SAN** cung cấp giao diện **Block / Virtual Disk** trên mạng chuyên dụng (Fibre Channel hoặc hội tụ Ethernet — *Hyper-converged Infrastructure*, dùng được cho mọi OS nhưng khó chia sẻ đồng thời giữa nhiều app và container không dùng trực tiếp được); **Object Storage** (S3/Swift/MinIO) lưu đối tượng bất kỳ, **độc lập hoàn toàn với OS**, truy cập đa nền tảng qua HTTP/REST API và khả năng mở rộng gần như vô hạn."
+        "**So sánh NAS vs SAN vs Object Storage**: **NAS** cung cấp giao diện **File** (dễ mount vào mọi app kể cả container, nhưng phụ thuộc hệ thống file của OS); **SAN** cung cấp giao diện **Block / Virtual Disk** trên mạng chuyên dụng (Fibre Channel hoặc hội tụ Ethernet — *Hyper-converged Infrastructure*, dùng được cho mọi OS nhưng khó chia sẻ đồng thời giữa nhiều app và container không dùng trực tiếp được); **Object Storage** (S3/Swift/MinIO) lưu đối tượng bất kỳ, **độc lập hoàn toàn với OS**, truy cập đa nền tảng qua HTTP/REST API và khả năng mở rộng gần như vô hạn.",
+        "**Vết gói tin VXLAN & NAT (Slide 07)**: Khi `VM1` (Server 1) gửi gói cho `VM3` (Server 2) trong mạng ảo *Blue*, Virtual Switch đóng gói thêm **Outer Header** (`Source: Server 1, Dest: Server 2, VXLAN: Blue`) bọc ngoài gói gốc (`Source: VM1, Dest: VM3`) để mạng vật lý chuyển tiếp rồi bóc vỏ ở Server 2. Với **NAT IPv4**: gói từ `IP1:5050 → User:6060` được NAT viết lại thành `Server1:7070 → User:6060`; khi User trả về `Server1:7070`, NAT tra bảng ánh xạ đổi lại thành `Dest IP1:5050`.",
+        "**3 Dạng triển khai NAS & Remote Block Mapping (Slide 08)**: (1) **Host-based NAS** (dùng tính năng chia sẻ đĩa sẵn có của OS); (2) **Storage-centric Server** (máy chủ gắn hàng chục ổ cứng chạy phần mềm NAS); (3) **Dedicated NAS Device** (thiết bị chuyên dụng chạy OS riêng, hỗ trợ ghép nhiều NAS). Ở **Remote Block Storage**, Storage Server duy trì bảng **Block Mapping** ánh xạ các *Virtual Disk* của nhiều VM xuống các block vật lý thực tế."
       ],
       "table": {
         "headers": [
@@ -586,7 +602,7 @@
     },
     {
       "id": "iaas-eucalyptus-openstack",
-      "title": "7. IaaS Case Study: Public IaaS, Eucalyptus & OpenStack (Trọng tâm thi NT533)",
+      "title": "7. [Case Study IaaS] Public IaaS, Eucalyptus & OpenStack (Trọng tâm thi NT533)",
       "summary": "Kiến trúc chi tiết 2 nền tảng Private Cloud IaaS kinh điển trong đề thi NT533: Eucalyptus (5 dịch vụ UNIX: CLC, CC, NC, Walrus, SC, luồng khởi tạo VM & mạng Bridge/DHCP/NAT) và OpenStack (7 dịch vụ REST: Nova, Swift, Glance, Cinder, Neutron, Horizon, Keystone).",
       "content": [
         "Ở tầng **Infrastructure as a Service (IaaS)**, các nhà cung cấp **Public Cloud** tiêu biểu như **Amazon EC2**, **Azure Virtual Machines** và **Google Compute Engine** giúp rút ngắn thời gian cấp phát máy chủ từ vài tuần xuống còn vài phút với đa dạng cấu hình CPU/RAM. Tuy nhiên, nhiều tổ chức cần các tính năng tương tự Public Cloud nhưng vận hành trên phần cứng riêng để đảm bảo bảo mật và tuân thủ dữ liệu — đó là bài toán **Private Cloud IaaS**, với hai đại diện nguồn mở quan trọng nhất trong môn NT533 là **Eucalyptus** và **OpenStack** (cùng các dự án đồ án mở rộng như **Apache CloudStack** và **OpenNebula**).",
@@ -598,7 +614,8 @@
         "**Luồng khởi tạo VM trong Eucalyptus (Rất hay ra thi!)**: Người dùng gửi lên **CLC** đúng **3 tham số**: `(1) Image`, `(2) Instance type`, `(3) Number of instances` → **CLC** chọn một **CC** phù hợp → **CC** chọn một hoặc nhiều **NC** đủ tài nguyên và ra lệnh khởi chạy instance → Nếu image chưa có sẵn trên NC, **NC yêu cầu image từ CLC** (không hỏi thẳng Walrus!) → **CLC truyền image từ Walrus xuống NC qua giao thức `SCP`**.",
         "**Kiến trúc mạng ảo của Eucalyptus (Slide 05 Case Study)**: Gồm 4 thành phần: **Bridge (Virtual Switch)** giúp các VM trên cùng node chia sẻ card mạng vật lý; **DHCP** ánh xạ MAC ảo của VM sang Private IP trong LAN; **NAT** chuyển tiếp gói tin ra mạng công cộng WAN; và **Bảng ánh xạ IP/MAC** (IP do Eucalyptus cấp, MAC do Hypervisor cấp, bảng do Eucalyptus duy trì).",
         "**7 dịch vụ lõi của OpenStack (Bắt buộc thuộc lòng tên & chức năng!)**: **Nova** (Compute — quản lý VM, triển khai **EC2 API**, mở rộng cao); **Swift** (Object Storage — triển khai **S3 API**, dự phòng & tự nhân bản khi thêm/lỗi node); **Glance** (Image Service — tìm kiếm, đăng ký, cung cấp ảnh máy ảo, hỗ trợ **Raw, AMI, VHD, VDI, qcow2, VMDK, OVF**); **Cinder** (Block Storage — tạo/xóa/gắn/tháo ổ đĩa ảo cho Nova, triển khai **EBS API**); **Neutron** (Networking — quản lý mạng ảo và cấp phát IP cho instances); **Horizon** (Dashboard — giao diện web đồ họa cho admin/user); **Keystone** (Identity Service — danh bạ người dùng trung tâm, xác thực cho mọi dịch vụ OpenStack khác).",
-        "**So sánh nhanh Eucalyptus vs OpenStack**: Eucalyptus dùng **SOAP + REST**, Walrus chạy single-node, cài khó (chủ yếu CentOS/RHEL); OpenStack dùng **thuần REST (không SOAP)**, kiến trúc phân tán cao (Swift tự nhân bản), hệ sinh thái rộng lớn và được NASA/cộng đồng hậu thuẫn."
+        "**So sánh nhanh Eucalyptus vs OpenStack**: Eucalyptus dùng **SOAP + REST**, Walrus chạy single-node, cài khó (chủ yếu CentOS/RHEL); OpenStack dùng **thuần REST (không SOAP)**, kiến trúc phân tán cao (Swift tự nhân bản), hệ sinh thái rộng lớn và được NASA/cộng đồng hậu thuẫn.",
+        "**Tóm tắt 3 loại ảo hóa trong IaaS (Slide 05 Case Study)**: IaaS kết hợp trọn bộ **(1) Server Virtualization** (Eucalyptus: CLC/CC/NC; OpenStack: Nova), **(2) Storage Virtualization** (Eucalyptus: Walrus lưu image & SC lưu logical volume gắn runtime; OpenStack: Swift Object + Cinder Block + Glance Image), và **(3) Network Virtualization** (Eucalyptus: Bridge + DHCP + NAT + IP/MAC table; OpenStack: Neutron)."
       ],
       "table": {
         "headers": [
@@ -665,7 +682,7 @@
     },
     {
       "id": "paas-saas-azure",
-      "title": "8. PaaS & SaaS Case Study: Windows Azure Platform, AppScale & SaaS",
+      "title": "8. [Case Study PaaS & SaaS] Windows Azure Platform, AppScale & SaaS (Trọng tâm thi NT533)",
       "summary": "Nguyên lý PaaS và nghiên cứu điển hình trọng tâm thi NT533 về Windows Azure Platform (Windows Azure Compute/Storage/Fabric Controller, SQL Azure TDS/Gateway/Fabric, AppFabric Service Bus & Access Control), cùng SaaS (Google Workspace, WebOS, eyeOS).",
       "content": [
         "**Platform as a Service (PaaS)** là nền tảng đám mây trừu tượng hóa hoàn toàn hạ tầng phần cứng, hệ điều hành và middleware để tối đa hóa năng suất lập trình viên. Nền tảng PaaS tự đảm nhiệm giám sát, quản trị hạ tầng, cấp phát thêm nút và co giãn ứng dụng dựa trên công nghệ ảo hóa (đồng thời rất hữu ích khi triển khai **Hybrid Cloud**). Trong chương trình NT533, **Microsoft Windows Azure Platform** (ra mắt chính thức từ tháng 2/2010, xây dựng trên hệ sinh thái `.NET` và công cụ phát triển của Microsoft) là **Case Study trọng tâm của tầng PaaS**, bên cạnh các nền tảng như Google App Engine, Heroku, AWS Elastic Beanstalk và **AppScale** (mã nguồn mở tương thích GAE).",
@@ -678,7 +695,8 @@
         "**Windows Azure — Fabric Controller & Fabric Agent**: **Fabric Controller** tự động và tự chủ quản lý toàn bộ tài nguyên phần cứng, vòng đời VM lẫn cấu hình phần mềm; mỗi VM chạy một **Fabric Agent** để báo cáo trạng thái định kỳ về Fabric Controller.",
         "**SQL Azure**: DBMS quan hệ hỗ trợ ngôn ngữ **Transact-SQL (T-SQL)**; theo kiến trúc kinh điển trong slide NT533, kích thước tối đa của 1 cơ sở dữ liệu đơn là **10 GB**. Mọi giao tiếp đều sử dụng giao thức **TDS (Tabular Data Stream)**; mỗi kết nối có thể định tuyến tới các máy chủ CSDL khác nhau để đảm bảo **High Availability**. Gồm 2 thành phần chính: **Gateway** (cổng tiếp nhận lệnh và truy xuất mọi chức năng của SQL Azure) và **SQL Azure Fabric** ở backend (quản lý phân tán dữ liệu trên nhiều nút SQL Azure, kiểm soát chính sách và tần suất nhân bản dữ liệu).",
         "**AppFabric — 2 thành phần cốt lõi**: (1) **Service Bus**: cho phép ứng dụng mở điểm cuối (*endpoints*) để ứng dụng khác truy cập xuyên tường lửa/NAT, hỗ trợ **2 cơ chế giao tiếp**: **Message Relay** (Service Bus đứng giữa trung chuyển Client ↔ Server) và **Direct Connect** (dò thiết lập kênh kết nối trực tiếp Client ↔ Server); (2) **Access Control**: cung cấp xác thực và phân quyền (**Authentication & Authorization**), đóng vai trò dịch vụ **Single Sign-On (SSO)** cho Service Bus — người dùng chỉ cần một token duy nhất để truy cập nhiều dịch vụ.",
-        "**SaaS & eyeOS (Slide 05 Case Study)**: **WebOS** là tập hợp ứng dụng web hoạt động như một hệ điều hành trên Internet (notepad, nghe nhạc...). **eyeOS** là một **web desktop mã nguồn mở** xây dựng trên nền **LAMP** (Linux, Apache, MySQL, PHP), chỉ cần thiết bị có Internet và trình duyệt là dùng được, giúp giảm mạnh chi phí phần mềm phía client."
+        "**SaaS & eyeOS (Slide 05 Case Study)**: **WebOS** là tập hợp ứng dụng web hoạt động như một hệ điều hành trên Internet (notepad, nghe nhạc...). **eyeOS** là một **web desktop mã nguồn mở** xây dựng trên nền **LAMP** (Linux, Apache, MySQL, PHP), chỉ cần thiết bị có Internet và trình duyệt là dùng được, giúp giảm mạnh chi phí phần mềm phía client.",
+        "**Bổ sung ví dụ PaaS: AWS Elastic Beanstalk (Slide 02)**: Dịch vụ PaaS chuyên triển khai và mở rộng Web servers cho các ngôn ngữ chọn lọc (Java, .NET, Node.js, Python) trên nền tảng quen thuộc (Nginx, IIS) mà không tốn thời gian cấu hình hạ tầng — minh họa rõ sự đánh đổi giữa **tiện lợi phát triển** và **ràng buộc kiến trúc** của PaaS."
       ],
       "table": {
         "headers": [
@@ -722,7 +740,7 @@
     },
     {
       "id": "serverless-faas",
-      "title": "9. Serverless Computing & Function as a Service (AWS Lambda, OpenFaaS, OpenWhisk)",
+      "title": "9. [Cloud 14] Serverless Computing & Function as a Service (Lambda, OpenFaaS, OpenWhisk)",
       "summary": "Bước tiến từ Monolith/Microservices sang Serverless/FaaS, kiến trúc FaaS tổng quát, ưu nhược điểm (Scale-to-zero, Cold Start), và phân tích chuyên sâu 2 nền tảng Private FaaS mã nguồn mở: OpenFaaS & Apache OpenWhisk.",
       "content": [
         "Trong mô hình **Client–Server** truyền thống hay **Microservices** chạy trên VM/Pods, tổ chức luôn phải duy trì một **số lượng tối thiểu các instance chạy thường trực** (kể cả khi không có người dùng → vẫn tốn tiền), đồng thời gánh phức tạp cấu hình Load Balancer, Nginx/Django, đóng gói Container và quản trị CSDL. **Serverless Computing / Function as a Service (FaaS)** — một phân nhánh của PaaS — loại bỏ hoàn toàn việc quản trị máy chủ (phần backend \"vô hình\" với khách hàng): lập trình viên chỉ viết các **hàm phi trạng thái (stateless functions)** không có tác dụng phụ (*no side effects*), chạy bên trong **Custom Runtime** do nền tảng cung cấp.",
@@ -735,7 +753,9 @@
         "**Case Study OpenFaaS + MinIO (Slide FaaS)**: Minh họa luồng xử lý ảnh bằng 2 hàm Python (`loadimages` tải ảnh từ URL lưu vào bucket `incoming` của **MinIO** — Object Storage nội bộ tương thích S3 API; `processimages` lấy ảnh từ `incoming`, gọi hàm chuyển trắng đen `convertbw` qua Gateway `http://gateway:8080/function/convertbw`, rồi đẩy ảnh kết quả sang bucket `processed`), triển khai bằng `faas-cli new / build / deploy / invoke`.",
         "**Kiến trúc Apache OpenWhisk (5 thành phần cốt lõi)**: (1) **Nginx**: Load balancer tiếp nhận yêu cầu HTTP và chuyển tiếp cho Controller; (2) **Controller**: kiểm tra yêu cầu, xác thực và điều phối hành động tiếp theo; (3) **CouchDB**: xác thực quyền truy cập và lưu metadata/mã nguồn các hàm đã nạp; (4) **Apache Kafka**: hàng đợi tin nhắn trung gian bền vững kết nối Controller với Invoker; (5) **Invoker**: khởi chạy **Docker Container** để thực thi hàm thực sự.",
         "**Mô hình lập trình 3 khái niệm của OpenWhisk**: **Action** (hàm thực thi, tạo bằng `wsk action create`, VD đóng gói `exec.zip` chứa `__main__.py` + thư viện `pymongo`), **Trigger** (đại diện cho một loại sự kiện, tạo bằng `wsk trigger create` và kích hoạt bằng `wsk trigger fire`), và **Rule** (liên kết một Trigger với một Action, tạo bằng `wsk rule create`).",
-        "**Lợi thế chống Vendor Lock-in của OpenWhisk**: Vì **IBM Cloud Functions** được xây dựng trực tiếp trên nền **Apache OpenWhisk**, ứng dụng phát triển trên OpenWhisk nội bộ có thể chuyển đổi (port) trực tiếp lên IBM Cloud Functions mà không bị khóa chặt công nghệ."
+        "**Lợi thế chống Vendor Lock-in của OpenWhisk**: Vì **IBM Cloud Functions** được xây dựng trực tiếp trên nền **Apache OpenWhisk**, ứng dụng phát triển trên OpenWhisk nội bộ có thể chuyển đổi (port) trực tiếp lên IBM Cloud Functions mà không bị khóa chặt công nghệ.",
+        "**Tiến hóa kiến trúc xử lý nhiều Client → Serverless To-Do API (Slide 14)**: Từ Server đơn đồng bộ (threads/processes) → Bất đồng bộ (thread pools, worker pools, green threads, goroutines, forking) → Cluster VMs sau Load Balancer → Microservices Pods (vẫn phải trả tiền cho số instance tối thiểu + phức tạp cấu hình Nginx/Django/Postgres) → **Serverless FaaS**: tách từng API endpoint (`addTodo`, `getTodo`, `editTodo`, `completeTodo`, `deleteTodo`, `listAllTodo`) thành các hàm `λ` độc lập nối với Managed DB & Event Queue (không cần cấu hình Nginx/Django!).",
+        "**3 Cách cài đặt Apache OpenWhisk & Trường hợp mẫu MongoDB (Slide FaaS)**: Có thể cài OpenWhisk bằng **(1) Docker Container** (`docker-compose` / `make quick-start`), **(2) Máy ảo với Vagrant + VirtualBox**, hoặc **(3) Bên trong Kubernetes Cluster** (`minikube` + `helm`). Ứng dụng mẫu quản lý kho hàng kết hợp OpenWhisk + **MongoDB (NoSQL)**: đóng gói `__main__.py` cùng thư viện `pymongo` & `dnspython` thành `exec.zip`, tạo Action `updateInventory`, tạo 2 Trigger (`itemSold` với `stock_change=-1` và `itemRestocked`) và gắn bằng 2 Rule (`saleRule`, `restockRule`)."
       ],
       "table": {
         "headers": [
@@ -784,7 +804,7 @@
     },
     {
       "id": "hadoop-hdfs-mapreduce",
-      "title": "10. Hệ sinh thái Hadoop & Big Data: DFS, HDFS và MapReduce (Trọng tâm thi NT533)",
+      "title": "10. [Cloud 11] Hệ sinh thái Hadoop & Big Data: DFS, HDFS & MapReduce (Trọng tâm thi NT533)",
       "summary": "Tổng quan Big Data & Data Parallelism, kiến trúc 2 tầng của Apache Hadoop, HDFS (NameNode, DataNode, Block 64/128MB, Heartbeat/Blockreport, Rack-Aware Replication, Data Locality) và MapReduce (JobTracker, TaskTracker, Map–Combine–Shuffle–Reduce, vết chạy WordCount).",
       "content": [
         "**Big Data** là các tập dữ liệu khổng lồ (có cấu trúc lẫn phi cấu trúc) vượt quá khả năng xử lý của các kỹ thuật tính toán truyền thống. Để phân tích Big Data (*Analytical Big Data*), hai hướng tiếp cận lớn là **Massively Parallel Processing (MPP) Database** và thuật toán **MapReduce**. **Apache Hadoop** là một framework mã nguồn mở viết bằng **Java** cho phép lưu trữ và xử lý phân tán tập dữ liệu khổng lồ trên cụm hàng nghìn máy tính phần cứng phổ thông (*commodity hardware*) dựa trên 2 tầng cốt lõi: **(1) Tầng Lưu trữ — HDFS (Hadoop Distributed File System)** và **(2) Tầng Xử lý/Tính toán — MapReduce**.",
@@ -799,7 +819,9 @@
         "**Kiến trúc MapReduce (Hadoop v1 — theo thu4n.dev)**: Gồm **1 Master `JobTracker`** (nhận Job + JAR/cấu hình từ client, phân phối cấu hình, lập lịch tác vụ cho các slave, giám sát và **chạy lại task bị lỗi**) và mỗi nút cụm chạy **1 Slave `TaskTracker`** (thực thi các tác vụ Map/Reduce theo lệnh JobTracker). Hadoop cố gắng đặt Map task chạy ngay tại nút chứa block dữ liệu (**Data Locality**).",
         "**Luồng kiểu dữ liệu của MapReduce**: `(input) <k1, v1> → map → <k2, v2> → combine (tùy chọn, chạy cục bộ sau Map) → shuffle & sort (hash partition theo k2) → reduce → <k3, v3> (output)`.",
         "**Vai trò của Combiner**: Chạy ngay tại nút thực thi Map sau khi sắp xếp khóa cục bộ để **tổng hợp sớm (local aggregation)**, giảm mạnh lượng dữ liệu phải truyền qua mạng trong pha Shuffle. Trong bài toán **WordCount**, Combiner có logic giống hệt Reducer (cộng dồn giá trị cùng từ).",
-        "**Hạn chế của Data Parallelism & MapReduce**: Không phải dữ liệu nào cũng chia cắt được; chia mảnh quá nhỏ gây lãng phí thời gian cho I/O; thời gian toàn Job bị quyết định bởi nút chạy chậm nhất (*straggler* / lệch tải); chi phí split/merge/truyền mạng lớn nên **chạy tập dữ liệu nhỏ bằng MapReduce sẽ chậm hơn máy đơn**."
+        "**Hạn chế của Data Parallelism & MapReduce**: Không phải dữ liệu nào cũng chia cắt được; chia mảnh quá nhỏ gây lãng phí thời gian cho I/O; thời gian toàn Job bị quyết định bởi nút chạy chậm nhất (*straggler* / lệch tải); chi phí split/merge/truyền mạng lớn nên **chạy tập dữ liệu nhỏ bằng MapReduce sẽ chậm hơn máy đơn**.",
+        "**Công thức toán học của MapReduce & 2 Ví dụ trong Slide 11**: Bước **Split**: ánh xạ từng mục dữ liệu `d → Mi` (Map instance); Bước **Map**: biến đổi dữ liệu thành danh sách `L` các cặp `(Kj, Vj)`; Bước **Shuffle**: ánh xạ mỗi khóa `Kj → Rk` (Reduce instance), hợp nhất & sắp xếp danh sách giá trị của từng khóa trước khi truyền iterator vào **Reduce**. **Ví dụ 1 (Book Word Count)**: `(offset, line)` → Map → `(word, count)` → Reduce → `(word, list of counts)`. **Ví dụ 2 (Animal Image Indexing)**: `(byte offset, figure)` → Map → `(animal, figure file)` → Reduce → `(animal, list of files)`.",
+        "**Tương quan Block Size & Đọc tuần tự giữa HDFS và MapReduce (Slide 11)**: Một HDFS Block (`64/128 MB`) đủ lớn để chứa rất nhiều bản ghi/ảnh — dù bản ghi có thể không khớp khít ranh giới block (gây lãng phí rất nhỏ ở cuối block), thiết kế này tối ưu hóa cực mạnh cho thao tác **đọc tuần tự (sequential read)** của MapReduce."
       ],
       "table": {
         "headers": [
@@ -848,7 +870,7 @@
     },
     {
       "id": "hbase-nosql",
-      "title": "11. Apache HBase: Cơ sở dữ liệu phân tán hướng cột trên HDFS",
+      "title": "11. [Hadoop Ecosystem] Apache HBase: Cơ sở dữ liệu phân tán hướng cột trên HDFS",
       "summary": "Khái niệm Apache HBase (mô phỏng Google Bigtable), kiến trúc 4 thành phần (HMaster, RegionServer, ZooKeeper, HDFS/HFile), phân mảnh động Region theo thứ tự từ điển byte, mô hình dữ liệu 4 chiều và phân biệt Conceptual View vs Physical View.",
       "content": [
         "**Apache HBase** là một hệ cơ sở dữ liệu phân tán, mã nguồn mở, **phi quan hệ (Non-relational / NoSQL)** được mô hình hóa theo kiến trúc **Google Bigtable**. Khác với CSDL quan hệ lưu theo hàng truyền thống, HBase lưu trữ các bảng gồm những **hàng hướng cột (column-oriented rows)** thưa (sparse), tối ưu cho việc truy cập đọc/ghi ngẫu nhiên thời gian thực trên lượng dữ liệu khổng lồ nằm trên nền **HDFS**. Đặc biệt, HBase tích hợp rất mượt với **Hadoop MapReduce** nhờ định dạng đầu vào/đầu ra `TableInputFormat` và `TableOutputFormat` tương thích trực tiếp.",
@@ -910,66 +932,183 @@
       }
     },
     {
-      "id": "automation-orchestration-controllers",
-      "title": "12. Automation, Orchestration, Microservices & Control Loops (Kubernetes)",
-      "summary": "5 cấp độ tự động hóa (Imperative vs Declarative, Push vs Pull), Điều phối dịch vụ & Kubernetes Control Plane/Pods, Kiến trúc Microservices & Service Mesh, và Lý thuyết Vòng lặp điều khiển (Control Loops, Delay, Hysteresis, Stabilization Window).",
+      "id": "automation-orchestration",
+      "title": "12. [Cloud 09–10] Tự động hóa (Automation) & Điều phối Dịch vụ (Orchestration / Kubernetes)",
+      "summary": "Toàn bộ nội dung Slide 09 (Automation Contexts, 7 bước triển khai VM, Lights-out Datacenter, 5 cấp độ tự động hóa, Imperative vs Declarative, Push vs Pull) và Slide 10 (Vòng đời Orchestration, 4 thuộc tính Ephemeral Blocks, 7 chức năng Orchestrator, Kiến trúc Kubernetes Pods, Init Containers & Control Plane).",
       "content": [
-        "Một Datacenter đám mây vận hành hàng trăm nghìn máy chủ, hàng nghìn thiết bị mạng và hàng triệu dịch vụ thay đổi liên tục — chỉ riêng việc khởi tạo 1 VM đã đòi hỏi hơn 7 bước phức tạp (chọn server, cấu hình hypervisor, nối mạng ảo, chọn storage server, gắn đĩa ảo, nạp image Guest OS, cấp IP & thông tin đăng nhập). Do đó, **Tự động hóa (Automation)** (*\"Lights-out datacenter\"*) và **Điều phối toàn vòng đời (Orchestration)** trở thành xương sống bắt buộc của hệ thống đám mây hiện đại.",
-        "**Orchestration** lắp ráp các **khối xây dựng tạm thời (ephemeral building blocks)** — như *Map/Reduce* (điều phối bởi **Hadoop/YARN**), *Containers* (**Kubernetes**), hay *VMs* (**OpenStack**) — để tự động hóa trọn vòng đời dịch vụ: *Deployment → Configuration → Updates → Failure Restoration → Autoscaling*. Song hành với đó, ứng dụng Cloud-Native chuyển từ **Monolithic** (ghép nối chặt, tải toàn bộ app gây lãng phí tài nguyên) sang **Microservices** (tách nhỏ theo chức năng, triển khai/scale độc lập, giao tiếp qua mạng và quản lý bằng **Service Mesh**).",
-        "Để quản lý hàng nghìn Pod luôn di chuyển và thay đổi số lượng trong môi trường Cloud-Native (khác hẳn hệ thống phân tán cổ điển có tập nút cố định), hệ thống sử dụng **Controllers** chạy **Vòng lặp điều khiển (Control Loops)** vô hạn theo giao diện **Khai báo (Declarative)**: liên tục so sánh **Trạng thái hiện tại (Current State)** với **Trạng thái mong muốn (Desired State)** để thực hiện hành động điều chỉnh — nhưng phải xử lý cẩn thận **Độ trễ vòng lặp (Control Loop Delay)**, **Độ trễ quán tính (Hysteresis)** và **Cường độ hành động (Action Intensity)** để tránh dao động bất ổn định."
+        "**Tự động hóa (Automation — Slide 09)** hiện diện ở mọi nhóm đối tượng: người dùng cuối (SaaS tự động hoàn toàn backend web/email: SMTP/IMAP/POP, chống spam/phishing, tìm kiếm), doanh nghiệp (triển khai/cập nhật phần mềm, cấu hình server, framework tự động tính toán như Hadoop/Spark/Kubernetes), và **nhà cung cấp Cloud** ở quy mô cực lớn (hàng nghìn thiết bị mạng, hàng trăm nghìn máy chủ, hàng triệu dịch vụ thay đổi liên tục theo yêu cầu tức thì của khách hàng). Chỉ riêng tác vụ triển khai **1 máy ảo (VM Deployment)** đã gồm chuỗi 7+ bước phức tạp: *chọn server → cấu hình hypervisor → cấu hình mạng ảo khách thuê → chọn storage server → gắn virtual disk & nạp image Guest OS → cấp IP → tạo thông tin đăng nhập* — do đó phải phần mềm hóa tối đa (Virtualization + SDN) để tiến tới **\"Lights-out datacenter\"**.",
+        "**Điều phối (Orchestration — Slide 10)** là mức tự động hóa **toàn bộ vòng đời dịch vụ (full automation of a service)**: *Deployment → Configuration → Updates → Failure Restoration → Autoscaling*. Nền tảng Orchestration lắp ráp các **khối xây dựng tạm thời (Ephemeral Building Blocks)** — gồm *Map/Reduce* (điều phối bởi **Hadoop & YARN**), *Containers* (**Kubernetes**), và *Virtual Machines* (**OpenStack**). Nhờ 4 thuộc tính của khối tạm thời (**Ephemeral** → deploy/update nhanh; **Replicable** → autoscaling; **Replaceable** → tự phục hồi lỗi; **Composable** → ghép thành dịch vụ phức tạp), Orchestrator giải quyết trọn vẹn 7 bài toán vận hành cốt lõi.",
+        "**Kubernetes (K8s)** là hệ thống điều phối container chuẩn mực nhất hiện nay. Điểm đặc biệt cần ghi nhớ là **Kubernetes quản lý `Pod` chứ không quản lý từng container rời rạc**: một Pod là đơn vị nhỏ nhất có thể lập lịch/quản lý, gồm 1 hoặc một nhóm nhỏ container gắn kết chặt chẽ, luôn được triển khai trên **cùng một máy chủ vật lý**, giao tiếp qua mạng cục bộ host và có thể dùng chung volume lưu trữ (VD trong slide 10: **PEERING pod** gồm OpenVPN + BIRD v4 + BIRD v6 tạo router ảo; **Web pod** gồm Web server + container phụ cập nhật nội dung chung ổ đĩa)."
       ],
       "keyPoints": [
-        "**5 Cấp độ Tự động hóa (từ thấp đến cao — Slide 09)**: (1) **Deployment & Configuration** → (2) **Monitoring & Measurement** (tính phí, phát hiện hotspot) → (3) **Trends & Prediction** (dự báo nhu cầu mở rộng dung lượng) → (4) **Root Cause Analysis** (tự chẩn đoán nguyên nhân lỗi mạng/đĩa/cấu hình) → (5) **Automated Troubleshooting** (tự định tuyến vòng tránh lỗi, thường dùng thống kê nâng cao hoặc AI).",
-        "**Imperative vs Declarative & Push vs Pull**: **Imperative (Mệnh lệnh)** nêu rõ *hành động phải làm* (*\"Tạo user X\"* — dễ lỗi corner case nếu user đã tồn tại); **Declarative (Khai báo)** nêu rõ *kết quả mong muốn* (*\"User X phải tồn tại\"*). **Push** đẩy cấu hình từ bộ điều khiển trung tâm xuống từng máy (trung tâm phải biết mọi máy); **Pull** chạy agent trên từng máy tự hỏi trung tâm để cập nhật cấu hình.",
-        "**7 Chức năng của Orchestrator & Kiến trúc Kubernetes (Slide 10)**: (1) *Optimized placement* (tối ưu mật độ, đặt gần giảm mạng, đáp ứng yêu cầu riêng); (2) *Resource monitoring*; (3) *Autoscaling*; (4) *Load balancing*; (5) *Failure recovery (self-healing)*; (6) *Zero-downtime Update rollouts & rollbacks* (dừng sớm nếu phát hiện lỗi); (7) *Naming & Discovery*. Trong **Kubernetes**, đơn vị nhỏ nhất được quản lý là **Pod** (1 hoặc vài container gắn chặt chạy chung 1 node, giao tiếp qua mạng cục bộ host, có thể dùng **Init Containers** để kiểm tra/khởi tạo môi trường trước khi app chạy). **Control Plane** gồm: **API Server**, **Scheduler**, **Controller Manager**, **Cluster State Store (`etcd`)**; **Worker Node** gồm: **Kubelet**, **Container Runtime**, **Service Proxy (`kube-proxy`)**.",
-        "**Microservices — Ưu điểm, Nhược điểm & Granularity (Slide 12)**: Ưu điểm: đội nhỏ dễ hiểu trọn vẹn, đa ngôn ngữ, dễ test bao phủ cao, cô lập lỗi, scale hạt mịn từng dịch vụ, tương thích container/K8s. **Nhược điểm**: **Lỗi dây chuyền (Cascading errors)**, phức tạp quản trị hàng trăm dịch vụ, trùng lặp chức năng, **chi phí tuần tự hóa & truyền mạng** (không còn shared memory), **tăng bề mặt tấn công (attack surface)** và đòi hỏi đào tạo kỹ năng mới. Đánh đổi cốt lõi là **Microservice Granularity vs Management Complexity**.",
-        "**Giao tiếp Microservices, Mã hóa & Service Mesh**: Phân biệt **Synchronous** (client bị block chờ phản hồi) vs **Asynchronous** (không chờ); 4 mẫu giao tiếp: *Request/Response*, *Async Req/Resp*, *Streaming*, *Message Passing (1-to-1 / 1-to-many)*. Mã hóa dữ liệu dạng **Text** (JSON, XML, YAML, CSV — dễ đọc/sửa) vs **Binary** (Pickle riêng Python, **ProtoBuf** / Cap'n Proto đa ngôn ngữ — nhỏ gọn, nhanh hơn). **Service Mesh** chèn lớp **Sidecar Proxy Agent** trung gian hóa mọi lưu lượng service-to-service để tự lo Load Balancing, Discovery, Security (mTLS) và Monitoring mà **không cần sửa code ứng dụng**.",
-        "**Control Loops, Hysteresis & Event-based Control (Slide 13)**: Vòng lặp: `Desired State ↔ Controller → Adjustment Action → Process → Monitoring → Current State` (như Cruise Control, Thermostat, Autoscaler). **Hysteresis** xảy ra vì hệ thống cần thời gian phản hồi sau lệnh scale-out (tạo Pod, khởi động app, LB chia tải): nếu monitor đo lại quá sớm khi Pod mới chưa gánh tải, Controller tưởng vẫn quá tải và tiếp tục scale-out thừa, rồi sau đó lại scale-in quá tay → gây **dao động mất ổn định (Instability)**. **Khắc phục**: dùng **Event-based Control** (chỉ hành động khi trạng thái đổi thay vì polling liên tục), **Stabilization Window** (cửa sổ ổn định), **Period** và kiểm soát **Action Intensity** (như phanh nhẹ dần thay vì phanh gấp rồi nhả)."
+        "**5 Nhóm tác vụ tự động hóa trong Datacenter (Slide 09)**: (1) Quản lý tài nguyên ảo (VM, đĩa, mạng, container, autoscale); (2) Giám sát & kế toán (billing, phát hiện hotspot, dự báo mở rộng); (3) **Tối ưu hóa vị trí đặt (Optimization)** (cân bằng tải, tắt server ít tải tiết kiệm điện, **cục bộ hóa lưu lượng mạng** gom VM vào cùng Rack/Pod); (4) An toàn & phục hồi (backup định kỳ, replication, định tuyến vòng tránh thiết bị hỏng, phát hiện bất thường); (5) Cập nhật phần mềm & thực thi chính sách bảo mật (vá lỗ hổng, ACL/firewall, quản lý secrets/chứng chỉ/VPN).",
+        "**5 Cấp độ Tự động hóa tăng dần độ tinh vi (Slide 09)**: **(1) Deployment & Configuration** → **(2) Monitoring & Measurement** → **(3) Trends & Prediction** (*có nên mở rộng dung lượng và tài nguyên nào sẽ thiếu?*) → **(4) Root Cause Analysis** (*app không gọi được DB là do lỗi mạng, lỗi đĩa hay sai cấu hình?*) → **(5) Automated Troubleshooting** (*tự định tuyến vòng tránh lỗi trong khi chờ sửa — thường dùng thống kê nâng cao hoặc AI*).",
+        "**Ngôn ngữ cấu hình độc lập hãng, Imperative vs Declarative & Push vs Pull (Slide 09)**: Do mỗi hãng thiết bị mạng/Linux/Web server có cú pháp riêng, công cụ tự động hóa dùng **ngôn ngữ đặc tả độc lập hãng (vendor-independent)** rồi dịch sang định dạng từng hãng. **Imperative** nêu hành động (*\"Tạo user X\"* — dễ vướng corner case nếu user đã có hoặc không có card mạng); **Declarative** nêu trạng thái mong muốn (*\"User X phải tồn tại\"*). **Push**: trung tâm cấu hình đẩy xuống mọi máy (trung tâm phải biết danh sách máy); **Pull**: mỗi máy chạy **agent** chủ động hỏi trung tâm để kéo cấu hình về.",
+        "**7 Chức năng cốt lõi của Orchestrator (Slide 10)**: (1) **Optimized placement** (tối ưu mật độ sử dụng server, đặt gần để lưu lượng mạng cục bộ, thỏa yêu cầu riêng của container); (2) **Resource utilization monitoring** (so sánh mức ước lượng của dev với mức dùng thực tế); (3) **Autoscaling** (thêm/bớt instance theo tải); (4) **Load balancing** (phân phối request từ user qua Load Balancer vào các instance khỏe); (5) **Failure recovery** (chuyển tải và thay thế instance hỏng cực nhanh để client không cảm nhận lỗi); (6) **Update rollouts & rollbacks** (nâng cấp cuốn chiếu `v1 → v2` **zero downtime**, dừng sớm nếu phát hiện bản mới lỗi); (7) **Naming & discovery** (định danh động cho hàng trăm instance liên tục sinh/hủy).",
+        "**Kubernetes Pod, YAML/JSON Spec & Init Containers (Slide 10)**: Pod được khai báo qua Kubernetes API dạng **JSON hoặc YAML** (gồm tên, container image, biến môi trường, cổng mạng và **metadata** để tìm kiếm/nhắm mục tiêu quản lý). **Init Container** chạy hoàn tất *trước khi* các container ứng dụng trong Pod khởi chạy để thiết lập hoặc kiểm tra môi trường (VD: Init container của PEERING pod cấu hình mạng trước khi khởi động OpenVPN & BIRD).",
+        "**Kiến trúc Kubernetes: Control Plane vs Worker Nodes (Slide 10)**: Cụm chia 2 lớp phần mềm (Orchestration cho operator/dev và Application cho end-user). **Control Plane** gồm 4 thành phần: **API Server** (cổng tiếp nhận yêu cầu), **Scheduler** (chọn node đặt Pod tối ưu), **Controller Manager** (chạy các vòng lặp điều khiển), **Cluster State Store (`etcd`)** (lưu trạng thái toàn cụm). Mỗi **K8s Worker Node** gồm 3 thành phần: **Kubelet** (agent giao tiếp Control Plane quản lý Pod trên node), **Container Runtime** (`containerd`), và **Service Proxy (`kube-proxy`)**."
       ],
       "table": {
         "headers": [
-          "Cặp khái niệm",
-          "Cách tiếp cận A",
-          "Cách tiếp cận B"
+          "Thành phần / Khái niệm",
+          "Phân loại",
+          "Vai trò & Ghi nhớ trọng tâm (Slide 09–10)"
         ],
         "rows": [
           [
-            "Đặc tả cấu hình",
-            "**Imperative**: Ra lệnh từng bước (*HOW*)",
-            "**Declarative**: Mô tả trạng thái đích (*WHAT*)"
+            "**Imperative vs Declarative**",
+            "Automation Spec",
+            "Imperative = *hành động từng bước* (HOW); Declarative = *trạng thái đích* (WHAT)"
           ],
           [
-            "Mô hình phân phối",
-            "**Push**: Trung tâm đẩy xuống máy (phải biết danh sách máy)",
-            "**Pull**: Agent trên mỗi máy chủ động kéo cấu hình từ trung tâm"
+            "**Push vs Pull**",
+            "Config Delivery",
+            "Push = trung tâm đẩy xuống (cần biết mọi máy); Pull = **agent** trên mỗi máy tự kéo về"
           ],
           [
-            "Kiến trúc phần mềm",
-            "**Monolithic**: Ghép chặt, gọi hàm/shared memory nhanh, khó scale lẻ",
-            "**Microservices**: Ghép lỏng qua mạng, scale độc lập, tăng độ phức tạp"
+            "**Pod & Init Container**",
+            "K8s Workload",
+            "**Pod** là đơn vị nhỏ nhất (cùng node, cùng mạng cục bộ); **Init Container** chạy trước app để setup/verify"
           ],
           [
-            "Mã hóa thông điệp",
-            "**Text (JSON/XML/YAML)**: Con người đọc/sửa được",
-            "**Binary (ProtoBuf/Pickle)**: Kích thước nhỏ, encode/decode cực nhanh"
+            "**Control Plane (4 thành phần)**",
+            "K8s Master",
+            "**API Server**, **Scheduler**, **Controller Manager**, **Cluster State Store (`etcd`)**"
           ],
           [
-            "Giám sát Controller",
-            "**Polling**: Hỏi trạng thái định kỳ (tốn overhead, có độ trễ)",
-            "**Event-based**: Monitor bắn sự kiện khi đổi trạng thái (nhanh, nhẹ hơn)"
+            "**Worker Node (3 thành phần)**",
+            "K8s Node",
+            "**Kubelet**, **Container Runtime**, **Service Proxy (`kube-proxy`)**"
           ]
         ]
       },
+      "code": {
+        "lang": "text",
+        "title": "Ánh xạ 4 thuộc tính Ephemeral Building Blocks & 5 Cấp độ Tự động hóa (Slide 09–10)",
+        "snippet": "# 5 Cấp độ Tự động hóa (từ thấp đến cao — Slide 09):\n#   Lv1: Deployment & Configuration\n#   Lv2: Monitoring & Measurement\n#   Lv3: Trends & Prediction\n#   Lv4: Root Cause Analysis\n#   Lv5: Automated Troubleshooting (Thống kê nâng cao / AI)\n\n# 4 Thuộc tính của Ephemeral Building Blocks trong Orchestration (Slide 10):\n#   1. Ephemeral (tạo nhanh, vòng đời ngắn)  --> Deployment & Updates\n#   2. Replicable (nhân bản dễ dàng)          --> Autoscaling\n#   3. Replaceable (thay thế tương đương)     --> Failure Restoration\n#   4. Composable (kết hợp nhiều khối)        --> Complex Services"
+      },
       "callout": {
-        "type": "warning",
-        "title": "Hiểu bản chất Hysteresis trong Autoscaling",
-        "text": "Khi Autoscaler thấy CPU cao lúc `T1` và lệnh scale-out thêm 2 Pod lúc `T2`, các Pod mới cần thời gian khởi động (`T3`) và nhận tải từ Load Balancer (`T4`). Nếu chưa chờ đủ lâu (**Stabilization Window**), Autoscaler tiếp tục scale-out liên tiếp dẫn đến thừa tải rồi tụt mạnh gây dao động liên tục — đó chính là hiện tượng **Hysteresis & Instability** trong Slide 13."
+        "type": "tip",
+        "title": "Mẹo phân biệt nhanh cho đề thi (Cloud 09–10)",
+        "text": "Nhớ đúng 3 cặp **Building Block ↔ Orchestrator** trong Slide 10: `Map/Reduce ↔ Hadoop & YARN`, `Containers ↔ Kubernetes`, `Virtual Machines ↔ OpenStack`. Trong Kubernetes, đơn vị quản lý nhỏ nhất luôn là **Pod** (không phải Container đơn lẻ)!"
       }
     },
     {
-      "id": "devops-edge-security-complexity",
-      "title": "13. DevOps/SRE, Edge Computing, Cloud Security & Xử lý Độ phức tạp",
-      "summary": "Văn hóa DevOps & Google SRE (50% dev cap, Error Budgets), chiến lược triển khai Canary/Blue-Green, Edge Computing & In-ISP Caching, Cloud Security (Zero-Trust, E2E Encryption, SSO, VPN vs SSH Tunnel) và bản chất độ phức tạp hệ phân tán.",
+      "id": "microservices-controllers",
+      "title": "13. [Cloud 12–13] Kiến trúc Microservices, Service Mesh & Vòng lặp Điều khiển (Controllers)",
+      "summary": "Toàn bộ nội dung Slide 12 (Monolith vs Microservices, Ưu/Nhược điểm, Granularity & 3 quy tắc chia dịch vụ, Giao tiếp Sync/Async, Text vs Binary Encoding, Service Mesh Proxy) và Slide 13 (Giám sát hệ phân tán, Khác biệt Cloud-Native, Control Loops, Delay, Hysteresis, Action Intensity & Kubernetes Controllers).",
+      "content": [
+        "**Kiến trúc Microservices (Slide 12)** phân tách một ứng dụng **Monolithic** (ghép nối chặt, hiệu năng cao nhờ gọi hàm nội bộ/shared memory nhưng nạp toàn bộ tính năng gây lãng phí tài nguyên trên Cloud — VD ứng dụng xử lý ảnh gồm *Rendering, Formats, Brushes, Shapes, Filters, Transforms* khi User A chỉ xoay ảnh còn User B chỉ xóa nền) thành nhiều chương trình nhỏ độc lập, mỗi chương trình xử lý trọn vẹn một hoặc vài chức năng liên quan và chỉ giao tiếp với nhau **qua mạng** thông qua giao diện sạch. Đánh đổi cốt lõi nhất khi thiết kế là **Microservice Granularity vs Management Complexity**: chia quá nhỏ (VD tách *Transforms* thành 4 dịch vụ *Rotate, Resize, Flip, Invert*) sẽ làm bùng nổ độ phức tạp vận hành.",
+        "Khi số lượng microservice phình to kèm cơ chế autoscaling tạo/hủy instance liên tục, việc cân bằng tải, tìm kiếm dịch vụ, bảo mật và giám sát giao tiếp nội bộ trở nên quá sức với mã nguồn ứng dụng. **Service Mesh** giải quyết bài toán này bằng cách gắn **Proxy Agent (Sidecar)** vào mỗi microservice để trung gian hóa mọi luồng giao tiếp *service-to-service* và *client-to-service*; vì các proxy hiểu sẵn giao thức phổ biến (như REST/gRPC), toàn bộ năng lực cân bằng tải, discovery, security và monitoring được bổ sung **mà không cần sửa đổi mã nguồn ứng dụng**.",
+        "**Controllers & Vòng lặp Điều khiển (Slide 13)** giải quyết thách thức quản lý ứng dụng **Cloud-Native** vốn khác hẳn hệ thống phân tán cổ điển (VD hệ quản lý bằng lái xe đặt cố định 1 nút/bang). Hệ Cloud-Native có số lượng instance lớn hơn rất nhiều, vị trí luôn dịch chuyển (*placement*), container mang tính tạm thời (*ephemeral*) và số lượng liên tục thay đổi do autoscaling — nên không thể biết trước danh sách nút cố định để theo dõi. Thay vào đó, **Controller** chạy **Control Loop** khai báo vô hạn (`Desired State ↔ Current State`), lý tưởng nhất là theo cơ chế **hướng sự kiện (Event-based)** thay vì polling định kỳ, đồng thời kiểm soát chặt **Control Loop Delay**, **Hysteresis** và **Action Intensity**."
+      ],
+      "keyPoints": [
+        "**Ưu điểm Microservices về Phát triển & Vận hành (Slide 12)**: *Phát triển*: phạm vi nhỏ, đội ngũ nhỏ dễ hiểu toàn bộ dịch vụ, mô-đun hóa tốt qua giao diện mạng, cô lập độ phức tạp, **tự do chọn ngôn ngữ lập trình**, dễ đạt độ bao phủ kiểm thử (test coverage) cao. *Vận hành*: triển khai nhanh, **cô lập lỗi (fault isolation)** dễ khoanh vùng sự cố, **scale hạt mịn từng chức năng riêng biệt**, tương thích container/K8s và nâng cấp độc lập từng dịch vụ.",
+        "**6 Nhược điểm lớn của Microservices (Slide 12)**: (1) **Lỗi dây chuyền (Cascading errors)** — một dịch vụ cốt lõi lỗi kéo sập hàng loạt dịch vụ gọi nó; (2) **Độ phức tạp & chi phí quản trị** hàng trăm tương tác; (3) **Trùng lặp chức năng** giữa các đội; (4) **Nhân bản dữ liệu & chi phí truyền tải qua mạng** (không còn shared memory/biến toàn cục); (5) **Tăng bề mặt tấn công (Increased attack surface)** vì mỗi microservice là một điểm có thể bị tấn công; (6) **Đào tạo nhân lực (Workforce training)** kỹ năng vận hành mới.",
+        "**3 Quy tắc thực nghiệm chọn kích cỡ Microservice (Sizing Heuristics — Slide 12)**: (1) **Business process modeling** (mô hình hóa quy trình nghiệp vụ, cố gắng tạo 1 microservice/bước); (2) **Identification of common functionality** (tạo dịch vụ dùng chung với giao diện tổng quát); (3) **Adaptive refactoring** (vì microservice nhỏ nên dễ lặp để tách hoặc gộp lại về sau).",
+        "**Giao tiếp, Mã hóa thông điệp & Service Mesh (Slide 12)**: Phân biệt **Synchronous** (client bị chặn chờ phản hồi) vs **Asynchronous** (không chờ); **4 mẫu giao tiếp**: *Request/Response*, *Async Request/Response*, *Streaming*, và *Message Passing* (1-to-1 / 1-to-many qua Channel). Mã hóa **Text** (`JSON, XML, YAML, CSV` — dễ đọc/sửa) vs **Binary** (`Pickle` chỉ riêng Python; **`ProtoBuf`, `Cap'n Proto`** độc lập ngôn ngữ — kích thước nhỏ, mã hóa/giải mã nhanh). **Service Mesh Proxy** tự lo Load Balancing, Discovery, Security, Monitoring không cần sửa code.",
+        "**Giám sát Hệ phân tán & 3 Khác biệt Cloud-Native (Slide 13)**: Thăm dò định kỳ phải đánh đổi **tần suất** (*Liveliness vs Overhead*) và **độ sâu kiểm tra** (*Thoroughness vs Complexity*): **Ping** (mạng) → **Simple request** (mạng + app) → **Complex request** (mạng + app + DB). So với hệ phân tán cổ điển (monolith cố định, persistent, số instance cố định), hệ **Cloud-Native** gồm nhiều container/pod của nhiều microservice, **vị trí di chuyển & ephemeral**, và **số lượng biến động liên tục do autoscaling**.",
+        "**Control Loop, Hysteresis, Action Intensity & K8s Controllers (Slide 13)**: Vòng lặp: `Desired State → Controller → Adjustment Action → Process → Monitoring → Current State` (3 ví dụ kinh điển: *Cruise Control*, *HVAC Thermostat*, *Autoscaler*). **Hysteresis**: tại `T1` monitor báo quá tải → `T2` scale-out 2 instance → `T3` instance khởi động → `T4` LB bắt đầu chia tải → nếu `T5` monitor đo lại quá sớm hoặc quá trễ sẽ gây scale-out thừa rồi scale-in quá tay dẫn tới **dao động mất ổn định (Instability)**. Khắc phục bằng **Event-based Control** (monitor bắn sự kiện khi đổi trạng thái thay vì polling), **Stabilization Window**, **Period**, và điều chỉnh **Action Intensity** (như phanh nhẹ dần thay vì phanh gấp). 4 K8s Controllers tiêu biểu: **Node controller**, **Job controller**, **Endpoints controller**, và **Service account & token controllers** (cùng khả năng tự định nghĩa Custom Resource & Controller)."
+      ],
+      "table": {
+        "headers": [
+          "Tiêu chí",
+          "Distributed System cổ điển",
+          "Cloud-Native Application (Slide 13)"
+        ],
+        "rows": [
+          [
+            "Cấu trúc phần mềm",
+            "Ứng dụng Monolithic trên từng nút (nhiều bản sao của 1 app)",
+            "Nhiều Containers/Pods thuộc nhiều **Microservices** khác nhau"
+          ],
+          [
+            "Vòng đời & Vị trí",
+            "Tập nút tĩnh (static set), ứng dụng bền vững (persistent)",
+            "Instance **di chuyển vị trí (placement)** và mang tính tạm thời (**ephemeral**)"
+          ],
+          [
+            "Quy mô vận hành",
+            "Số lượng instance cố định (fixed)",
+            "Biến động liên tục do **Autoscaling** tạo/hủy instance"
+          ],
+          [
+            "Yêu cầu Controller",
+            "Danh sách nút biết trước, có thể thăm dò định kỳ thủ công",
+            "Không thể biết trước danh sách nút → bắt buộc **Event-based Declarative Control Loop**"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "text",
+        "title": "Chuỗi sự kiện gây Hysteresis / Instability trong Autoscaling (Slide 13)",
+        "snippet": "# Chuỗi sự kiện Hysteresis (Slide 13):\n#   T1: Resource monitor báo Autoscaler rằng microservice đang quá tải CPU\n#   T2: Autoscaler phát lệnh Scale-out thêm 2 instances\n#   T3: 2 instances mới bắt đầu khởi động (chưa gánh tải ngay!)\n#   T4: Load Balancer bắt đầu phân phối lưu lượng sang instances mới\n#   T5: Nếu đo trước T4 -> tưởng vẫn quá tải -> scale-out thêm (thừa!)\n#       Sau đó CPU tụt sâu -> scale-in quá mạnh -> lại quá tải -> DAO ĐỘNG!\n#\n# Giải pháp của Kubernetes Autoscaling Controller (HPA):\n#   1. Event-based control (phản ứng nhanh, giảm polling overhead)\n#   2. Stabilization Window & Period (chờ hệ thống hấp thụ xong thay đổi)\n#   3. Action Intensity (điều chỉnh bước scale hợp lý, tránh giật cục)"
+      },
+      "callout": {
+        "type": "warning",
+        "title": "Điểm hay nhầm trong Cloud 12–13",
+        "text": "1) **Pickle** là mã hóa nhị phân nhưng **phụ thuộc ngôn ngữ (chỉ Python)**; **ProtoBuf** là nhị phân **độc lập ngôn ngữ (language-agnostic)**.\n2) **Hysteresis** bắt nguồn từ độ trễ thời gian giữa lúc phát lệnh điều chỉnh (`T2`) và lúc hệ thống thực sự phản ánh trạng thái mới (`T4`)."
+      }
+    },
+    {
+      "id": "exam-strategy-essay-design",
+      "title": "14. [Ôn thi NT533] Phạm vi thi (Week 1–2 & Cloud 01–14), Công thức & Mẫu Tự luận",
+      "summary": "Khớp 100% thông báo thi cuối kỳ (Week 1–2 + Week 3–11 Cloud Computing Chương 01–14; Trắc nghiệm + Tự luận; Không dùng tài liệu): bảng 6 công thức tính toán, phân loại đồ án/lab, khung 4 trụ cột tự luận kèm 2 bài mẫu thiết kế hoàn chỉnh.",
+      "content": [
+        "Theo tổng hợp thực tế môn **NT533 — Hệ tính toán phân bố (UIT)** từ `thu4n.dev`, bài thi cuối kỳ kéo dài **90 phút**, hình thức **đề đóng (không sử dụng tài liệu)** (lớp Chất lượng cao làm bài bằng tiếng Anh). Cấu trúc điểm chia làm hai phần rõ rệt: **(1) Trắc nghiệm: 30–40 câu (6 điểm)** bao phủ toàn bộ lý thuyết từ Intro, các định luật (Laws), Cluster/Grid, Cloud Computing (IaaS/PaaS/SaaS + ảo hóa Server/Network/Storage), Hadoop (HDFS, MapReduce, DFS, HBase) tới kiến thức bài lab; **(2) Tự luận: 2–3 câu (4 điểm)**, trong đó gần như chắc chắn có câu hỏi liên quan tới **đồ án môn học / bài tập trên lớp** và **1 câu thiết kế / đề xuất giải pháp kiến trúc** cho một bài toán thực tế.",
+        "Đối với phần **bài lab và đề tài đồ án**, cần nắm rõ vai trò và phân loại dịch vụ của các hệ thống mã nguồn mở phổ biến trong môn: **Docker & Kubernetes** (2 công nghệ thực hành lab cốt lõi về đóng gói và điều phối container), **OpenStack / Eucalyptus / Apache CloudStack / OpenNebula** (Private IaaS), **AppScale** (Private PaaS tương thích Google App Engine), **OpenFaaS & Apache OpenWhisk** (Private FaaS/Serverless). Với câu hỏi tự luận về đồ án, chỉ cần nắm vững kiến trúc, các thành phần và luồng hoạt động của hệ thống nhóm mình đã triển khai.",
+        "Với câu tự luận **\"Đề xuất giải pháp / Thiết kế hệ thống\"** (thường chiếm 2 điểm), lời khuyên quan trọng nhất là trình bày bài bản xoay quanh **4 trụ cột đánh giá kiến trúc phân tán**: **(1) Scalability (Khả năng mở rộng)**, **(2) Availability & Fault Tolerance (Tính sẵn sàng & chịu lỗi)**, **(3) Security & Privacy (Bảo mật & cô lập)**, và **(4) Cost Optimization (Tối ưu chi phí CAPEX/OPEX)** — đồng thời nêu rõ mô hình triển khai (Public/Private/Hybrid Cloud), mô hình dịch vụ (IaaS/PaaS/FaaS/SaaS) và công nghệ cụ thể phù hợp từng yêu cầu đề bài."
+      ],
+      "keyPoints": [
+        "**Phạm vi & Hình thức thi chính thức**: **Đề đóng (không sử dụng tài liệu)** | **Trắc nghiệm + Tự luận** (tham khảo `thu4n.dev`: 90 phút, 30–40 câu TN = 6đ + 2–3 câu TL = 4đ gồm đồ án/lý thuyết & 1 câu đề xuất giải pháp). **Phạm vi ôn tập cốt lõi**: **Week 1–2** (`slideset_01`, `slideset_02`) + **Week 3–11 Cloud Computing Chương 01–14** (`01-motivation` → `14-serverless`, kèm `05_IaaS,PaaS, SaaS case study`, `Function_as_a_Service` và Hadoop/HDFS/MapReduce/HBase). *(Lưu ý: Slide 15–18 nằm ở Chương 15 chỉ để tham khảo thêm.)*",
+        "**Tổng hợp 6 Công thức tính toán cần thuộc lòng**: (1) **Tiền điện Thin vs Fat Clients**: `Cost = Power(kW) × 24 × 365.25 × Price($/kWh) × N`, số blade = `ceil(N / clients_per_blade)`; (2) **Availability**: `A = MTBF / (MTBF + MTTR) = mean(uptime) / (mean(uptime) + mean(downtime))`; (3) **Amdahl's Law**: `S = 1 / ((1 - P) + P/N + o(N)) <= 1 / (1 - P)`; (4) **Gustafson's Law**: `S = (1 - P) + N * P`; (5) **HDFS Storage & Blocks**: `So_block = ceil(File_Size / Block_Size)`, `Tong_dung_luong = File_Size × Replication_Factor`; (6) **Blade Packing Density**: `Cores/Rack = BladeCenters × Slots × Servers/Blade × Cores/Server`.",
+        "**Tóm tắt nhanh các nền tảng đồ án (phòng câu hỏi phân loại dịch vụ)**: **OpenStack, Eucalyptus, Apache CloudStack, OpenNebula** → **IaaS** (Private Cloud); **AppScale** → **PaaS** (tương thích Google App Engine); **OpenFaaS, Apache OpenWhisk** → **FaaS / Serverless**; **eyeOS** → **SaaS** (WebOS chạy trên LAMP).",
+        "**Khung trả lời câu Tự luận Thiết kế Giải pháp (4 bước ghi điểm tuyệt đối)**: Bước 1: *Phân tích yêu cầu bài toán* (tải ổn định hay đột biến? dữ liệu nhạy cảm hay công khai? batch Big Data hay web thời gian thực?); Bước 2: *Chọn mô hình Cloud & Kiến trúc tổng thể* (Hybrid/Public/Private; IaaS/PaaS/FaaS; Microservices/K8s hay Hadoop/HBase) + vẽ sơ đồ khối ASCII/tay rõ ràng; Bước 3: *Trình bày chi tiết theo 4 trụ cột **Scalability – Availability – Security – Cost***; Bước 4: *Nêu đánh đổi (Trade-offs)* (VD: Vendor Lock-in, độ trễ mạng Hybrid, chi phí quản trị, Hysteresis khi autoscale)."
+      ],
+      "table": {
+        "headers": [
+          "Trụ cột Tự luận",
+          "Từ khóa & Kỹ thuật cần đưa vào bài giải",
+          "Ví dụ minh họa ăn điểm"
+        ],
+        "rows": [
+          [
+            "**1. Scalability** (Mở rộng)",
+            "Horizontal scaling, Load Balancer (L4/L7), Stateless Microservices, Auto Scaling (HPA + Stabilization Window), FaaS Scale-to-zero, MapReduce Data Parallelism",
+            "Dùng Hybrid Cloud: chạy tải nền trên Private Cloud (OpenStack/K8s), tự động burst tầng Web stateless sang Public Cloud khi Black Friday"
+          ],
+          [
+            "**2. Availability** (Sẵn sàng)",
+            "Multi-AZ / Multi-Rack, Active/Active vs Active/Passive, Failover/Heartbeat, chống Split-Brain, DRBD hoặc HDFS Rack-aware `r=3`, Zero-downtime Canary/Rolling Update",
+            "Đặt 3 bản sao HDFS ở 2 rack khác nhau; chạy Web/API Active-Active sau Load Balancer + DB Primary/Replica dự phòng"
+          ],
+          [
+            "**3. Security** (Bảo mật)",
+            "Zero-Trust, IdM & SSO, End-to-End TLS/HTTPS, cô lập mạng ảo VXLAN/VPC + Firewall/WAF, mã hóa dữ liệu nhạy cảm trên Private Cloud, VPN nối Private–Public",
+            "Dữ liệu hồ sơ y tế/tài chính lưu tại Private Cloud đáp ứng pháp lý; kết nối ứng dụng bằng VPN + TLS + SSO token"
+          ],
+          [
+            "**4. Cost** (Chi phí)",
+            "Chuyển CAPEX sang OPEX, Pay-as-you-go, Elastic scale-in khi thấp điểm, FaaS cho tác vụ sự kiện thưa, dùng phần cứng phổ thông (commodity) & mã nguồn mở",
+            "Tác vụ tạo thumbnail/gửi mail chạy FaaS (OpenFaaS/Lambda) trả theo lượt gọi thay vì thuê VM chạy không tải 24/7"
+          ]
+        ]
+      },
+      "code": {
+        "lang": "text",
+        "title": "2 Bài mẫu Tự luận Thiết kế Giải pháp (bám sát 4 trụ cột Scalability – Availability – Security – Cost)",
+        "snippet": "=== BÀI MẪU 1: SÀN TMĐT CÓ DỮ LIỆU NHẠY CẢM & ĐỈNH TẢI BLACK FRIDAY ===\n1. Kiến trúc: Hybrid Cloud (Private Cloud OpenStack + Public Cloud IaaS/FaaS).\n   - Private Cloud (OpenStack Nova/Cinder/Neutron/Keystone): lưu CSDL giao dịch/khách hàng.\n   - Public Cloud: chạy Web/API stateless đóng gói Docker + Kubernetes & FaaS.\n2. Bốn trụ cột:\n   - Scalability : Tách Microservices trên K8s (HPA kèm Stabilization Window chống Hysteresis);\n                   burst tải Web sang Public Cloud; tác vụ nền (ảnh/mail) dùng FaaS scale-to-zero.\n   - Availability: Web/API chạy Active-Active sau Load Balancer; DB có replication/failover\n                   (chống SPOF & Split-Brain); dùng Live Migration khi bảo trì máy chủ vật lý.\n   - Security    : Cô lập mạng ảo bằng VXLAN + Virtual Switch; dữ liệu nhạy cảm giữ ở Private\n                   Cloud đáp ứng pháp lý; kết nối mã hóa TLS/VPN và xác thực tập trung (Keystone/SSO).\n   - Cost        : Chuyển CAPEX đỉnh tải sang OPEX (pay-as-you-go), scale-in ngay sau mùa sale;\n                   dùng FaaS trả theo lượt gọi thay vì giữ VM chạy rỗng 24/7.\n\n=== BÀI MẪU 2: HỆ THỐNG LƯU TRỮ & PHÂN TÍCH LOG BIG DATA QUY MÔ PETABYTE ===\n1. Kiến trúc: Apache Hadoop (HDFS + MapReduce) kết hợp Apache HBase trên cụm commodity hardware.\n2. Bốn trụ cột:\n   - Scalability : Mở rộng ngang bằng cách thêm DataNode/TaskTracker và RegionServer; dữ liệu\n                   HDFS chia block 128MB, HBase tự động tách động Region [startKey, endKey].\n   - Availability: HDFS nhân bản r=3 theo chính sách Rack-aware (1 local rack + 2 nút ở 1 remote rack);\n                   JobTracker tự động chạy lại Map/Reduce task lỗi; ZooKeeper điều phối bầu HMaster.\n   - Security    : Triển khai cụm trong mạng riêng cô lập (VLAN/VXLAN), phân quyền truy cập qua\n                   NameNode/Access Control; không phơi bày cổng nội bộ ra Internet.\n   - Cost        : Chạy trên máy chủ phần cứng phổ thông (commodity) thay vì siêu máy tính đắt đỏ;\n                   tận dụng Data Locality và Local Combiner giảm tối đa chi phí băng thông mạng Shuffle."
+      },
+      "callout": {
+        "type": "tip",
+        "title": "Checklist 5 phút trước khi vào phòng thi NT533",
+        "text": "Kiểm tra lại mình đã thuộc chắc: (1) Công thức **Thin vs Fat Client**, **Amdahl vs Gustafson**, **Availability**; (2) **HA/HPC/HTC**, **DRBD**, **PVM vs MPI**, **Gearman port 4730**; (3) **Eucalyptus (CLC/CC/NC/Walrus/SC + SCP)** & **OpenStack (7 dịch vụ REST)**; (4) **Windows Azure (Web/Worker, Blob 4MB/1TB, Table, Queue 8KB, SQL Azure TDS 10GB, AppFabric)**; (5) **HDFS (NameNode/DataNode/Rack-aware r=3/Data Locality)**, **MapReduce WordCount**, **HBase (HMaster/RegionServer/ZooKeeper/Physical View)**; và (6) **OpenFaaS vs OpenWhisk**."
+      }
+    },
+    {
+      "id": "ref-devops-edge-security",
+      "title": "15. [Tham khảo thêm · Ngoài phạm vi thi 01–14] DevOps/SRE, Edge Computing, Cloud Security & Độ phức tạp",
+      "summary": "[THAM KHẢO THÊM — Không thuộc phạm vi thi Week 1–2 & Cloud 01–14] Tổng hợp nhanh Slide 15 (DevOps/SRE), Slide 16 (Edge Computing), Slide 17 (Security & Privacy) và Slide 18 (Handling Complexity) để đọc mở rộng và bổ trợ ý tưởng cho câu tự luận.",
       "content": [
         "Trong quy trình phát triển phần mềm cổ điển, nhóm **Dev** (muốn tung tính năng mới thật nhanh, dùng thư viện mới nhất) và nhóm **Ops** (muốn thư viện ổn định, không lỗi, tiết kiệm tài nguyên) có mục tiêu xung đột trực diện; còn kiểu phát hành đóng cửa bảo trì (*maintenance window*) hoàn toàn không phù hợp với dịch vụ Cloud phục vụ người dùng toàn cầu 24/7. **DevOps** phá bỏ rào cản giữa Dev, QA và Ops thông qua tự động hóa **CI/CD**, kiểm thử bao phủ và triển khai tiến bộ (**Canary / Blue-Green**). Tại Google, triết lý **Site Reliability Engineering (SRE)** đưa kỹ sư phần mềm vào vận hành với quy tắc thép: tối đa **50% thời gian cho việc ops** (ít nhất 50% viết code tự động hóa), và quản trị tốc độ đổi mới bằng **Ngân sách lỗi (Error Budgets)**.",
         "Dù các hãng Cloud đã kéo hàng trăm nghìn dặm cáp quang toàn cầu để rút độ trễ xuống 30–120 ms, mức độ trễ **100 ms vẫn không chấp nhận được** cho các ứng dụng cực nhạy thời gian thực (phẫu thuật từ xa *telesurgery*, tránh va chạm xe tự hành, tự động hóa công nghiệp), đồng thời truyền video băng thông cực lớn qua Internet công cộng gây chi phí transit cao. **Edge Computing** giải quyết bài toán này bằng cách dịch chuyển tính toán và bộ nhớ đệm ra sát người dùng — từ **In-ISP Caching** (Netflix OpenConnect, Google Global Cache, Facebook FNA, Akamai) đến **Trạm phát sóng 4G/5G (Cell Tower)** và **Smart Gateway** tại nhà/nhà máy.",
@@ -1008,64 +1147,9 @@
         ]
       },
       "callout": {
-        "type": "info",
-        "title": "Nhớ nhanh 3 từ khóa của Google SRE & Cloud Security",
-        "text": "SRE: **50% ops cap**, **Error Budgets (99.99% vs 100%)**, **Automate emergency response**. Security: **Zero-Trust** (mọi user đều chưa tin cậy cho đến khi xác thực), **SSO** (1 điểm xác thực cấp token), và **VPN (tạo mạng riêng ảo) ≠ SSH Tunnel (chỉ nối cặp IP:port)**."
-      }
-    },
-    {
-      "id": "exam-strategy-essay-design",
-      "title": "14. Chiến lược Ôn thi NT533: Cấu trúc đề, Công thức & Mẫu Tự luận Thiết kế Giải pháp",
-      "summary": "Tổng hợp trọn bộ cấu trúc đề thi NT533 (thu4n.dev), bảng công thức tính toán cần nhớ, tóm tắt các đề tài đồ án/lab hay được hỏi và khung 4 trụ cột (Scalability – Availability – Security – Cost) kèm bài mẫu giải câu tự luận thiết kế hệ thống.",
-      "content": [
-        "Theo tổng hợp thực tế môn **NT533 — Hệ tính toán phân bố (UIT)** từ `thu4n.dev`, bài thi cuối kỳ kéo dài **90 phút**, hình thức **đề đóng (không sử dụng tài liệu)** (lớp Chất lượng cao làm bài bằng tiếng Anh). Cấu trúc điểm chia làm hai phần rõ rệt: **(1) Trắc nghiệm: 30–40 câu (6 điểm)** bao phủ toàn bộ lý thuyết từ Intro, các định luật (Laws), Cluster/Grid, Cloud Computing (IaaS/PaaS/SaaS + ảo hóa Server/Network/Storage), Hadoop (HDFS, MapReduce, DFS, HBase) tới kiến thức bài lab; **(2) Tự luận: 2–3 câu (4 điểm)**, trong đó gần như chắc chắn có câu hỏi liên quan tới **đồ án môn học / bài tập trên lớp** và **1 câu thiết kế / đề xuất giải pháp kiến trúc** cho một bài toán thực tế.",
-        "Đối với phần **bài lab và đề tài đồ án**, cần nắm rõ vai trò và phân loại dịch vụ của các hệ thống mã nguồn mở phổ biến trong môn: **Docker & Kubernetes** (2 công nghệ thực hành lab cốt lõi về đóng gói và điều phối container), **OpenStack / Eucalyptus / Apache CloudStack / OpenNebula** (Private IaaS), **AppScale** (Private PaaS tương thích Google App Engine), **OpenFaaS & Apache OpenWhisk** (Private FaaS/Serverless). Với câu hỏi tự luận về đồ án, chỉ cần nắm vững kiến trúc, các thành phần và luồng hoạt động của hệ thống nhóm mình đã triển khai.",
-        "Với câu tự luận **\"Đề xuất giải pháp / Thiết kế hệ thống\"** (thường chiếm 2 điểm), lời khuyên quan trọng nhất là trình bày bài bản xoay quanh **4 trụ cột đánh giá kiến trúc phân tán**: **(1) Scalability (Khả năng mở rộng)**, **(2) Availability & Fault Tolerance (Tính sẵn sàng & chịu lỗi)**, **(3) Security & Privacy (Bảo mật & cô lập)**, và **(4) Cost Optimization (Tối ưu chi phí CAPEX/OPEX)** — đồng thời nêu rõ mô hình triển khai (Public/Private/Hybrid Cloud), mô hình dịch vụ (IaaS/PaaS/FaaS/SaaS) và công nghệ cụ thể phù hợp từng yêu cầu đề bài."
-      ],
-      "keyPoints": [
-        "**Cấu trúc đề thi NT533**: **90 phút — Đề đóng** | **6 điểm Trắc nghiệm (30–40 câu)** + **4 điểm Tự luận (2–3 câu, gồm 1 câu đề xuất giải pháp)**. Phạm vi: *học hết* — tập trung sâu vào Laws, Cluster, Virtualization (Server/Network/Storage), IaaS (Eucalyptus/OpenStack), PaaS (Windows Azure), SaaS, Hadoop (HDFS/MapReduce/HBase), Lab (Docker/K8s) và Đồ án.",
-        "**Tổng hợp 6 Công thức tính toán cần thuộc lòng**: (1) **Tiền điện Thin vs Fat Clients**: `Cost = Power(kW) × 24 × 365.25 × Price($/kWh) × N`, số blade = `ceil(N / clients_per_blade)`; (2) **Availability**: `A = MTBF / (MTBF + MTTR) = mean(uptime) / (mean(uptime) + mean(downtime))`; (3) **Amdahl's Law**: `S = 1 / ((1 - P) + P/N + o(N)) <= 1 / (1 - P)`; (4) **Gustafson's Law**: `S = (1 - P) + N * P`; (5) **HDFS Storage & Blocks**: `So_block = ceil(File_Size / Block_Size)`, `Tong_dung_luong = File_Size × Replication_Factor`; (6) **Blade Packing Density**: `Cores/Rack = BladeCenters × Slots × Servers/Blade × Cores/Server`.",
-        "**Tóm tắt nhanh các nền tảng đồ án (phòng câu hỏi phân loại dịch vụ)**: **OpenStack, Eucalyptus, Apache CloudStack, OpenNebula** → **IaaS** (Private Cloud); **AppScale** → **PaaS** (tương thích Google App Engine); **OpenFaaS, Apache OpenWhisk** → **FaaS / Serverless**; **eyeOS** → **SaaS** (WebOS chạy trên LAMP).",
-        "**Khung trả lời câu Tự luận Thiết kế Giải pháp (4 bước ghi điểm tuyệt đối)**: Bước 1: *Phân tích yêu cầu bài toán* (tải ổn định hay đột biến? dữ liệu nhạy cảm hay công khai? batch Big Data hay web thời gian thực?); Bước 2: *Chọn mô hình Cloud & Kiến trúc tổng thể* (Hybrid/Public/Private; IaaS/PaaS/FaaS; Microservices/K8s hay Hadoop/HBase) + vẽ sơ đồ khối ASCII/tay rõ ràng; Bước 3: *Trình bày chi tiết theo 4 trụ cột **Scalability – Availability – Security – Cost***; Bước 4: *Nêu đánh đổi (Trade-offs)* (VD: Vendor Lock-in, độ trễ mạng Hybrid, chi phí quản trị, Hysteresis khi autoscale)."
-      ],
-      "table": {
-        "headers": [
-          "Trụ cột Tự luận",
-          "Từ khóa & Kỹ thuật cần đưa vào bài giải",
-          "Ví dụ minh họa ăn điểm"
-        ],
-        "rows": [
-          [
-            "**1. Scalability** (Mở rộng)",
-            "Horizontal scaling, Load Balancer (L4/L7), Stateless Microservices, Auto Scaling (HPA + Stabilization Window), FaaS Scale-to-zero, MapReduce Data Parallelism",
-            "Dùng Hybrid Cloud: chạy tải nền trên Private Cloud (OpenStack/K8s), tự động burst tầng Web stateless sang Public Cloud khi Black Friday"
-          ],
-          [
-            "**2. Availability** (Sẵn sàng)",
-            "Multi-AZ / Multi-Rack, Active/Active vs Active/Passive, Failover/Heartbeat, chống Split-Brain, DRBD hoặc HDFS Rack-aware `r=3`, Zero-downtime Canary/Rolling Update",
-            "Đặt 3 bản sao HDFS ở 2 rack khác nhau; chạy Web/API Active-Active sau Load Balancer + DB Primary/Replica dự phòng"
-          ],
-          [
-            "**3. Security** (Bảo mật)",
-            "Zero-Trust, IdM & SSO, End-to-End TLS/HTTPS, cô lập mạng ảo VXLAN/VPC + Firewall/WAF, mã hóa dữ liệu nhạy cảm trên Private Cloud, VPN nối Private–Public",
-            "Dữ liệu hồ sơ y tế/tài chính lưu tại Private Cloud đáp ứng pháp lý; kết nối ứng dụng bằng VPN + TLS + SSO token"
-          ],
-          [
-            "**4. Cost** (Chi phí)",
-            "Chuyển CAPEX sang OPEX, Pay-as-you-go, Elastic scale-in khi thấp điểm, FaaS cho tác vụ sự kiện thưa, dùng phần cứng phổ thông (commodity) & mã nguồn mở",
-            "Tác vụ tạo thumbnail/gửi mail chạy FaaS (OpenFaaS/Lambda) trả theo lượt gọi thay vì thuê VM chạy không tải 24/7"
-          ]
-        ]
-      },
-      "code": {
-        "lang": "text",
-        "title": "Bài mẫu Tự luận: Đề xuất giải pháp cho Sàn TMĐT có dữ liệu nhạy cảm & đỉnh tải Black Friday + Phân tích hành vi Big Data",
-        "snippet": "1. MÔ HÌNH TRIỂN KHAI & DỊCH VỤ:\n   - Chọn Hybrid Cloud (Private Cloud OpenStack + Public Cloud IaaS/FaaS):\n     + Private Cloud lưu CSDL khách hàng/thanh toán (tuân thủ bảo mật & kiểm soát dữ liệu).\n     + Public Cloud chạy tầng Frontend/Web Stateless & CDN/Edge Cache để hấp thụ đỉnh tải.\n   - Kết hợp Hệ sinh thái Hadoop (HDFS + MapReduce + HBase) cho phân tích log hành vi.\n\n2. THIẾT KẾ THEO 4 TRỤ CỘT:\n   - Scalability : Đóng gói ứng dụng thành Microservices (Docker) điều phối bằng Kubernetes\n                   (HPA theo CPU/request kèm Stabilization Window chống Hysteresis); tác vụ\n                   nền (xử lý ảnh, thông báo) dùng FaaS (Lambda/OpenFaaS) tự động scale-to-zero.\n   - Availability: Tầng Web/API chạy Active-Active sau Load Balancer; CSDL có cơ chế\n                   Replication/Failover (tránh SPOF, có quorum tránh Split-Brain); HDFS dùng\n                   replication factor r=3 theo chính sách Rack-aware.\n   - Security    : Áp dụng Zero-Trust, xác thực tập trung SSO/IdM, mã hóa End-to-End (HTTPS/TLS),\n                   cô lập mạng khách thuê bằng VXLAN/Private Subnet, kênh VPN mã hóa nối\n                   Public Cloud <-> Private Cloud.\n   - Cost        : Tối ưu CAPEX/OPEX nhờ không phải mua dư phần cứng cho 1 ngày Black Friday;\n                   thu hẹp (scale-in) tài nguyên Public Cloud ngay sau sự kiện; tận dụng Data\n                   Locality & Combiner trong MapReduce giảm băng thông và thời gian cụm Hadoop."
-      },
-      "callout": {
-        "type": "tip",
-        "title": "Checklist 5 phút trước khi vào phòng thi NT533",
-        "text": "Kiểm tra lại mình đã thuộc chắc: (1) Công thức **Thin vs Fat Client**, **Amdahl vs Gustafson**, **Availability**; (2) **HA/HPC/HTC**, **DRBD**, **PVM vs MPI**, **Gearman port 4730**; (3) **Eucalyptus (CLC/CC/NC/Walrus/SC + SCP)** & **OpenStack (7 dịch vụ REST)**; (4) **Windows Azure (Web/Worker, Blob 4MB/1TB, Table, Queue 8KB, SQL Azure TDS 10GB, AppFabric)**; (5) **HDFS (NameNode/DataNode/Rack-aware r=3/Data Locality)**, **MapReduce WordCount**, **HBase (HMaster/RegionServer/ZooKeeper/Physical View)**; và (6) **OpenFaaS vs OpenWhisk**."
+        "type": "warning",
+        "title": "📌 Ghi chú phạm vi ôn thi — Chương Tham khảo thêm (Slide 15–18)",
+        "text": "Chương này tổng hợp **4 bài slide 15–18** nằm **ngoài phạm vi thi chính thức (Week 1–2 & Cloud Computing 01–14)**. Bạn không cần học thuộc chi tiết cho trắc nghiệm bắt buộc (8 câu trắc nghiệm tương ứng cũng đã được tách riêng vào nhóm `Tham khảo thêm (Slide 15–18)`), nhưng có thể đọc lướt các khái niệm **Canary/Blue-Green, Error Budgets, Edge/In-ISP Caching, Zero-Trust/SSO, VPN vs SSH Tunnel** để làm bài tự luận thiết kế giải pháp sắc sảo hơn!"
       }
     }
   ],
@@ -3592,7 +3676,7 @@
     },
     {
       "id": 181,
-      "category": "Cloud-Native & Security",
+      "category": "Cloud-Native (Slide 09–13)",
       "difficulty": "intermediate",
       "question": "Trong 5 cấp độ tự động hóa Datacenter (Slide 09), thứ tự tăng dần theo độ phức tạp và tinh vi là gì?",
       "options": [
@@ -3606,7 +3690,7 @@
     },
     {
       "id": 182,
-      "category": "Cloud-Native & Security",
+      "category": "Cloud-Native (Slide 09–13)",
       "difficulty": "basic",
       "question": "Phân biệt đặc tả cấu hình kiểu Imperative và Declarative trong công cụ tự động hóa:",
       "options": [
@@ -3620,7 +3704,7 @@
     },
     {
       "id": 183,
-      "category": "Cloud-Native & Security",
+      "category": "Cloud-Native (Slide 09–13)",
       "difficulty": "basic",
       "question": "Sự khác biệt giữa mô hình tự động hóa cấu hình Push và Pull là gì?",
       "options": [
@@ -3634,7 +3718,7 @@
     },
     {
       "id": 184,
-      "category": "Cloud-Native & Security",
+      "category": "Cloud-Native (Slide 09–13)",
       "difficulty": "basic",
       "question": "Khái niệm \"Lights-out datacenter\" trong bài giảng Automation (Slide 09) ám chỉ điều gì?",
       "options": [
@@ -3648,7 +3732,7 @@
     },
     {
       "id": 185,
-      "category": "Cloud-Native & Security",
+      "category": "Cloud-Native (Slide 09–13)",
       "difficulty": "basic",
       "question": "Trong kiến trúc Kubernetes (Slide 10), đơn vị nhỏ nhất có thể được quản lý là gì và vai trò của Init Container là gì?",
       "options": [
@@ -3662,7 +3746,7 @@
     },
     {
       "id": 186,
-      "category": "Cloud-Native & Security",
+      "category": "Cloud-Native (Slide 09–13)",
       "difficulty": "intermediate",
       "question": "Các thành phần chính thuộc Kubernetes Control Plane và Kubernetes Worker Node (Slide 10) là gì?",
       "options": [
@@ -3676,7 +3760,7 @@
     },
     {
       "id": 187,
-      "category": "Cloud-Native & Security",
+      "category": "Cloud-Native (Slide 09–13)",
       "difficulty": "basic",
       "question": "Nhược điểm nào sau đây là rủi ro đặc trưng khi chuyển từ kiến trúc Monolithic sang Microservices (Slide 12)?",
       "options": [
@@ -3690,7 +3774,7 @@
     },
     {
       "id": 188,
-      "category": "Cloud-Native & Security",
+      "category": "Cloud-Native (Slide 09–13)",
       "difficulty": "intermediate",
       "question": "So sánh mã hóa dữ liệu giao tiếp Microservices dạng Text (JSON, XML, YAML) với dạng Binary (ProtoBuf, Pickle):",
       "options": [
@@ -3704,7 +3788,7 @@
     },
     {
       "id": 189,
-      "category": "Cloud-Native & Security",
+      "category": "Cloud-Native (Slide 09–13)",
       "difficulty": "intermediate",
       "question": "Vai trò của lớp Service Mesh (với các Sidecar Proxy Agent) trong kiến trúc Microservices là gì?",
       "options": [
@@ -3718,7 +3802,7 @@
     },
     {
       "id": 190,
-      "category": "Cloud-Native & Security",
+      "category": "Cloud-Native (Slide 09–13)",
       "difficulty": "intermediate",
       "question": "Trong lý thuyết Control Loops (Slide 13), hiện tượng Hysteresis khi autoscaling có thể dẫn tới sự cố gì và Kubernetes Autoscaler giảm thiểu nó bằng cách nào?",
       "options": [
@@ -3732,7 +3816,7 @@
     },
     {
       "id": 191,
-      "category": "Cloud-Native & Security",
+      "category": "Cloud-Native (Slide 09–13)",
       "difficulty": "basic",
       "question": "Ưu điểm của điều khiển hướng sự kiện (Event-based control) so với thăm dò định kỳ (Periodic polling) trong Kubernetes Controllers là gì?",
       "options": [
@@ -3746,7 +3830,7 @@
     },
     {
       "id": 192,
-      "category": "Cloud-Native & Security",
+      "category": "Tham khảo thêm (Slide 15–18)",
       "difficulty": "basic",
       "question": "Sự khác biệt giữa Canary Deployment và Blue–Green Deployment trong DevOps CI/CD (Slide 15) là gì?",
       "options": [
@@ -3756,11 +3840,11 @@
         "Canary bắt buộc tắt toàn bộ hệ thống (maintenance window) nhiều giờ."
       ],
       "answer": 2,
-      "explanation": "Canary rollout tăng dần tỷ lệ bản mới trên tải thật để phát hiện sớm lỗi; Blue–Green giữ 2 bộ hạ tầng song song để chuyển đổi tức thì."
+      "explanation": "[Tham khảo thêm · Slide 15–18] Canary rollout tăng dần tỷ lệ bản mới trên tải thật để phát hiện sớm lỗi; Blue–Green giữ 2 bộ hạ tầng song song để chuyển đổi tức thì."
     },
     {
       "id": 193,
-      "category": "Cloud-Native & Security",
+      "category": "Tham khảo thêm (Slide 15–18)",
       "difficulty": "intermediate",
       "question": "Theo mô hình Google SRE (Site Reliability Engineering — Slide 15), khái niệm Error Budget (Ngân sách lỗi) và tỷ lệ thời gian phát triển của kỹ sư SRE được quy định như thế nào?",
       "options": [
@@ -3770,11 +3854,11 @@
         "Giới hạn tối đa 50% thời gian cho việc vận hành (ít nhất 50% phát triển tự động hóa); đặt mục tiêu availability thực tế (VD 99.99% thay vì 100%) để dùng phần dư làm Error Budget cho phép phát hành thay đổi nhanh."
       ],
       "answer": 3,
-      "explanation": "Google SRE giới hạn trần 50% ops (50%+ làm dev tự động hóa), giữ 1–2 sự cố/ca để viết post-mortem, và dùng Error Budgets cân bằng giữa tốc độ thay đổi và độ ổn định."
+      "explanation": "[Tham khảo thêm · Slide 15–18] Google SRE giới hạn trần 50% ops (50%+ làm dev tự động hóa), giữ 1–2 sự cố/ca để viết post-mortem, và dùng Error Budgets cân bằng giữa tốc độ thay đổi và độ ổn định."
     },
     {
       "id": 194,
-      "category": "Cloud-Native & Security",
+      "category": "Tham khảo thêm (Slide 15–18)",
       "difficulty": "basic",
       "question": "Vì sao Edge Computing trở nên thiết yếu cho các ứng dụng như xe tự hành (tránh va chạm), phẫu thuật từ xa (telesurgery) hay tự động hóa robot công nghiệp (Slide 16)?",
       "options": [
@@ -3784,11 +3868,11 @@
         "Vì Edge Computing miễn phí phần cứng 100%."
       ],
       "answer": 1,
-      "explanation": "Độ trễ ~100ms có thể đủ cho web thông thường nhưng không chấp nhận được với telesurgery, collision avoidance hay điều khiển robot; Edge đưa tính toán/cache lại gần người dùng."
+      "explanation": "[Tham khảo thêm · Slide 15–18] Độ trễ ~100ms có thể đủ cho web thông thường nhưng không chấp nhận được với telesurgery, collision avoidance hay điều khiển robot; Edge đưa tính toán/cache lại gần người dùng."
     },
     {
       "id": 195,
-      "category": "Cloud-Native & Security",
+      "category": "Tham khảo thêm (Slide 15–18)",
       "difficulty": "basic",
       "question": "Các hệ thống như Netflix OpenConnect, Google Global Cache, Facebook FNA và Akamai Accelerated Network minh họa cho kỹ thuật tối ưu nào?",
       "options": [
@@ -3798,11 +3882,11 @@
         "In-ISP Caching (đặt bộ nhớ đệm ngay trong mạng của ISP để giảm độ trễ và cục bộ hóa lưu lượng băng thông lớn)"
       ],
       "answer": 3,
-      "explanation": "In-ISP Caching đặt máy chủ cache ngay tại hạ tầng nhà mạng ISP giúp cục bộ hóa lưu lượng video/nội dung lớn và giảm độ trễ đầu-cuối."
+      "explanation": "[Tham khảo thêm · Slide 15–18] In-ISP Caching đặt máy chủ cache ngay tại hạ tầng nhà mạng ISP giúp cục bộ hóa lưu lượng video/nội dung lớn và giảm độ trễ đầu-cuối."
     },
     {
       "id": 196,
-      "category": "Cloud-Native & Security",
+      "category": "Tham khảo thêm (Slide 15–18)",
       "difficulty": "intermediate",
       "question": "Vì sao mô hình bảo mật truyền thống dựa trên biên mạng vật lý (Firewall + DMZ + IDS) KHÔNG tương thích tốt với Cloud Computing (Slide 17)?",
       "options": [
@@ -3812,11 +3896,11 @@
         "Vì Cloud không hỗ trợ giao thức TCP/IP."
       ],
       "answer": 2,
-      "explanation": "Cloud xóa nhòa ranh giới vật lý, dùng hạ tầng chia sẻ đa khách thuê, có môi trường động (autoscale/canary) và thiếu tầm nhìn tầng dưới nên cần mô hình Zero-Trust và phối hợp với nhà cung cấp."
+      "explanation": "[Tham khảo thêm · Slide 15–18] Cloud xóa nhòa ranh giới vật lý, dùng hạ tầng chia sẻ đa khách thuê, có môi trường động (autoscale/canary) và thiếu tầm nhìn tầng dưới nên cần mô hình Zero-Trust và phối hợp với nhà cung cấp."
     },
     {
       "id": 197,
-      "category": "Cloud-Native & Security",
+      "category": "Tham khảo thêm (Slide 15–18)",
       "difficulty": "basic",
       "question": "Nguyên tắc cốt lõi của mô hình bảo mật Zero-Trust và vai trò của Single Sign-On (SSO) trong hệ thống nhiều Microservices (Slide 17) là gì?",
       "options": [
@@ -3826,11 +3910,11 @@
         "Tin tưởng mọi kết nối xuất phát từ mạng nội bộ; yêu cầu người dùng nhớ 50 mật khẩu riêng cho 50 dịch vụ."
       ],
       "answer": 2,
-      "explanation": "Zero-Trust không mặc định tin bất kỳ ai trước khi xác thực; IdM + SSO giải quyết bài toán đa dịch vụ bằng một tài khoản và cơ chế xác minh token thống nhất."
+      "explanation": "[Tham khảo thêm · Slide 15–18] Zero-Trust không mặc định tin bất kỳ ai trước khi xác thực; IdM + SSO giải quyết bài toán đa dịch vụ bằng một tài khoản và cơ chế xác minh token thống nhất."
     },
     {
       "id": 198,
-      "category": "Cloud-Native & Security",
+      "category": "Tham khảo thêm (Slide 15–18)",
       "difficulty": "intermediate",
       "question": "So sánh VPN (Virtual Private Network) và SSH Tunnel khi bảo vệ các ứng dụng cũ thiếu bảo mật (như FTP, Internal App) truy cập qua Internet (Slide 17):",
       "options": [
@@ -3840,11 +3924,11 @@
         "SSH Tunnel tạo mạng riêng ảo toàn công ty; VPN chỉ mở duy nhất 1 cổng TCP."
       ],
       "answer": 1,
-      "explanation": "VPN khiến thiết bị từ xa hoạt động như đang nằm trong mạng nội bộ riêng; SSH Tunnel gọn nhẹ hơn nhưng chỉ chuyển tiếp lưu lượng giữa các cặp IP:port xác định."
+      "explanation": "[Tham khảo thêm · Slide 15–18] VPN khiến thiết bị từ xa hoạt động như đang nằm trong mạng nội bộ riêng; SSH Tunnel gọn nhẹ hơn nhưng chỉ chuyển tiếp lưu lượng giữa các cặp IP:port xác định."
     },
     {
       "id": 199,
-      "category": "Cloud-Native & Security",
+      "category": "Tham khảo thêm (Slide 15–18)",
       "difficulty": "basic",
       "question": "Theo Slide 18 (Handling Complexity), 3 phương pháp nền tảng giúp xây dựng hệ thống phân tán/Cloud-Native đáng tin cậy bất chấp độ phức tạp nội tại là gì?",
       "options": [
@@ -3854,11 +3938,11 @@
         "Xây dựng Prototype (kiểm chứng kiến trúc/tích hợp), Mô hình phân tích toán học (Analytical Models), và Kiểm thử tự động diện rộng kết hợp CI/CD."
       ],
       "answer": 3,
-      "explanation": "Hệ phân tán phức tạp nội tại (nhân bản trạng thái, tổ hợp tương tác hàm mũ, độ trễ bất định, deadlock); để xây hệ thống tin cậy cần kết hợp Prototypes, Analytical Models và Extensive Automated Testing (CI/CD)."
+      "explanation": "[Tham khảo thêm · Slide 15–18] Hệ phân tán phức tạp nội tại (nhân bản trạng thái, tổ hợp tương tác hàm mũ, độ trễ bất định, deadlock); để xây hệ thống tin cậy cần kết hợp Prototypes, Analytical Models và Extensive Automated Testing (CI/CD)."
     },
     {
       "id": 200,
-      "category": "Cloud-Native & Security",
+      "category": "Cloud-Native (Slide 09–13)",
       "difficulty": "basic",
       "question": "Khi làm câu hỏi tự luận \"Đề xuất giải pháp / Thiết kế hệ thống\" trong đề thi cuối kỳ NT533 (thu4n.dev), 4 trụ cột quan trọng nhất cần phân tích rõ trong bài làm là gì?",
       "options": [
@@ -3869,6 +3953,818 @@
       ],
       "answer": 2,
       "explanation": "Lời khuyên đúc kết từ thu4n.dev cho câu tự luận thiết kế giải pháp: luôn bám chắc 4 trụ cột Scalability, Availability, Security và Cost để giải pháp toàn diện và ăn trọn điểm."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "Client–Server (Two-tier Model)",
+      "abbr": "Client / Server",
+      "category": "Week 1: Client-Server & Laws",
+      "chapter": "Chương 1 · Slideset 01",
+      "sectionId": "fundamentals-laws",
+      "scope": "exam",
+      "definition": "Mô hình kiến trúc 2 tầng gồm **Client** (consumer — chủ động khởi tạo kết nối, dùng dịch vụ) và **Server** (producer — cung cấp dịch vụ/dữ liệu) giao tiếp theo giao thức quy ước.",
+      "note": "Gồm **5 tác vụ**: (1) Display UI, (2) Calc UI, (3) Data processing, (4) Data management, (5) Data storage."
+    },
+    {
+      "term": "Text-Terminal / X-Terminal",
+      "abbr": "Client loại 1",
+      "category": "Week 1: Client-Server & Laws",
+      "chapter": "Chương 1 · Slideset 01",
+      "sectionId": "fundamentals-laws",
+      "scope": "exam",
+      "definition": "Loại Client chỉ đảm nhiệm **tác vụ (1) Display UI** và chuyển tương tác người dùng về Server (VD: WYSE WY-50, NCD 88K).",
+      "note": "Ngày nay hầu như **không còn ai sử dụng**."
+    },
+    {
+      "term": "Thin Client / Zero Client",
+      "abbr": "Client loại 2",
+      "category": "Week 1: Client-Server & Laws",
+      "chapter": "Chương 1 · Slideset 01",
+      "sectionId": "fundamentals-laws",
+      "scope": "exam",
+      "definition": "Client thực hiện **tác vụ (1) Display UI + (2) Calc UI**; xử lý/quản lý/lưu trữ dữ liệu nằm trên Server.",
+      "note": "Tiêu thụ điện cực thấp (~30W vs 450W Fat Client), giảm ~75% tiền điện; cần nhớ làm tròn lên `ceil(N / clients_per_blade)`."
+    },
+    {
+      "term": "Applet Client / Network Computer",
+      "abbr": "Client loại 3",
+      "category": "Week 1: Client-Server & Laws",
+      "chapter": "Chương 1 · Slideset 01",
+      "sectionId": "fundamentals-laws",
+      "scope": "exam",
+      "definition": "Client thực hiện **(1), (2) và một phần (3) Data processing** — tự xử lý một phần ứng dụng cục bộ (VD: SUN JavaStation, Google Chrome OS).",
+      "note": "Thất bại thập niên 1990 nhưng hồi sinh với mô hình Chrome OS / Web apps."
+    },
+    {
+      "term": "Fat Client",
+      "abbr": "Client loại 4",
+      "category": "Week 1: Client-Server & Laws",
+      "chapter": "Chương 1 · Slideset 01",
+      "sectionId": "fundamentals-laws",
+      "scope": "exam",
+      "definition": "Client thực hiện trọn vẹn **(1) Display UI, (2) Calc UI và (3) Data processing**; Server giữ (4) Data management và (5) Data storage.",
+      "note": "Là **tiêu chuẩn phổ biến nhất** hiện nay (PC, laptop thông thường)."
+    },
+    {
+      "term": "Định luật Moore (Moore's Law)",
+      "abbr": "Gordon Moore, 1965",
+      "category": "Week 1: Client-Server & Laws",
+      "chapter": "Chương 1 · Slideset 01",
+      "sectionId": "fundamentals-laws",
+      "scope": "exam",
+      "definition": "**Quy luật thực nghiệm** (KHÔNG phải định luật tự nhiên): số lượng **transistor** trên một vi mạch tích hợp tăng gấp đôi khoảng mỗi **2 năm**.",
+      "note": "Ban đầu (1965) nói về số linh kiện điện tử tăng gấp đôi mỗi 12 tháng; ngày nay bị chặn dần bởi giới hạn vật lý & nhiệt."
+    },
+    {
+      "term": "Nút thắt cổ chai Von Neumann",
+      "abbr": "Von Neumann Bottleneck",
+      "category": "Week 1: Client-Server & Laws",
+      "chapter": "Chương 1 · Slideset 01",
+      "sectionId": "fundamentals-laws",
+      "scope": "exam",
+      "definition": "Cả **lệnh (instruction)** và **dữ liệu (data)** đi chung 1 tuyến bus giữa CPU và bộ nhớ chính (**DRAM** chậm), nên mỗi thời điểm chỉ truyền được một thứ gây tắc nghẽn.",
+      "note": "Giảm thiểu bằng **Cache (SRAM)** tốc độ tiệm cận CPU; nhiều core dùng chung 1 RAM làm nghẽn bus nặng hơn."
+    },
+    {
+      "term": "Định luật Amdahl (Amdahl's Law)",
+      "abbr": "Gene Amdahl, 1967",
+      "category": "Week 1: Client-Server & Laws",
+      "chapter": "Chương 1 · Slideset 01",
+      "sectionId": "fundamentals-laws",
+      "scope": "exam",
+      "definition": "Tính tăng tốc tối đa với **kích thước bài toán cố định**: `S = 1 / ((1 - P) + P/N + o(N)) <= 1 / (1 - P)` (bị chặn cứng bởi phần tuần tự `1 - P`).",
+      "note": "`o(N)` là chi phí đồng bộ/giao tiếp làm đường cong đạt đỉnh rồi **đi xuống**. Không tính đến Cache (nên hiếm gặp **Super-linear SpeedUp** `S > N`)."
+    },
+    {
+      "term": "Định luật Gustafson (Gustafson's Law)",
+      "abbr": "John Gustafson, 1988",
+      "category": "Week 1: Client-Server & Laws",
+      "chapter": "Chương 1 · Slideset 01",
+      "sectionId": "fundamentals-laws",
+      "scope": "exam",
+      "definition": "Bài toán đủ lớn có thể song song hóa hiệu quả vì kích thước bài toán tăng theo `N`: `S = (1 - P) + N * P` → SpeedUp tăng **tuyến tính** theo `N`.",
+      "note": "Đồ thị Amdahl cong đi ngang (diminishing returns); đồ thị Gustafson dốc thẳng tuyến tính khi bài toán lớn (VD: Monte Carlo Pi, POV-Ray)."
+    },
+    {
+      "term": "Shared Memory (SMP vs AMP)",
+      "abbr": "Bộ nhớ chia sẻ",
+      "category": "Week 1: Client-Server & Laws",
+      "chapter": "Chương 1 · Slideset 01",
+      "sectionId": "fundamentals-laws",
+      "scope": "exam",
+      "definition": "Mọi CPU truy cập chung 1 không gian địa chỉ thống nhất qua interconnect. **SMP** phân phối động tiến trình, tốc độ truy cập RAM như nhau; **AMP** gán vai trò cố định từng CPU.",
+      "note": "Ví dụ AMP: **IBM Cell** (1 PPE + 8 SPE), **DEC VAX-11/782**. Thách thức: đồng bộ ghi và Cache Coherence."
+    },
+    {
+      "term": "Distributed Memory (Multicomputer)",
+      "abbr": "Bộ nhớ phân tán",
+      "category": "Week 1: Client-Server & Laws",
+      "chapter": "Chương 1 · Slideset 01",
+      "sectionId": "fundamentals-laws",
+      "scope": "exam",
+      "definition": "Mỗi CPU chỉ truy cập bộ nhớ cục bộ của riêng mình; giao tiếp giữa các nút độc lập diễn ra qua **mạng máy tính** (chậm hơn nhiều so với bus bộ nhớ).",
+      "note": "Là nền tảng trực tiếp của **Cluster Computing**."
+    },
+    {
+      "term": "Cluster Computing & COWs/NOWs",
+      "abbr": "Virtual Uniprocessor",
+      "category": "Week 2: Cluster Computing",
+      "chapter": "Chương 2 · Slideset 02",
+      "sectionId": "cluster-computing",
+      "scope": "exam",
+      "definition": "Tính toán song song trên bộ nhớ phân tán gồm **tối thiểu 2 nút** độc lập nối mạng, vận hành trước người dùng như **1 hệ thống đơn nhất**.",
+      "note": "**COWs/NOWs** (*Feierabendcluster*) là cụm tận dụng máy trạm ngoài giờ hành chính; **Beowulf KHÔNG bao giờ là COW**."
+    },
+    {
+      "term": "Glass-house vs Campus-wide Cluster",
+      "abbr": "Installation Concept",
+      "category": "Week 2: Cluster Computing",
+      "chapter": "Chương 2 · Slideset 02",
+      "sectionId": "cluster-computing",
+      "scope": "exam",
+      "definition": "**Glass-house**: đặt chung 1 phòng/rack (dễ bảo trì, mạng siêu nhanh, dễ sập toàn bộ khi mất điện). **Campus-wide**: rải nhiều tòa nhà (khó hủy diệt hết, không kéo được mạng hiệu năng cao).",
+      "note": "Cấu trúc OS: **Homogeneous** (1 OS — chuẩn) vs **Heterogeneous** (nhiều OS — ác mộng quản trị)."
+    },
+    {
+      "term": "Availability (Độ sẵn sàng)",
+      "abbr": "MTBF / (MTBF + MTTR)",
+      "category": "Week 2: Cluster Computing",
+      "chapter": "Chương 2 · Slideset 02",
+      "sectionId": "cluster-computing",
+      "scope": "exam",
+      "definition": "Tỷ lệ thời gian hệ thống phục vụ bình thường: `Availability = mean(uptime) / (mean(uptime) + mean(downtime))`.",
+      "note": "Đạt HA cần dự phòng nút/linh kiện + **UPS** + bảo vệ chống sai sót/phá hoại. Ưu tiên cao nhất là **sẵn sàng của dịch vụ**."
+    },
+    {
+      "term": "Active/Passive vs Active/Active",
+      "abbr": "HA Cluster Behavior",
+      "category": "Week 2: Cluster Computing",
+      "chapter": "Chương 2 · Slideset 02",
+      "sectionId": "cluster-computing",
+      "scope": "exam",
+      "definition": "**Active/Passive (Hot-Standby)**: có nút nghỉ chờ tiếp quản (lãng phí tài nguyên nhưng app không cần thiết kế riêng). **Active/Active**: mọi nút chạy song song (tận dụng tối đa nhưng app phải hỗ trợ truy cập chung).",
+      "note": "Cả hai đều thuộc nhóm **High Availability (HA) Clustering**."
+    },
+    {
+      "term": "Failover, Failback & Heartbeat",
+      "abbr": "Chuyển đổi dự phòng",
+      "category": "Week 2: Cluster Computing",
+      "chapter": "Chương 2 · Slideset 02",
+      "sectionId": "cluster-computing",
+      "scope": "exam",
+      "definition": "**Failover**: tự động chuyển tác vụ nút lỗi sang nút khác giảm downtime (VD: **Linux Heartbeat**). **Failback**: nút lỗi phục hồi báo Load Balancer để nhận lại tác vụ.",
+      "note": "Chức năng failover thường do hệ điều hành/daemon cụm đảm nhận."
+    },
+    {
+      "term": "Split-Brain (Não phân đôi)",
+      "abbr": "Sự cố mất kết nối cụm",
+      "category": "Week 2: Cluster Computing",
+      "chapter": "Chương 2 · Slideset 02",
+      "sectionId": "cluster-computing",
+      "scope": "exam",
+      "definition": "Các nút vẫn sống nhưng **đứt đường truyền liên lạc** giữa chúng; mỗi nút tự phong là Primary duy nhất → gây **mất nhất quán dữ liệu**, xung đột và giảm availability.",
+      "note": "Đặc biệt nghiêm trọng khi nhiều nút cùng ghi lên Shared Storage."
+    },
+    {
+      "term": "Shared Nothing & DRBD",
+      "abbr": "Distributed Storage",
+      "category": "Week 2: Cluster Computing",
+      "chapter": "Chương 2 · Slideset 02",
+      "sectionId": "cluster-computing",
+      "scope": "exam",
+      "definition": "Mỗi nút có lưu trữ riêng (không cần lock management, scale tuyến tính, tốn tiền đĩa). **DRBD** chạy ở **tầng block trong Linux kernel**, hoạt động như **RAID 1 qua TCP**.",
+      "note": "DRBD ghi đồng bộ Primary→Secondary, **đọc luôn cục bộ rất nhanh**; làm nền cho ext3/4, OCFS2, GFS2, LVM."
+    },
+    {
+      "term": "Shared Disk (SAN, NAS, iSCSI)",
+      "abbr": "Shared Storage",
+      "category": "Week 2: Cluster Computing",
+      "chapter": "Chương 2 · Slideset 02",
+      "sectionId": "cluster-computing",
+      "scope": "exam",
+      "definition": "Mọi nút truy cập chung 1 kho lưu trữ qua **SAN Fibre Channel** (block-level, đắt, nhanh), **NAS** (file-level, dễ dùng) hoặc **iSCSI** (SCSI qua TCP/IP).",
+      "note": "Lưu ý: bản thân Shared Storage là một **Single Point of Failure (SPOF)** nếu không dự phòng."
+    },
+    {
+      "term": "HPC vs HTC Clustering",
+      "abbr": "Beowulf / Wulfpack",
+      "category": "Week 2: Cluster Computing",
+      "chapter": "Chương 2 · Slideset 02",
+      "sectionId": "cluster-computing",
+      "scope": "exam",
+      "definition": "**HPC**: giải 1 bài toán tính toán **lớn** chia nhỏ (*Divide & Conquer*, render phim, thời tiết) — dùng Linux là **Beowulf**, dùng Windows là **Wulfpack**. **HTC**: xử lý **nhiều tác vụ nhỏ độc lập** (*không chia nhỏ*: Web servers, Search engines).",
+      "note": "Beowulf: 1 Master + các Worker phần cứng phổ thông không I/O, không dự phòng, chỉ dùng cho cụm."
+    },
+    {
+      "term": "PVM vs MPI",
+      "abbr": "Message Passing Libraries",
+      "category": "Week 2: Cluster Computing",
+      "chapter": "Chương 2 · Slideset 02",
+      "sectionId": "cluster-computing",
+      "scope": "exam",
+      "definition": "Hai **thư viện** cho C/C++, Fortran (KHÔNG phải ngôn ngữ lập trình). **PVM** (có daemon): môi trường **Heterogeneous**, ưu tiên **Portability**. **MPI** (không daemon): **Homogeneous**, ưu tiên **Performance & Security**.",
+      "note": "Hàm MPI: `Send/Recv` (1-1), `Bcast/Scatter` (1-N), `Gather` (N-1), `Allgather` (N-N), `Barrier`, `Reduce`, `Wtime`."
+    },
+    {
+      "term": "Gearman",
+      "abbr": "Job Distribution Framework",
+      "category": "Week 2: Cluster Computing",
+      "chapter": "Chương 2 · Slideset 02",
+      "sectionId": "cluster-computing",
+      "scope": "exam",
+      "definition": "Framework phân tán (viết đảo chữ *manager*) hỗ trợ đa ngôn ngữ gồm 3 vai trò: **Clients → Job Servers → Workers**.",
+      "note": "Chạy **port 4730**, **KHÔNG mã hóa, KHÔNG xác thực** → chỉ dùng trong mạng riêng an toàn + lưu trữ chung (NFS/GlusterFS/Samba)."
+    },
+    {
+      "term": "Virtualization & Web Services",
+      "abbr": "2 công nghệ lõi Cloud",
+      "category": "Cloud 01–03: Models & Elasticity",
+      "chapter": "Chương 3 · Cloud 01–03",
+      "sectionId": "cloud-elasticity-models",
+      "scope": "exam",
+      "definition": "**Virtualization** trừu tượng hóa 4 tài nguyên (CPU, Memory, Storage, Network). **Web Services** giao tiếp lỏng lẻo, bất đồng bộ: **RPC/gRPC**, **SOAP** (XML trong HTTP POST), **REST** (stateless HTTP).",
+      "note": "Mỗi dịch vụ Cloud cam kết bằng **SLA**; nội bộ = **Inhouse**, thuê ngoài = **Outsourcing**."
+    },
+    {
+      "term": "Elastic Computing",
+      "abbr": "Tính toán đàn hồi",
+      "category": "Cloud 01–03: Models & Elasticity",
+      "chapter": "Chương 3 · Cloud 01–03",
+      "sectionId": "cloud-elasticity-models",
+      "scope": "exam",
+      "definition": "Khả năng tăng/giảm tài nguyên thuê theo nhu cầu thực tế ở mức hạt mịn (*fine-grained*, VD `t2.nano`) để hấp thụ đỉnh tải (Black Friday) và trả phí theo mức dùng.",
+      "note": "Cần 3 đặc tính ảo hóa: **Rapid creation/removal**, **Physical sharing**, **Logical isolation**."
+    },
+    {
+      "term": "CAPEX vs OPEX & Economies of Scale",
+      "abbr": "Động lực kinh tế Cloud",
+      "category": "Cloud 01–03: Models & Elasticity",
+      "chapter": "Chương 3 · Cloud 01–03",
+      "sectionId": "cloud-elasticity-models",
+      "scope": "exam",
+      "definition": "**CAPEX**: chi phí đầu tư mua phần cứng (giảm nhờ mua lô lớn *quantity discounts*, nâng cấp đồng nhất). **OPEX**: chi phí vận hành/quản trị (giảm nhờ tập trung đội IT & tự động hóa).",
+      "note": "3 lợi thế Public Cloud: **Economic** (OCP, tự làm switch/làm mát), **Expertise**, **Advanced Services**."
+    },
+    {
+      "term": "Public / Private / Hybrid / Multi-Cloud",
+      "abbr": "4 Mô hình Triển khai",
+      "category": "Cloud 01–03: Models & Elasticity",
+      "chapter": "Chương 3 · Cloud 01–03",
+      "sectionId": "cloud-elasticity-models",
+      "scope": "exam",
+      "definition": "**Private**: cùng 1 tổ chức (kiểm soát & tuân thủ). **Public**: bên thứ 3 đa khách thuê. **Hybrid**: kết hợp kiểm soát Private + bùng nổ tải Public. **Multi-Cloud**: dùng nhiều Public Cloud tránh Lock-in.",
+      "note": "Hybrid tăng tải quản trị 2 môi trường; Multi-Cloud gặp chi phí/thời gian chuyển dữ liệu & khác biệt API."
+    },
+    {
+      "term": "IaaS / PaaS / FaaS / SaaS",
+      "abbr": "Mô hình Dịch vụ Cloud",
+      "category": "Cloud 01–03: Models & Elasticity",
+      "chapter": "Chương 3 · Cloud 01–03",
+      "sectionId": "cloud-elasticity-models",
+      "scope": "exam",
+      "definition": "**IaaS**: thuê hạ tầng ảo (khách quản lý từ OS trở lên). **PaaS**: thuê nền tảng phát triển (khách chỉ quản lý App + Data). **FaaS**: chạy từng hàm sự kiện scale-to-zero. **SaaS**: phần mềm sẵn dùng trên trình duyệt.",
+      "note": "**Vendor Lock-in** xảy ra ở **cả 3 tầng IaaS, PaaS, SaaS** (dễ vào, khó/đắt khi rút ra)."
+    },
+    {
+      "term": "Datacenter Pod",
+      "abbr": "12–16 Racks Building Block",
+      "category": "Cloud 04–08: Infra & Virtualization",
+      "chapter": "Chương 4 · Cloud 04",
+      "sectionId": "datacenter-infrastructure",
+      "scope": "exam",
+      "definition": "Đơn vị xây dựng nguyên khối gồm 12–16 racks kèm PDU & quản lý riêng; triển khai/vận hành/loại biên trọn bộ, cô lập miền lỗi giữa các Pod.",
+      "note": "Tính thử: 25 VM/RU × 16-rack Pod ≈ **16.000 VMs**. Làm mát: front-to-back, Heat Containment, Raised Floors, Liquid Immersion (55°C)."
+    },
+    {
+      "term": "North–South vs East–West Traffic",
+      "abbr": "Lưu lượng Datacenter",
+      "category": "Cloud 04–08: Infra & Virtualization",
+      "chapter": "Chương 4 · Cloud 04",
+      "sectionId": "datacenter-infrastructure",
+      "scope": "exam",
+      "definition": "**North–South**: lưu lượng ngoài Internet ↔ Datacenter (qua nhiều tầng LB). **East–West**: lưu lượng nội bộ Server ↔ Server / Pod ↔ Pod trong Datacenter.",
+      "note": "**NIC Offloading** chuyển IP checksum, TCP segmentation, TLS encryption xuống card mạng."
+    },
+    {
+      "term": "Leaf–Spine Topology & ECMP",
+      "abbr": "Mạng Datacenter hiện đại",
+      "category": "Cloud 04–08: Infra & Virtualization",
+      "chapter": "Chương 4 · Cloud 04",
+      "sectionId": "datacenter-infrastructure",
+      "scope": "exam",
+      "definition": "Mỗi Leaf (ToR) nối tất cả Spine switch tạo băng thông song song cực lớn cho East–West; **ECMP (Equal Cost Multipath)** chia đều lưu lượng qua các đường đồng chi phí (VD 4 Spine = 25%/Spine).",
+      "note": "Cùng Rack → qua ToR; cùng Pod → ToR + Spine; khác Pod → leo lên **Super-Spine**."
+    },
+    {
+      "term": "Protection Rings & Nested Page Tables",
+      "abbr": "Ring 3 / Ring 0 / Ring -1",
+      "category": "Cloud 04–08: Infra & Virtualization",
+      "chapter": "Chương 5 · Cloud 05",
+      "sectionId": "virtualization-vm-container",
+      "scope": "exam",
+      "definition": "Trong **Full Virtualization** hỗ trợ phần cứng: **Apps = Ring 3**, **Guest OS = Ring 0**, **Hypervisor = Ring -1**. **Nested Page Tables** trong MMU dịch 2 tầng địa chỉ ảo→vật lý dưới quyền Hypervisor.",
+      "note": "Hypervisor chuyển ngữ cảnh CPU giữa các VM qua cấu trúc **`VMCS`**."
+    },
+    {
+      "term": "Emulation vs Paravirtualization vs Full Virtualization",
+      "abbr": "3 kỹ thuật ảo hóa VM",
+      "category": "Cloud 04–08: Infra & Virtualization",
+      "chapter": "Chương 5 · Cloud 05",
+      "sectionId": "virtualization-vm-container",
+      "scope": "exam",
+      "definition": "**Emulation**: mô phỏng từng lệnh/bytecode (mọi kiến trúc, rất chậm). **Paravirtualization**: **sửa Guest OS** gọi hypercalls (nhanh, khó bảo trì). **Full Virtualization**: phần cứng Ring -1 (OS nguyên bản, cô lập, gần native).",
+      "note": "**Type-1 (Bare-metal)**: KVM, Xen, ESXi, Hyper-V. **Type-2 (Hosted)**: VirtualBox chạy trên Host OS."
+    },
+    {
+      "term": "VM Live Migration",
+      "abbr": "3 giai đoạn di cư nóng",
+      "category": "Cloud 04–08: Infra & Virtualization",
+      "chapter": "Chương 5 · Cloud 05",
+      "sectionId": "virtualization-vm-container",
+      "scope": "exam",
+      "definition": "Di chuyển VM sang server khác không làm gián đoạn kết nối: **(1) Pre-copy** (chép toàn bộ RAM khi VM đang chạy) → **(2) Stop-and-copy** (chép trang nhớ thay đổi) → **(3) Post-copy** (đồng bộ trạng thái CPU & I/O).",
+      "note": "Khắc phục nhược điểm ngắt mạng của mô hình Stop-migrate-restart."
+    },
+    {
+      "term": "Containers & Linux Namespaces",
+      "abbr": "Docker vs LXC / containerd",
+      "category": "Cloud 04–08: Infra & Virtualization",
+      "chapter": "Chương 5 · Cloud 06",
+      "sectionId": "virtualization-vm-container",
+      "scope": "exam",
+      "definition": "Chia sẻ chung **Host OS Kernel**, cô lập bằng **6 Linux Namespaces** (Mount, PID, Network, IPC, User, UTS) + resource allocation (**cgroups**). Khởi động cực nhanh, overhead thấp.",
+      "note": "Hạn chế: **không chạy Windows app trên Linux container**. **Docker** (1 app, read-only image, `containerd`) vs **LXC** (giống VM, nhiều app, giữ trạng thái)."
+    },
+    {
+      "term": "VLAN vs VXLAN (Overlay/Underlay)",
+      "abbr": "12-bit vs Encapsulation",
+      "category": "Cloud 04–08: Infra & Virtualization",
+      "chapter": "Chương 6 · Cloud 07",
+      "sectionId": "virtual-network-storage",
+      "scope": "exam",
+      "definition": "**VLAN** gắn nhãn **12-bit → tối đa 4.096 mạng** (không đủ cho Cloud). **VXLAN** dùng **Encapsulation** bọc gói Ethernet gốc vào UDP/IP/Ethernet mới (Outer Header) tạo hàng triệu mạng Overlay trong suốt với VM.",
+      "note": "Trong mỗi host vật lý, **Virtual Switch** cô lập mạng giữa các VM cùng server."
+    },
+    {
+      "term": "NAT (Network Address Translation)",
+      "abbr": "Dịch địa chỉ IPv4",
+      "category": "Cloud 04–08: Infra & Virtualization",
+      "chapter": "Chương 6 · Cloud 07",
+      "sectionId": "virtual-network-storage",
+      "scope": "exam",
+      "definition": "Giải quyết cạn kiệt **IPv4 32-bit** (IPv6 là 128-bit): cho phép nhiều khách thuê tái sử dụng trùng dải Private IP bằng cách dịch `(Private_IP:Port) ↔ (Public_IP:New_Port)` khi ra/vào Internet.",
+      "note": "Ví dụ slide 07: `IP1:5050` được viết lại thành `Server1:7070` khi đi ra ngoài."
+    },
+    {
+      "term": "SDN (Software-Defined Networking)",
+      "abbr": "Centralized Controller + OpenFlow",
+      "category": "Cloud 04–08: Infra & Virtualization",
+      "chapter": "Chương 6 · Cloud 07",
+      "sectionId": "virtual-network-storage",
+      "scope": "exam",
+      "definition": "Dùng **Bộ điều khiển tập trung** nắm giữ trạng thái toàn mạng và cấu hình quy tắc định tuyến xuống cả switch vật lý lẫn virtual switch (VD qua **OpenFlow**).",
+      "note": "Khác với giao thức phân tán cổ điển: **OSPF** (Link-state), **RIP** (Distance-vector), **BGP** (Policy-based)."
+    },
+    {
+      "term": "Block vs File vs Object Storage",
+      "abbr": "SAN / NAS / S3-Swift",
+      "category": "Cloud 04–08: Infra & Virtualization",
+      "chapter": "Chương 6 · Cloud 08",
+      "sectionId": "virtual-network-storage",
+      "scope": "exam",
+      "definition": "**Block (SAN/EBS)**: khối cố định 512B/4KB, sửa 1 byte phải đọc-sửa-ghi cả block, độc lập OS nhưng khó chia sẻ đồng thời. **File (NAS/EFS)**: có thư mục/metadata, mount dễ kể cả container. **Object (S3/Swift)**: đối tượng tùy ý qua HTTP, hoàn toàn độc lập OS, mở rộng vô hạn.",
+      "note": "**DAS** nối cục bộ qua PCIe; **Hyper-converged** chạy chung mạng Ethernet cho cả app và storage."
+    },
+    {
+      "term": "Eucalyptus (CLC, CC, NC, Walrus, SC)",
+      "abbr": "Private IaaS · SOAP+REST",
+      "category": "Case Study: IaaS / PaaS / SaaS",
+      "chapter": "Chương 7 · Case Study IaaS",
+      "sectionId": "iaas-eucalyptus-openstack",
+      "scope": "exam",
+      "definition": "Private IaaS tương thích AWS, giao tiếp **SOAP + REST**: **1 CLC** (meta-scheduler toàn hệ thống), **1 CC/site** (VLAN tới NC), **NC** (mọi nút vật lý, điều khiển KVM), **Walrus** (S3 single-node lưu images, thay bằng Riak CS), **1 SC/site** (EBS volumes).",
+      "note": "Launch VM: gửi `(Image, Instance type, Count)` → CLC → CC → NC; thiếu image thì **NC hỏi CLC** → CLC đẩy từ Walrus qua **`SCP`**."
+    },
+    {
+      "term": "Eucalyptus Virtual Network",
+      "abbr": "Bridge, DHCP, NAT, IP/MAC",
+      "category": "Case Study: IaaS / PaaS / SaaS",
+      "chapter": "Chương 7 · Case Study IaaS",
+      "sectionId": "iaas-eucalyptus-openstack",
+      "scope": "exam",
+      "definition": "**Bridge (Virtual Switch)** chia sẻ NIC vật lý; **DHCP** ánh xạ MAC ảo → Private IP; **NAT** chuyển tiếp ra WAN; bảng **IP/MAC** do Eucalyptus duy trì.",
+      "note": "Nhớ rõ: **IP do Eucalyptus cấp**, còn **MAC do Hypervisor cấp**."
+    },
+    {
+      "term": "OpenStack (7 dịch vụ cốt lõi)",
+      "abbr": "Private IaaS · Pure REST",
+      "category": "Case Study: IaaS / PaaS / SaaS",
+      "chapter": "Chương 7 · Case Study IaaS",
+      "sectionId": "iaas-eucalyptus-openstack",
+      "scope": "exam",
+      "definition": "Private IaaS giao tiếp **thuần REST (không SOAP)**: **Nova** (Compute/EC2), **Swift** (Object/S3 tự nhân bản), **Glance** (Image: Raw/AMI/VHD/VDI/qcow2/VMDK/OVF), **Cinder** (Block/EBS), **Neutron** (Network), **Horizon** (Web Dashboard), **Keystone** (Identity/Auth).",
+      "note": "Năm 2010 **NASA từ bỏ Eucalyptus** để phát triển **Nova** — hạt nhân của OpenStack. Các IaaS đồ án khác: **CloudStack, OpenNebula**."
+    },
+    {
+      "term": "Windows Azure (Compute, Storage, Fabric)",
+      "abbr": "Case Study PaaS",
+      "category": "Case Study: IaaS / PaaS / SaaS",
+      "chapter": "Chương 8 · Case Study PaaS",
+      "sectionId": "paas-saas-azure",
+      "scope": "exam",
+      "definition": "Chạy trên **IIS 7 + .NET**, mỗi instance là VM **Hyper-V** với **Web Role** (tương tác user) & **Worker Role** (tác vụ nền). Quản lý tự động bởi **Fabric Controller** + **Fabric Agent** trên từng VM.",
+      "note": "Storage: **Block Blob** (4 MB/block), **Page Blob** (random R/W max 1 TB, X-Driver), **Table** (Account/Table/Partition/Row Key), **Queue** (8 KB/slice)."
+    },
+    {
+      "term": "SQL Azure",
+      "abbr": "Cloud DBMS · T-SQL · TDS",
+      "category": "Case Study: IaaS / PaaS / SaaS",
+      "chapter": "Chương 8 · Case Study PaaS",
+      "sectionId": "paas-saas-azure",
+      "scope": "exam",
+      "definition": "CSDL quan hệ trên mây hỗ trợ **T-SQL**, giao tiếp qua giao thức **TDS**, tối đa **10 GB/DB** (slide NT533). Gồm **Gateway** (tiếp nhận lệnh/HA) và **SQL Azure Fabric** (lưu trữ phân tán & replication).",
+      "note": "Mỗi kết nối có thể định tuyến tới nhiều server CSDL khác nhau để đạt High Availability."
+    },
+    {
+      "term": "AppFabric (Service Bus & Access Control)",
+      "abbr": "Kết nối & SSO trên Azure",
+      "category": "Case Study: IaaS / PaaS / SaaS",
+      "chapter": "Chương 8 · Case Study PaaS",
+      "sectionId": "paas-saas-azure",
+      "scope": "exam",
+      "definition": "**Service Bus**: phơi bày endpoint kết nối ứng dụng cloud/on-prem bằng **Message Relay** (trung chuyển) hoặc **Direct Connect** (nối thẳng). **Access Control**: **SSO** cấp 1 token truy cập nhiều dịch vụ.",
+      "note": "Nhớ đủ 3 mảnh của Windows Azure Platform: **Windows Azure + SQL Azure + AppFabric**."
+    },
+    {
+      "term": "SaaS, WebOS & eyeOS",
+      "abbr": "Case Study SaaS",
+      "category": "Case Study: IaaS / PaaS / SaaS",
+      "chapter": "Chương 8 · Case Study SaaS",
+      "sectionId": "paas-saas-azure",
+      "scope": "exam",
+      "definition": "**SaaS** chạy trên trình duyệt không cần cài đặt phía client (Google Workspace, Office 365, Salesforce). **eyeOS** là một **WebOS** mã nguồn mở dựa trên **LAMP** mô phỏng máy tính để bàn trên trình duyệt.",
+      "note": "**AppScale** thuộc nhóm **PaaS** (mã nguồn mở tương thích Google App Engine)."
+    },
+    {
+      "term": "Serverless / FaaS (Function as a Service)",
+      "abbr": "Scale-to-zero · Event-driven",
+      "category": "Cloud 14: Serverless & FaaS",
+      "chapter": "Chương 9 · Cloud 14 & FaaS",
+      "sectionId": "serverless-faas",
+      "scope": "exam",
+      "definition": "Phân nhánh của PaaS chạy các hàm **stateless, hướng sự kiện** trong **Custom Runtime**, thanh toán theo lượt gọi (**payment per invocation**) và **scale-to-zero** khi nhàn rỗi.",
+      "note": "Nhược điểm: **Cold Start**, giới hạn ngôn ngữ/RAM, khó debug, Vendor Lock-in. Kiến trúc 3 tầng: Edge (UI+API GW) → Event Queue/Dispatcher → Worker."
+    },
+    {
+      "term": "OpenFaaS",
+      "abbr": "Lightweight Private FaaS",
+      "category": "Cloud 14: Serverless & FaaS",
+      "chapter": "Chương 9 · Cloud 14 & FaaS",
+      "sectionId": "serverless-faas",
+      "scope": "exam",
+      "definition": "Nền tảng FaaS mã nguồn mở nhẹ gồm **Gateway API**, **Function Watchdog** (đóng gói hàm thành Docker Image), **Prometheus** (metrics/autoscale) và Docker Swarm/K8s.",
+      "note": "Chạy được trên cụm **6 Raspberry Pi**; case study xử lý ảnh kết hợp **MinIO** (Private S3 Storage) và `faas-cli`."
+    },
+    {
+      "term": "Apache OpenWhisk",
+      "abbr": "Production Private FaaS",
+      "category": "Cloud 14: Serverless & FaaS",
+      "chapter": "Chương 9 · Cloud 14 & FaaS",
+      "sectionId": "serverless-faas",
+      "scope": "exam",
+      "definition": "Kiến trúc 5 mắt xích: **Nginx** (LB) → **Controller** ↔ **CouchDB** (xác thực & lưu hàm) → **Kafka** (queue) → **Invoker** (Docker containers). Lập trình theo **Trigger → Rule → Action** (`wsk`).",
+      "note": "Là nền tảng của **IBM Cloud Functions** → chuyển đổi Private ↔ Public **không bị Vendor Lock-in**."
+    },
+    {
+      "term": "Apache Hadoop & Big Data",
+      "abbr": "HDFS + MapReduce (Java)",
+      "category": "Cloud 11: Hadoop & HBase",
+      "chapter": "Chương 10 · Cloud 11 & thu4n",
+      "sectionId": "hadoop-hdfs-mapreduce",
+      "scope": "exam",
+      "definition": "Framework mã nguồn mở viết bằng **Java** xử lý dữ liệu lớn trên cụm phần cứng phổ thông gồm 2 tầng cốt lõi: **Lưu trữ (HDFS)** và **Tính toán (MapReduce)**.",
+      "note": "2 hướng Analytical Big Data: **MPP Databases** và **MapReduce**."
+    },
+    {
+      "term": "HDFS (NameNode, DataNode, Block)",
+      "abbr": "Mô phỏng Google GFS",
+      "category": "Cloud 11: Hadoop & HBase",
+      "chapter": "Chương 10 · Cloud 11 & thu4n",
+      "sectionId": "hadoop-hdfs-mapreduce",
+      "scope": "exam",
+      "definition": "**1 NameNode** (Master: Namespace không hỗ trợ hard/soft link, bảng ánh xạ File→Block→DataNode, điều phối replication) và **N DataNode** (lưu block **64MB/128MB**, gửi định kỳ **Heartbeat** & **Blockreport**).",
+      "note": "Mô hình **Write-Once-Read-Many (WORM / append-only)**; mọi block trong 1 file cùng kích thước **trừ block cuối**."
+    },
+    {
+      "term": "Rack-Aware Replica Placement (r=3)",
+      "abbr": "Chính sách đặt bản sao HDFS",
+      "category": "Cloud 11: Hadoop & HBase",
+      "chapter": "Chương 10 · Cloud 11 & thu4n",
+      "sectionId": "hadoop-hdfs-mapreduce",
+      "scope": "exam",
+      "definition": "Với `r = 3`: **1 bản sao ở local rack**, **1 bản sao ở remote rack**, và **1 bản sao trên nút khác thuộc CÙNG remote rack đó**.",
+      "note": "Cân bằng giữa chịu lỗi sập cả rack, băng thông đọc và tránh chi phí ghi quá cao khi rải ra 3 rack riêng."
+    },
+    {
+      "term": "Data Locality",
+      "abbr": "Nguyên lý vàng Hadoop",
+      "category": "Cloud 11: Hadoop & HBase",
+      "chapter": "Chương 10 · Cloud 11 & thu4n",
+      "sectionId": "hadoop-hdfs-mapreduce",
+      "scope": "exam",
+      "definition": "*\"Moving Computation is Cheaper than Moving Data\"* — đưa tác vụ Map đến chạy ngay tại DataNode đang lưu block dữ liệu thay vì kéo dữ liệu lớn qua mạng.",
+      "note": "Giảm mạnh nghẽn mạng cụm và tăng thông lượng xử lý tổng thể."
+    },
+    {
+      "term": "MapReduce (JobTracker, TaskTracker, Combiner)",
+      "abbr": "<k1,v1> → <k2,v2> → <k3,v3>",
+      "category": "Cloud 11: Hadoop & HBase",
+      "chapter": "Chương 10 · Cloud 11 & thu4n",
+      "sectionId": "hadoop-hdfs-mapreduce",
+      "scope": "exam",
+      "definition": "Xử lý song song độc quyền trên cặp `<key, value>`: **1 JobTracker** (lập lịch, giám sát, chạy lại task lỗi) + **TaskTrackers** (chạy Map/Reduce). **Combiner** gộp cục bộ sau Map; **Hash Shuffle** chia tải đều theo khóa tới Reducer.",
+      "note": "Dữ liệu nhỏ chạy MapReduce **chậm hơn máy đơn** do overhead split/shuffle/I/O; tổng thời gian bị quyết định bởi nút chạy lâu nhất."
+    },
+    {
+      "term": "Apache HBase (HMaster, RegionServer, ZooKeeper)",
+      "abbr": "Mô phỏng Google Bigtable",
+      "category": "Cloud 11: Hadoop & HBase",
+      "chapter": "Chương 11 · thu4n.dev",
+      "sectionId": "hbase-nosql",
+      "scope": "exam",
+      "definition": "CSDL NoSQL phân tán **hướng cột** chạy trên **HDFS (HFile/SSTable)**: **HMaster** (gán Region, cân bằng tải), **RegionServer** (phục vụ client R/W, flush cache ra HDFS, giữ **HLog**), **ZooKeeper** (khóa phân tán, định vị **`-ROOT-`**, bầu Master).",
+      "note": "Hàng sắp xếp **byte-lexicographic**, tách động thành **Regions `[startKey, endKey]`**. Hiệu năng phụ thuộc trực tiếp HDFS."
+    },
+    {
+      "term": "HBase Data Model & Physical View",
+      "abbr": "Column Family Tuning",
+      "category": "Cloud 11: Hadoop & HBase",
+      "chapter": "Chương 11 · thu4n.dev",
+      "sectionId": "hbase-nosql",
+      "scope": "exam",
+      "definition": "Ánh xạ 4 chiều: `(table, row, <family>:<label>, timestamp) → value`. **Conceptual View** nhìn như 1 bảng duy nhất; **Physical View** tách riêng thành từng bảng/tệp HFile độc lập theo từng **Column Family**.",
+      "note": "**Column Family** là **đơn vị tinh chỉnh hiệu năng** (*unit of performance tuning*); Timestamp dùng cho **versioning**."
+    },
+    {
+      "term": "5 Cấp độ Tự động hóa & Lights-out DC",
+      "abbr": "Cloud 09 Automation",
+      "category": "Cloud 09–10 & 12–13: Cloud-Native",
+      "chapter": "Chương 12 · Cloud 09",
+      "sectionId": "automation-orchestration",
+      "scope": "exam",
+      "definition": "5 cấp độ tăng dần: **(1) Deployment & Config → (2) Monitoring & Measurement → (3) Trends & Prediction → (4) Root Cause Analysis → (5) Automated Troubleshooting** (dùng AI/thống kê).",
+      "note": "**Lights-out datacenter**: vận hành từ xa tự động gần như không cần con người vào phòng máy."
+    },
+    {
+      "term": "Imperative vs Declarative & Push vs Pull",
+      "abbr": "Đặc tả & phân phối cấu hình",
+      "category": "Cloud 09–10 & 12–13: Cloud-Native",
+      "chapter": "Chương 12 · Cloud 09",
+      "sectionId": "automation-orchestration",
+      "scope": "exam",
+      "definition": "**Imperative**: nêu *hành động từng bước* (dễ gặp lỗi corner case). **Declarative**: nêu *trạng thái đích mong muốn*. **Push**: trung tâm đẩy xuống máy. **Pull**: agent trên mỗi máy chủ động hỏi trung tâm.",
+      "note": "Vendor-independent config language dịch cấu hình chung sang định dạng riêng từng hãng."
+    },
+    {
+      "term": "Orchestration & Ephemeral Building Blocks",
+      "abbr": "Cloud 10 Orchestration",
+      "category": "Cloud 09–10 & 12–13: Cloud-Native",
+      "chapter": "Chương 12 · Cloud 10",
+      "sectionId": "automation-orchestration",
+      "scope": "exam",
+      "definition": "Tự động hóa toàn vòng đời dịch vụ (Deploy, Config, Update, Restore, Autoscale) từ các khối tạm thời (**ephemeral**): Map/Reduce (**Hadoop/YARN**), Containers (**Kubernetes**), VMs (**OpenStack**).",
+      "note": "7 chức năng: Placement, Monitoring, Autoscaling, LB, Self-healing, Zero-downtime Rollout/Rollback, Naming & Discovery."
+    },
+    {
+      "term": "Kubernetes (Pod, Init Container, Control Plane)",
+      "abbr": "K8s Architecture",
+      "category": "Cloud 09–10 & 12–13: Cloud-Native",
+      "chapter": "Chương 12 · Cloud 10",
+      "sectionId": "automation-orchestration",
+      "scope": "exam",
+      "definition": "**Pod** là đơn vị quản lý nhỏ nhất (1+ container gắn chặt chạy chung 1 node/mạng cục bộ); **Init Container** chạy trước để setup/verify. **Control Plane**: API Server, Scheduler, Controller Manager, State Store (`etcd`). **Node**: Kubelet, Container Runtime, Service Proxy.",
+      "note": "Đặc tả bằng JSON/YAML kèm metadata để tìm kiếm & quản lý."
+    },
+    {
+      "term": "Microservices vs Monolith & Granularity",
+      "abbr": "Cloud 12 Microservices",
+      "category": "Cloud 09–10 & 12–13: Cloud-Native",
+      "chapter": "Chương 13 · Cloud 12",
+      "sectionId": "microservices-controllers",
+      "scope": "exam",
+      "definition": "**Monolith**: ghép chặt, nhanh (shared memory), lãng phí khi chỉ dùng 1 tính năng. **Microservices**: ghép lỏng qua mạng, đa ngôn ngữ, scale hạt mịn, cô lập lỗi nhưng đánh đổi **Cascading errors, network overhead, độ phức tạp quản trị & attack surface**.",
+      "note": "3 quy tắc chọn kích cỡ: *Business process modeling*, *Common functionality*, *Adaptive refactoring*."
+    },
+    {
+      "term": "Service Mesh & Message Encoding",
+      "abbr": "Sidecar Proxy · Text vs Binary",
+      "category": "Cloud 09–10 & 12–13: Cloud-Native",
+      "chapter": "Chương 13 · Cloud 12",
+      "sectionId": "microservices-controllers",
+      "scope": "exam",
+      "definition": "**Service Mesh** chèn lớp Proxy trung gian lo LB, Discovery, Security, Monitoring cho microservice **không cần sửa code app**. Mã hóa **Text** (JSON/XML/YAML — dễ đọc) vs **Binary** (**ProtoBuf** đa ngôn ngữ, **Pickle** riêng Python — nhỏ, nhanh).",
+      "note": "4 mẫu giao tiếp: Sync Req/Resp, Async Req/Resp, Streaming, Message Passing (1-1 / 1-N)."
+    },
+    {
+      "term": "Control Loops, Hysteresis & Event-based Control",
+      "abbr": "Cloud 13 Controllers",
+      "category": "Cloud 09–10 & 12–13: Cloud-Native",
+      "chapter": "Chương 13 · Cloud 13",
+      "sectionId": "microservices-controllers",
+      "scope": "exam",
+      "definition": "Vòng lặp so sánh `Current State` với `Desired State` để điều chỉnh. **Hysteresis** là độ trễ phản ứng sau khi scale (khởi động Pod + LB chia tải) dễ gây **dao động mất ổn định** nếu đo/hành động quá gấp.",
+      "note": "Khắc phục bằng **Event-based Control** (thay polling), **Stabilization Window**, **Period** và điều chỉnh **Action Intensity**. Các K8s controller: Node, Job, Endpoints, ServiceAccount."
+    },
+    {
+      "term": "Granularity & Super-linear SpeedUp",
+      "abbr": "Mở rộng Định luật Amdahl",
+      "category": "Week 1: Client-Server & Laws",
+      "chapter": "Chương 1 · Slideset 01",
+      "sectionId": "fundamentals-laws",
+      "scope": "exam",
+      "definition": "**Granularity** (ví dụ dán giấy tường: 60 thợ vướng nhau, tranh chấp thang/bàn) minh họa chi phí đồng bộ `o(N)`. **Super-linear SpeedUp (`S > N`)** cực hiếm xảy ra khi toàn bộ dữ liệu vừa gọn trong tổng Cache SRAM của các CPU.",
+      "note": "Định luật Amdahl ban đầu bỏ qua hiệu ứng Cache."
+    },
+    {
+      "term": "DRAM Cycle Time & Tần số Bus",
+      "abbr": "5ns → 200MHz · 0.833ns → 1200MHz",
+      "category": "Week 1: Client-Server & Laws",
+      "chapter": "Chương 1 · Slideset 01",
+      "sectionId": "fundamentals-laws",
+      "scope": "exam",
+      "definition": "Chu kỳ truy cập bộ nhớ chính DRAM chậm hơn nhiều so với xung nhịp CPU (`f = 1 / T`): DDR-400 có `T = 5 ns → 200 MHz`, DDR3-2400 có `T = 0.833 ns → 1200 MHz`.",
+      "note": "Minh họa trực tiếp cho **Von Neumann Bottleneck** giữa CPU và DRAM."
+    },
+    {
+      "term": "Monte Carlo Pi & POV-Ray Benchmark",
+      "abbr": "Minh họa Amdahl vs Gustafson",
+      "category": "Week 1: Client-Server & Laws",
+      "chapter": "Chương 1 · Slideset 01",
+      "sectionId": "fundamentals-laws",
+      "scope": "exam",
+      "definition": "Ước lượng π bằng tỷ lệ diện tích hình tròn nội tiếp hình vuông (`AC/AS = π/4`) chạy MPI trên 32 Raspberry Pi, và dựng hình song song bằng `task-distributor + POV-Ray`.",
+      "note": "Khi độ phân giải nhỏ (`200×150`), phần tuần tự chi phối (Amdahl); khi ảnh lớn (`6400×4800`), tăng tốc gần tuyến tính (Gustafson)."
+    },
+    {
+      "term": "Blade Packing Density (HP C7000)",
+      "abbr": "1,024 cores / 1 Rack 19\"",
+      "category": "Week 2: Cluster Computing",
+      "chapter": "Chương 2 · Slideset 02",
+      "sectionId": "cluster-computing",
+      "scope": "exam",
+      "definition": "1 Rack 19-inch chứa tối đa 4 BladeCenters × 16 khe blade × 2 server/blade × 8 cores/server = **128 servers (1,024 cores, 2 TB RAM)**.",
+      "note": "Máy chủ blade nhỏ gọn (*pizza boxes*) đi kèm công cụ quản trị chuyên nghiệp như **HPE iLO**."
+    },
+    {
+      "term": "MPI Collective & Point-to-Point Primitives",
+      "abbr": "Init / Send / Bcast / Scatter / Gather / Reduce",
+      "category": "Week 2: Cluster Computing",
+      "chapter": "Chương 2 · Slideset 02",
+      "sectionId": "cluster-computing",
+      "scope": "exam",
+      "definition": "`MPI_Send/Recv` (**1-to-1** blocking); `MPI_Bcast` (phát cùng dữ liệu **1-to-N**); `MPI_Scatter` (chia mảng **1-to-N**); `MPI_Gather` (**N-to-1**); `MPI_Allgather` (**N-to-N** = Gather+Bcast); `MPI_Barrier` (đồng bộ rào chắn); `MPI_Reduce` (gom kết quả tính toán về root).",
+      "note": "Lệnh biên dịch/chạy: `mpicc`, chép binary sang cùng thư mục trên mọi nút bằng `scp`, chạy bằng `mpirun -np N --hostfile`."
+    },
+    {
+      "term": "SLA, Inhouse & Outsourcing",
+      "abbr": "Cam kết dịch vụ Cloud",
+      "category": "Cloud 01–03: Models & Elasticity",
+      "chapter": "Chương 3 · Cloud 01–03",
+      "sectionId": "cloud-elasticity-models",
+      "scope": "exam",
+      "definition": "**SLA (Service Level Agreement)** định nghĩa cam kết chất lượng/tính sẵn sàng dịch vụ. **Inhouse**: bộ phận nội bộ cung cấp (Private Cloud). **Outsourcing**: bên thứ 3 cung cấp (Public Cloud).",
+      "note": "Mọi dịch vụ đám mây phải được chào bán như một sản phẩm kèm SLA rõ ràng."
+    },
+    {
+      "term": "Link Aggregation (Bonding) & NIC Offloading",
+      "abbr": "Tối ưu mạng Datacenter",
+      "category": "Cloud 04–08: Infra & Virtualization",
+      "chapter": "Chương 4 · Cloud 04",
+      "sectionId": "datacenter-infrastructure",
+      "scope": "exam",
+      "definition": "**Link Aggregation (Bonding)**: gộp nhiều liên kết vật lý thành 1 liên kết logic tăng băng thông. **NIC Offloading**: đẩy IP checksum, TCP segmentation và mã hóa/giải mã xuống card mạng để giải phóng CPU.",
+      "note": "Các mức tốc độ Ethernet phổ biến trong DC: `1, 10, 40, 100, 400 Gbps`."
+    },
+    {
+      "term": "Virtual I/O Devices (Mimic vs Imaginary)",
+      "abbr": "Ảo hóa thiết bị I/O",
+      "category": "Cloud 04–08: Infra & Virtualization",
+      "chapter": "Chương 5 · Cloud 05",
+      "sectionId": "virtualization-vm-container",
+      "scope": "exam",
+      "definition": "Guest OS không truy cập trực tiếp thiết bị vật lý mà qua **Virtual Devices** của Hypervisor: (1) **Mô phỏng phần cứng thật** (có sẵn driver nhưng phức tạp, phải mô phỏng cả lỗi phần cứng) hoặc (2) **Thiết bị ảo mới sạch sẽ** (VD VirtIO — nhanh nhưng cần cài driver trong Guest OS).",
+      "note": "Hypervisor chặn mọi thao tác kiểm kê (enumeration) I/O lúc khởi động Guest OS."
+    },
+    {
+      "term": "Hyper-converged Infrastructure & DAS",
+      "abbr": "Lưu trữ Datacenter hiện đại",
+      "category": "Cloud 04–08: Infra & Virtualization",
+      "chapter": "Chương 6 · Cloud 08",
+      "sectionId": "virtual-network-storage",
+      "scope": "exam",
+      "definition": "**DAS (Direct Attached Storage)**: đĩa cục bộ gắn trực tiếp qua bus PCIe. **Hyper-converged Infrastructure**: dùng chung mạng Ethernet tiêu chuẩn cho cả lưu lượng ứng dụng và lưu lượng lưu trữ thay vì kéo mạng SAN riêng.",
+      "note": "3 dạng triển khai NAS trong Slide 08: Host-based NAS, Storage-centric Server, Dedicated NAS Device."
+    },
+    {
+      "term": "OpenNebula, Apache CloudStack & AppScale",
+      "abbr": "Các nền tảng đồ án Cloud mã nguồn mở",
+      "category": "Case Study: IaaS / PaaS / SaaS",
+      "chapter": "Chương 7–8 & 14",
+      "sectionId": "exam-strategy-essay-design",
+      "scope": "exam",
+      "definition": "**OpenNebula** và **Apache CloudStack** là các nền tảng **Private IaaS** mã nguồn mở (cùng nhóm OpenStack, Eucalyptus). **AppScale** là nền tảng **Private PaaS** mã nguồn mở tương thích Google App Engine.",
+      "note": "Thường hay hỏi phân loại mô hình dịch vụ (IaaS / PaaS / FaaS / SaaS) trong phần trắc nghiệm & đồ án NT533."
+    },
+    {
+      "term": "Block Blob vs Page Blob (Windows Azure)",
+      "abbr": "4 MB vs 1 TB (X-Driver)",
+      "category": "Case Study: IaaS / PaaS / SaaS",
+      "chapter": "Chương 8 · Case Study PaaS",
+      "sectionId": "paas-saas-azure",
+      "scope": "exam",
+      "definition": "Lưu trong **Containers**: **Block Blob** đọc/ghi theo đoạn tuần tự (tối đa **4 MB/block**); **Page Blob** đọc/ghi ngẫu nhiên (*random R/W*) theo dải địa chỉ tối đa **1 TB** (cung cấp bởi **X-Driver**).",
+      "note": "Phân biệt với **Queue Storage (8 KB/slice)** và **Table Storage (Account/Table/Partition/Row Key)**."
+    },
+    {
+      "term": "MapReduce Combiner & Hash Partitioning",
+      "abbr": "Tối ưu pha Shuffle",
+      "category": "Cloud 11: Hadoop & HBase",
+      "chapter": "Chương 10 · Cloud 11 & thu4n",
+      "sectionId": "hadoop-hdfs-mapreduce",
+      "scope": "exam",
+      "definition": "**Combiner** chạy tổng hợp cục bộ trên đầu ra đã sắp xếp của mỗi Mapper để giảm dữ liệu truyền mạng; **Hash Function** băm toàn bộ khóa `Kj` (thay vì chữ cái đầu) để phân tải đều về các Reducer `Rk` mà không cần bảng ánh xạ lớn.",
+      "note": "Trong bài WordCount, logic của Combiner **giống hệt Reducer**."
+    },
+    {
+      "term": "Health Probes (Ping / Simple / Complex)",
+      "abbr": "Giám sát nút hệ phân tán",
+      "category": "Cloud 09–10 & 12–13: Cloud-Native",
+      "chapter": "Chương 13 · Cloud 13",
+      "sectionId": "microservices-controllers",
+      "scope": "exam",
+      "definition": "3 mức thăm dò sức khỏe nút (đánh đổi *Thoroughness vs Complexity*): **Ping** (chỉ kiểm tra mạng), **Simple request** (kiểm tra mạng + ứng dụng), **Complex request** (kiểm tra mạng + ứng dụng + CSDL).",
+      "note": "Tần suất thăm dò là sự đánh đổi giữa **Liveliness** (phát hiện lỗi sớm) và **Overhead**."
+    },
+    {
+      "term": "Stabilization Window & Action Intensity",
+      "abbr": "Chống dao động Autoscaling",
+      "category": "Cloud 09–10 & 12–13: Cloud-Native",
+      "chapter": "Chương 13 · Cloud 13",
+      "sectionId": "microservices-controllers",
+      "scope": "exam",
+      "definition": "**Stabilization Window** và **Period** buộc Kubernetes Autoscaler chờ hệ thống ổn định sau lệnh scale (chống **Hysteresis**); **Action Intensity** kiểm soát mức độ điều chỉnh vừa phải (như phanh nhẹ dần thay vì phanh gấp).",
+      "note": "Nếu tải liên tục biến động (như lưu lượng IXP thực tế), hệ thống có thể không bao giờ đứng yên hoàn toàn."
+    },
+    {
+      "term": "Canary & Blue–Green Deployment",
+      "abbr": "Slide 15 · Tham khảo thêm",
+      "category": "Tham khảo thêm (Slide 15–18)",
+      "chapter": "Chương 15 · Tham khảo",
+      "sectionId": "ref-devops-edge-security",
+      "scope": "reference",
+      "definition": "**Canary**: tung bản mới cho tỷ lệ nhỏ lưu lượng thật để giám sát dần rồi mới mở rộng. **Blue–Green**: duy trì 2 môi trường Production & Testing song song rồi chuyển toàn bộ tải tức thì.",
+      "note": "Thuộc Slide 15 (DevOps) — **nằm ngoài phạm vi thi 01–14**, hữu ích khi trả lời mở rộng câu tự luận."
+    },
+    {
+      "term": "Google SRE & Error Budgets",
+      "abbr": "Slide 15 · Tham khảo thêm",
+      "category": "Tham khảo thêm (Slide 15–18)",
+      "chapter": "Chương 15 · Tham khảo",
+      "sectionId": "ref-devops-edge-security",
+      "scope": "reference",
+      "definition": "Giới hạn tối đa **50% thời gian ops** (50%+ viết code tự động hóa), đặt mục tiêu availability `< 100%` (VD 99.99%) để tạo **Error Budget** cho phép phát hành nhanh.",
+      "note": "Thuộc Slide 15 (DevOps/SRE) — **tham khảo thêm**."
+    },
+    {
+      "term": "Edge Computing & In-ISP Caching",
+      "abbr": "Slide 16 · Tham khảo thêm",
+      "category": "Tham khảo thêm (Slide 15–18)",
+      "chapter": "Chương 15 · Tham khảo",
+      "sectionId": "ref-devops-edge-security",
+      "scope": "reference",
+      "definition": "Đưa tính toán/cache ra sát người dùng (Smart Gateway, 5G Tower, **Netflix OpenConnect / Google Global Cache / Facebook FNA / Akamai**) để giảm độ trễ dưới 100ms và giảm chi phí băng thông transit.",
+      "note": "Thuộc Slide 16 (Edge Computing) — **tham khảo thêm**."
+    },
+    {
+      "term": "Zero-Trust, SSO & VPN vs SSH Tunnel",
+      "abbr": "Slide 17 · Tham khảo thêm",
+      "category": "Tham khảo thêm (Slide 15–18)",
+      "chapter": "Chương 15 · Tham khảo",
+      "sectionId": "ref-devops-edge-security",
+      "scope": "reference",
+      "definition": "**Zero-Trust**: mọi user đều chưa tin cậy cho đến khi xác thực qua **IdM/SSO**. **VPN** tạo mạng riêng ảo hoàn chỉnh; **SSH Tunnel** chỉ chuyển tiếp đúng cặp `IP:port` cụ thể.",
+      "note": "Thuộc Slide 17 (Security & Privacy) — **tham khảo thêm**, rất hay dùng cho trụ cột Security trong câu tự luận."
+    },
+    {
+      "term": "Handling Complexity (3 phương pháp tin cậy)",
+      "abbr": "Slide 18 · Tham khảo thêm",
+      "category": "Tham khảo thêm (Slide 15–18)",
+      "chapter": "Chương 15 · Tham khảo",
+      "sectionId": "ref-devops-edge-security",
+      "scope": "reference",
+      "definition": "Đối phó độ phức tạp nội tại (nhân bản trạng thái, tương tác hàm mũ, độ trễ, deadlock) bằng: **(1) Prototypes**, **(2) Analytical Models**, **(3) Extensive Automated Testing (CI/CD)**.",
+      "note": "Thuộc Slide 18 (Handling Complexity) — **tham khảo thêm**."
     }
   ]
 }

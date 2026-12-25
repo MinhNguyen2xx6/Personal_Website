@@ -27,6 +27,11 @@
   let expandedServiceIds = new Set();
   let servicesExpandAll = false;
 
+  // Glossary Lookup Table filter state
+  let glossarySearch = '';
+  let glossaryCategory = 'all';
+  let glossaryScope = 'all'; // 'all' | 'exam' | 'reference'
+
   // Quiz state
   let quizMode = 'practice'; // 'practice' | 'exam20' | 'exam40' | 'exam65' | 'wrong' | 'bookmarked'
   let filterDifficulty = 'all';
@@ -77,6 +82,7 @@
     updateTabLabels();
     if (activeTab === 'theory') renderTheory();
     else if (activeTab === 'services') renderServicesMatrix();
+    else if (activeTab === 'glossary') renderGlossary();
     else renderQuiz();
   }
 
@@ -180,6 +186,16 @@
         servicesCount.textContent = `${topicData.serviceCatalog.length} ${isBilingualTopic() && langMode === 'en' ? 'services' : 'dịch vụ'}`;
       }
     }
+
+    const glossaryBtn = document.getElementById('tab-glossary-btn');
+    const glossaryCount = document.getElementById('tab-glossary-count');
+    if (glossaryBtn) {
+      const hasGlossary = Array.isArray(topicData && topicData.glossary) && topicData.glossary.length > 0;
+      glossaryBtn.style.display = hasGlossary ? '' : 'none';
+      if (hasGlossary && glossaryCount) {
+        glossaryCount.textContent = `${topicData.glossary.length} khái niệm`;
+      }
+    }
   }
 
   function updateHeaderStats() {
@@ -200,6 +216,12 @@
           <div class="prop-item">
             <span class="prop-label">AWS In-Scope:</span>
             <span class="prop-value">${topicData.serviceCatalog.length} ${isEn ? 'services' : 'dịch vụ'}</span>
+          </div>
+        ` : ''}
+        ${Array.isArray(topicData.glossary) && topicData.glossary.length ? `
+          <div class="prop-item">
+            <span class="prop-label">Tra cứu:</span>
+            <span class="prop-value">${topicData.glossary.length} khái niệm</span>
           </div>
         ` : ''}
         <div class="prop-item">
@@ -240,6 +262,7 @@
     if (hero) {
       const accent = topicMeta ? topicMeta.accent : 'blue';
       const hasServices = Array.isArray(topicData.serviceCatalog) && topicData.serviceCatalog.length > 0;
+      const hasGlossary = Array.isArray(topicData.glossary) && topicData.glossary.length > 0;
       const refsHtml = Array.isArray(topicData.references) && topicData.references.length
         ? `
           <div class="hero-refs-row">
@@ -272,6 +295,7 @@
           <span class="notion-tag ${accent}">${escapeHtml(topicData.category)}</span>
           <span class="notion-tag">${topicData.theory.length} ${isEn ? 'theory chapters' : 'chương lí thuyết'}</span>
           ${hasServices ? `<span class="notion-tag purple">${topicData.serviceCatalog.length} AWS In-Scope Services</span>` : ''}
+          ${hasGlossary ? `<span class="notion-tag blue">${topicData.glossary.length} Khái niệm tra cứu</span>` : ''}
           <span class="notion-tag green">${topicData.questions.length} ${isEn ? 'quiz questions' : 'câu trắc nghiệm'}</span>
           ${isBilingualTopic() ? `<span class="notion-tag blue">VI · EN Bilingual</span>` : ''}
         </div>
@@ -735,6 +759,11 @@
               🗂️ ${topicData.serviceCatalog.length} AWS Services →
             </button>
           ` : ''}
+          ${Array.isArray(topicData.glossary) && topicData.glossary.length ? `
+            <button class="pill-btn" type="button" id="jump-to-glossary-top">
+              🔍 Tra cứu ${topicData.glossary.length} khái niệm →
+            </button>
+          ` : ''}
           <button class="pill-btn primary" type="button" id="jump-to-quiz-top">
             ✍️ ${isEn ? `Practice ${topicData.questions.length} Qs` : `Luyện tập ${topicData.questions.length} câu`} →
           </button>
@@ -815,6 +844,9 @@
 
     const jumpServicesTop = document.getElementById('jump-to-services-top');
     if (jumpServicesTop) jumpServicesTop.addEventListener('click', () => switchTab('services'));
+
+    const jumpGlossaryTop = document.getElementById('jump-to-glossary-top');
+    if (jumpGlossaryTop) jumpGlossaryTop.addEventListener('click', () => switchTab('glossary'));
 
     ['jump-to-quiz-top', 'jump-to-quiz-bottom'].forEach(id => {
       const btn = document.getElementById(id);
@@ -1110,6 +1142,162 @@
           expandedServiceIds.add(id);
         }
         renderServicesMatrix();
+      });
+    });
+  }
+
+  /* =========================================================
+     Tab 2B (Optional): Interactive Concept Glossary Lookup Table
+     ========================================================= */
+  function renderGlossary() {
+    const mount = document.getElementById('glossary-tab-content');
+    if (!mount || !topicData || !Array.isArray(topicData.glossary)) return;
+
+    const list = topicData.glossary;
+    const categories = Array.from(new Set(list.map(g => g.category)));
+    const examCount = list.filter(g => g.scope !== 'reference').length;
+    const refCount = list.filter(g => g.scope === 'reference').length;
+    const term = glossarySearch.trim().toLowerCase();
+
+    const filtered = list.filter(item => {
+      if (glossaryCategory !== 'all' && item.category !== glossaryCategory) return false;
+      if (glossaryScope === 'exam' && item.scope === 'reference') return false;
+      if (glossaryScope === 'reference' && item.scope !== 'reference') return false;
+      if (!term) return true;
+      const hay = [
+        item.term, item.abbr, item.category, item.chapter, item.definition, item.note
+      ].filter(Boolean).join(' ').toLowerCase();
+      return hay.includes(term);
+    });
+
+    const rowsHtml = filtered.length
+      ? filtered.map(item => {
+          const isRef = item.scope === 'reference';
+          const badge = isRef
+            ? `<span class="notion-tag amber" style="margin-top:4px;display:inline-block;">📚 Tham khảo thêm</span>`
+            : `<span class="notion-tag green" style="margin-top:4px;display:inline-block;">🎯 Trọng tâm thi</span>`;
+
+          return `
+            <tr>
+              <td style="min-width:190px;vertical-align:top;">
+                <div style="font-weight:700;color:var(--text-primary);">${escapeHtml(item.term)}</div>
+                ${item.abbr ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">${escapeHtml(item.abbr)}</div>` : ''}
+                ${badge}
+              </td>
+              <td style="min-width:150px;vertical-align:top;">
+                <div style="font-size:0.8rem;font-weight:600;color:var(--text-secondary);">${escapeHtml(item.category)}</div>
+                ${item.sectionId ? `
+                  <button class="pill-btn" type="button" data-glossary-jump="${escapeHtml(item.sectionId)}" style="margin-top:6px;padding:4px 9px;font-size:0.75rem;">
+                    📖 ${escapeHtml(item.chapter || 'Xem chương')} →
+                  </button>
+                ` : `<div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;">${escapeHtml(item.chapter || '')}</div>`}
+              </td>
+              <td style="min-width:260px;vertical-align:top;line-height:1.6;">
+                ${renderInlineMarkdown(item.definition || '')}
+              </td>
+              <td style="min-width:220px;vertical-align:top;line-height:1.6;color:var(--text-secondary);">
+                ${renderInlineMarkdown(item.note || '')}
+              </td>
+            </tr>
+          `;
+        }).join('')
+      : `<tr><td colspan="4" style="text-align:center;padding:28px;color:var(--text-muted);">Không tìm thấy khái niệm nào khớp với bộ lọc hiện tại.</td></tr>`;
+
+    mount.innerHTML = `
+      <div class="services-header-card">
+        <div class="overview-card-header" style="margin-bottom:6px;">
+          <h2 class="overview-card-title">🔍 Bảng tra cứu khái niệm &amp; Công thức cốt lõi</h2>
+          <span class="notion-tag green">${examCount} Trọng tâm thi · ${refCount} Tham khảo thêm</span>
+        </div>
+        <div style="font-size:0.88rem;color:var(--text-secondary);">
+          Tra cứu nhanh định nghĩa, từ viết tắt, công thức tính toán và điểm phân biệt hay ra thi của toàn bộ chủ đề <strong>${escapeHtml(topicData.shortTitle)}</strong>. Bấm vào nút chương ở cột <em>Nhóm &amp; Chương</em> để nhảy thẳng đến bài giảng chi tiết.
+        </div>
+      </div>
+
+      <div class="services-toolbar">
+        <div class="services-toolbar-row">
+          <div class="search-input-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" class="notion-input" id="glossary-search-input" value="${escapeHtml(glossarySearch)}" placeholder="Tìm nhanh khái niệm, công thức, tên dịch vụ (VD: Amdahl, DRBD, VXLAN, OpenStack, Azure, HDFS, HBase, Hysteresis)...">
+          </div>
+          <select class="quiz-select" id="glossary-category-select" aria-label="Lọc theo nhóm khái niệm">
+            <option value="all" ${glossaryCategory === 'all' ? 'selected' : ''}>Tất cả nhóm (${list.length})</option>
+            ${categories.map(cat => {
+              const cnt = list.filter(g => g.category === cat).length;
+              return `<option value="${escapeHtml(cat)}" ${glossaryCategory === cat ? 'selected' : ''}>${escapeHtml(cat)} (${cnt})</option>`;
+            }).join('')}
+          </select>
+        </div>
+
+        <div class="services-toolbar-row">
+          <div class="services-scope-pills" role="group" aria-label="Lọc theo phạm vi thi">
+            <span style="font-size:0.78rem;color:var(--text-muted);font-weight:600;margin-right:4px;">Phạm vi:</span>
+            <button class="flow-pill ${glossaryScope === 'all' ? 'active' : ''}" type="button" data-glossary-scope="all">Tất cả (${list.length})</button>
+            <button class="flow-pill ${glossaryScope === 'exam' ? 'active' : ''}" type="button" data-glossary-scope="exam">🎯 Trọng tâm thi (${examCount})</button>
+            ${refCount > 0 ? `<button class="flow-pill ${glossaryScope === 'reference' ? 'active' : ''}" type="button" data-glossary-scope="reference">📚 Tham khảo thêm (${refCount})</button>` : ''}
+          </div>
+          <div style="font-size:0.82rem;color:var(--text-muted);">
+            Đang hiển thị ${filtered.length} / ${list.length} khái niệm
+          </div>
+        </div>
+      </div>
+
+      <div class="notion-table-wrap" style="margin-top:14px;">
+        <table class="notion-table">
+          <thead>
+            <tr>
+              <th>Khái niệm / Thuật ngữ</th>
+              <th>Nhóm &amp; Chương</th>
+              <th>Định nghĩa &amp; Công thức cốt lõi</th>
+              <th>Ghi nhớ &amp; Phân biệt nhanh</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    const gSearch = document.getElementById('glossary-search-input');
+    if (gSearch) {
+      gSearch.addEventListener('input', e => {
+        glossarySearch = e.target.value;
+        const pos = e.target.selectionStart;
+        renderGlossary();
+        const next = document.getElementById('glossary-search-input');
+        if (next) {
+          next.focus();
+          next.setSelectionRange(pos, pos);
+        }
+      });
+    }
+
+    const gCat = document.getElementById('glossary-category-select');
+    if (gCat) {
+      gCat.addEventListener('change', e => {
+        glossaryCategory = e.target.value;
+        renderGlossary();
+      });
+    }
+
+    mount.querySelectorAll('[data-glossary-scope]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        glossaryScope = btn.getAttribute('data-glossary-scope');
+        renderGlossary();
+      });
+    });
+
+    mount.querySelectorAll('[data-glossary-jump]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const secId = btn.getAttribute('data-glossary-jump');
+        theorySearch = '';
+        theoryOnlyUnread = false;
+        switchTab('theory');
+        setTimeout(() => {
+          const target = document.getElementById(secId);
+          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 60);
       });
     });
   }
@@ -1611,10 +1799,12 @@
     activeTab = tab;
     const theoryPanel = document.getElementById('theory-tab-content');
     const servicesPanel = document.getElementById('services-tab-content');
+    const glossaryPanel = document.getElementById('glossary-tab-content');
     const quizPanel = document.getElementById('quiz-tab-content');
 
     if (theoryPanel) theoryPanel.style.display = tab === 'theory' ? '' : 'none';
     if (servicesPanel) servicesPanel.style.display = tab === 'services' ? '' : 'none';
+    if (glossaryPanel) glossaryPanel.style.display = tab === 'glossary' ? '' : 'none';
     if (quizPanel) quizPanel.style.display = tab === 'quiz' ? '' : 'none';
 
     document.querySelectorAll('[data-topic-tab]').forEach(btn => {
@@ -1628,6 +1818,8 @@
       renderQuiz();
     } else if (tab === 'services') {
       renderServicesMatrix();
+    } else if (tab === 'glossary') {
+      renderGlossary();
     } else {
       renderTheory();
     }
@@ -1690,7 +1882,7 @@
 
     try {
       const base = getBaseUrl();
-      const res = await fetch(`${base}/learn/data/${encodeURIComponent(id)}.json?v=20261223`);
+      const res = await fetch(`${base}/learn/data/${encodeURIComponent(id)}.json?v=20261225`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       topicData = await res.json();
 
@@ -1710,7 +1902,12 @@
 
       const hash = window.location.hash;
       const hasServices = Array.isArray(topicData.serviceCatalog) && topicData.serviceCatalog.length > 0;
-      const initialTab = hash === '#quiz' ? 'quiz' : (hash === '#services' && hasServices ? 'services' : 'theory');
+      const hasGlossary = Array.isArray(topicData.glossary) && topicData.glossary.length > 0;
+      const initialTab = hash === '#quiz'
+        ? 'quiz'
+        : (hash === '#services' && hasServices
+          ? 'services'
+          : (hash === '#glossary' && hasGlossary ? 'glossary' : 'theory'));
       switchTab(initialTab);
     } catch (err) {
       console.error('Failed to load topic data:', err);
