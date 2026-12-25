@@ -15,6 +15,20 @@ window.DEVOPS_TOPICS = [
     questionCount: 200
   },
   {
+    id: 'network-security',
+    title: 'An toàn mạng máy tính (NT101)',
+    shortTitle: 'Network Security',
+    icon: '🛡️',
+    faIcon: 'fa-solid fa-shield-halved',
+    category: 'Security',
+    stage: 1,
+    accent: 'red',
+    tags: ['NT101', 'DES/AES/RSA', 'PKI/IPSec/TLS', 'Firewall/Snort', 'Wi-Fi 802.11'],
+    description: 'Trọn bộ An toàn mạng máy tính (NT101 — UIT): OSI/CIA/AAA & Defense in Depth, 5 giai đoạn Hacking & TCP/UDP Scan, Malware, Chạy tay Mã hóa Cổ điển, Chi tiết DES/AES, Diffie–Hellman/RSA, Hàm băm & Chữ ký số, PKI/IPSec/TLS/PGP/Kerberos, Firewall, IDS/IPS Snort & Wi-Fi.',
+    questionCount: 200,
+    theoryCount: 14
+  },
+  {
     id: 'backend-db',
     title: 'Backend, Proxy & Databases',
     shortTitle: 'Backend & DB',
@@ -167,16 +181,21 @@ window.TOPIC_MAP = Object.fromEntries(window.DEVOPS_TOPICS.map(t => [t.id, t]));
 window.ROADMAP_STAGES = [
   {
     step: '01',
-    name: 'Foundations — Hệ điều hành & Mạng máy tính',
-    subtitle: 'Hiểu sâu Linux kernel, tiến trình, Shell và giao thức mạng từ Client tới Server.',
+    name: 'Foundations — Hệ điều hành, Mạng & An toàn mạng',
+    subtitle: 'Hiểu sâu Linux kernel, giao thức mạng TCP/IP và trọn bộ nền tảng An toàn mạng máy tính (NT101) từ Mật mã học đến Firewall, IDS/IPS & Wi-Fi.',
     badge: 'Bắt buộc',
     accent: 'gray',
-    layout: 'single',
+    layout: 'dual',
     nodes: [
       {
         topicId: 'linux-networking',
         role: 'Core Foundation',
         highlights: ['Linux FHS & Permissions', 'Systemd & Processes', 'TCP/IP, DNS, HTTP/TLS', 'SSH, Firewall & tcpdump']
+      },
+      {
+        topicId: 'network-security',
+        role: 'NT101 · Network Security',
+        highlights: ['CIA/AAA & Hacking/Scan', 'Classical, DES, AES & RSA', 'PKI, IPSec, TLS & Kerberos', 'Firewall, Snort & Wi-Fi']
       }
     ]
   },
@@ -296,6 +315,7 @@ window.ARCH_COMPONENTS = {
     short: 'Web · Mobile · API',
     icon: '💻',
     topicId: 'linux-networking',
+    relatedTopics: ['linux-networking', 'network-security'],
     zone: 'Edge',
     protocol: 'HTTPS / HTTP3 / WebSocket',
     summary: 'Người dùng cuối gửi yêu cầu từ trình duyệt, ứng dụng di động hoặc API client qua Internet. Truy vấn DNS để phân giải tên miền và thiết lập kết nối TLS.',
@@ -312,7 +332,7 @@ window.ARCH_COMPONENTS = {
     short: 'Cloudflare / Route53',
     icon: '🌐',
     topicId: 'aws',
-    relatedTopics: ['aws', 'distributed-computing'],
+    relatedTopics: ['aws', 'network-security', 'distributed-computing'],
     zone: 'Edge',
     protocol: 'Anycast DNS · TLS Termination',
     summary: 'Tầng biên (Edge) phân phối tài nguyên tĩnh gần người dùng nhất, chống tấn công DDoS/SQLi/XSS bằng WAF và điều hướng lưu lượng thông minh theo khu vực địa lý.',

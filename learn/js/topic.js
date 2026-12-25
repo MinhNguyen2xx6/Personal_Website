@@ -1690,7 +1690,7 @@
 
     try {
       const base = getBaseUrl();
-      const res = await fetch(`${base}/learn/data/${encodeURIComponent(id)}.json?v=20261221`);
+      const res = await fetch(`${base}/learn/data/${encodeURIComponent(id)}.json?v=20261223`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       topicData = await res.json();
 

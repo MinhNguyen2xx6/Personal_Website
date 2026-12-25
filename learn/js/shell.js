@@ -39,7 +39,7 @@
     const base = getBaseUrl();
 
     const groups = [
-      { label: 'Foundations & App', ids: ['linux-networking', 'backend-db', 'docker'] },
+      { label: 'Foundations & App', ids: ['linux-networking', 'network-security', 'backend-db', 'docker'] },
       { label: 'CI/CD Pipelines', ids: ['github-actions', 'gitlab-ci', 'jenkins'] },
       { label: 'Distributed, Cloud & IaC', ids: ['distributed-computing', 'aws', 'terraform'] },
       { label: 'Scale & Observability', ids: ['kubernetes', 'kafka', 'monitoring'] }
@@ -147,7 +147,7 @@
       <div class="search-modal" role="dialog" aria-modal="true" aria-label="Tìm kiếm chủ đề DevOps">
         <div class="search-modal-input-row">
           <i class="fa-solid fa-magnifying-glass" style="color:var(--text-muted)"></i>
-          <input type="text" class="search-modal-input" id="quick-search-input" placeholder="Tìm Hệ tính toán phân bố, AWS, Docker, Kubernetes, Kafka, Terraform..." autocomplete="off">
+          <input type="text" class="search-modal-input" id="quick-search-input" placeholder="Tìm An toàn mạng (NT101), Hệ tính toán phân bố, AWS, Docker, Kubernetes..." autocomplete="off">
           <span class="kbd-hint">ESC</span>
         </div>
         <div class="search-modal-results" id="quick-search-results"></div>
