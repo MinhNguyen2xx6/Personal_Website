@@ -4,7 +4,7 @@
   const { escapeHtml, topicUrl, renderSidebar } = window.LearnShell;
 
   let activeView = 'all'; // 'all' | 'roadmap' | 'architecture' | 'topics'
-  let activeFlow = 'all'; // 'all' | 'request' | 'event' | 'cicd' | 'monitor'
+  let activeFlow = 'all'; // 'all' | 'request' | 'event' | 'cicd' | 'security' | 'monitor'
   let selectedArchId = 'k8s';
 
   function renderHeroStats() {
@@ -15,7 +15,7 @@
     mount.innerHTML = `
       <div class="prop-item">
         <span class="prop-label">Chủ đề:</span>
-        <span class="prop-value">${overall.totalTopics} công cụ cốt lõi</span>
+        <span class="prop-value">${overall.totalTopics} mảng kiến thức cốt lõi</span>
       </div>
       <div class="prop-item">
         <span class="prop-label">Ngân hàng câu hỏi:</span>
@@ -89,36 +89,62 @@
     mount.innerHTML = `<div class="roadmap-spine">${html}</div>`;
   }
 
-  // Architecture Graph definition for SVG rendering & flow highlighting
+  // Architecture Graph definition for SVG rendering & flow highlighting (viewBox 1080 x 592)
   const ARCH_EDGES = [
-    { id: 'e-client-edge', d: 'M 178 135 L 235 135', flows: ['request'], type: 'request' },
-    { id: 'e-edge-ingress', d: 'M 399 135 L 446 135', flows: ['request'], type: 'request' },
-    { id: 'e-ingress-backend', d: 'M 526 170 L 526 236', flows: ['request'], type: 'request' },
-    { id: 'e-docker-backend', d: 'M 426 276 L 456 276', flows: ['request', 'cicd'], type: 'request' },
-    { id: 'e-backend-redis', d: 'M 492 316 L 492 356 L 351 356 L 351 398', flows: ['request'], type: 'request' },
-    { id: 'e-backend-db', d: 'M 558 316 L 558 398', flows: ['request', 'event'], type: 'request' },
-    { id: 'e-backend-kafka', d: 'M 636 276 L 690 276', flows: ['event'], type: 'event' },
-    { id: 'e-kafka-db', d: 'M 774 316 L 774 424 L 654 424', flows: ['event'], type: 'event' },
-    { id: 'e-cicd-docker', d: 'M 188 276 L 266 276', flows: ['cicd'], type: 'cicd' },
-    { id: 'e-cicd-k8s', d: 'M 128 232 L 128 189 L 346 189 L 346 236', flows: ['cicd'], type: 'cicd' },
-    { id: 'e-tf-cloud', d: 'M 188 434 L 220 434', flows: ['cicd'], type: 'cicd' },
-    { id: 'e-k8s-mon', d: 'M 610 236 L 610 184 L 778 184 L 778 170', flows: ['monitor'], type: 'monitor' },
-    { id: 'e-kafka-mon', d: 'M 820 236 L 820 170', flows: ['monitor'], type: 'monitor' },
-    { id: 'e-db-mon', d: 'M 654 452 L 916 452 L 916 170', flows: ['monitor'], type: 'monitor' }
+    // Request Flow
+    { id: 'e-client-edge', d: 'M 206 102 L 254 102', flows: ['request'] },
+    { id: 'e-edge-ingress', d: 'M 424 102 L 454 102', flows: ['request', 'security'] },
+    { id: 'e-ingress-backend', d: 'M 544 136 L 544 156 L 610 156 L 610 214', flows: ['request'] },
+    { id: 'e-docker-backend', d: 'M 496 252 L 532 252', flows: ['request', 'cicd'] },
+    { id: 'e-backend-redis', d: 'M 590 290 L 590 352 L 382 352 L 382 418', flows: ['request'] },
+    { id: 'e-backend-db', d: 'M 644 290 L 644 418', flows: ['request', 'event'] },
+
+    // Event-Driven Kafka Flow
+    { id: 'e-backend-kafka', d: 'M 768 252 L 826 252', flows: ['event'] },
+    { id: 'e-kafka-db', d: 'M 884 290 L 884 358 L 690 358 L 690 418', flows: ['event'] },
+
+    // IDP -> CI/CD -> GitOps -> K8s & Terraform/Ansible
+    { id: 'e-idp-cicd', d: 'M 115 268 L 115 288', flows: ['cicd'] },
+    { id: 'e-cicd-gitops', d: 'M 115 358 L 115 378', flows: ['cicd'] },
+    { id: 'e-cicd-docker', d: 'M 206 323 L 228 323 L 228 242 L 272 242', flows: ['cicd', 'security'] },
+    { id: 'e-gitops-k8s', d: 'M 206 413 L 242 413 L 242 268 L 272 268', flows: ['cicd'] },
+    { id: 'e-tf-cloud', d: 'M 206 503 L 236 503', flows: ['cicd'] },
+
+    // DevSecOps, Vault, RBAC & DR Flow
+    { id: 'e-secrets-ingress', d: 'M 664 102 L 634 102', flows: ['security'] },
+    { id: 'e-secrets-k8s', d: 'M 724 136 L 724 214', flows: ['security'] },
+    { id: 'e-secrets-db', d: 'M 756 136 L 756 164 L 806 164 L 806 346 L 726 346 L 726 418', flows: ['security'] },
+    { id: 'e-db-backup', d: 'M 762 457 L 796 457', flows: ['security'] },
+
+    // Observability, Logging, Tracing & FinOps Flow
+    { id: 'e-backend-mon', d: 'M 684 214 L 684 152 L 908 152 L 908 136', flows: ['monitor'] },
+    { id: 'e-kafka-mon', d: 'M 946 214 L 946 136', flows: ['monitor'] },
+    { id: 'e-data-mon', d: 'M 644 496 L 644 522 L 1042 522 L 1042 136', flows: ['monitor'] }
   ];
 
   const ARCH_NODE_LAYOUT = [
-    { id: 'client', x: 24, y: 100, w: 154, h: 70, flows: ['request'] },
-    { id: 'edge', x: 235, y: 100, w: 164, h: 70, flows: ['request'] },
-    { id: 'ingress', x: 446, y: 100, w: 164, h: 70, flows: ['request'] },
-    { id: 'monitoring', x: 750, y: 100, w: 204, h: 70, flows: ['monitor'] },
-    { id: 'cicd', x: 24, y: 232, w: 164, h: 88, flows: ['cicd'] },
-    { id: 'docker', x: 266, y: 236, w: 160, h: 80, flows: ['request', 'cicd'] },
-    { id: 'backend', x: 456, y: 236, w: 180, h: 80, flows: ['request', 'event', 'monitor'] },
-    { id: 'kafka', x: 690, y: 236, w: 168, h: 80, flows: ['event', 'monitor'] },
-    { id: 'terraform', x: 24, y: 392, w: 164, h: 84, flows: ['cicd'] },
-    { id: 'redis', x: 266, y: 398, w: 170, h: 74, flows: ['request', 'monitor'] },
-    { id: 'database', x: 462, y: 398, w: 192, h: 74, flows: ['request', 'event', 'monitor'] }
+    // Left Column: Client + Platform / CI/CD / GitOps / IaC
+    { id: 'client', x: 24, y: 68, w: 182, h: 68, flows: ['request'] },
+    { id: 'idp', x: 24, y: 198, w: 182, h: 70, flows: ['cicd'] },
+    { id: 'cicd', x: 24, y: 288, w: 182, h: 70, flows: ['cicd', 'security'] },
+    { id: 'gitops', x: 24, y: 378, w: 182, h: 70, flows: ['cicd'] },
+    { id: 'terraform', x: 24, y: 468, w: 182, h: 70, flows: ['cicd', 'monitor'] },
+
+    // Row 1 inside Cloud VPC: Edge, Proxy/LB, Secrets/Vault, Observability/FinOps
+    { id: 'edge', x: 254, y: 68, w: 170, h: 68, flows: ['request', 'security'] },
+    { id: 'ingress', x: 454, y: 68, w: 180, h: 68, flows: ['request', 'security'] },
+    { id: 'secrets', x: 664, y: 68, w: 176, h: 68, flows: ['security'] },
+    { id: 'monitoring', x: 868, y: 68, w: 184, h: 68, flows: ['monitor'] },
+
+    // Row 2 inside Cloud VPC: Kubernetes (Docker + Backend) & Kafka
+    { id: 'docker', x: 272, y: 214, w: 224, h: 76, flows: ['request', 'cicd', 'security'] },
+    { id: 'backend', x: 532, y: 214, w: 236, h: 76, flows: ['request', 'event', 'security', 'monitor'] },
+    { id: 'kafka', x: 826, y: 214, w: 200, h: 76, flows: ['event', 'monitor'] },
+
+    // Row 3 inside Cloud VPC: Data, Caching, Object Storage & DR
+    { id: 'redis', x: 272, y: 418, w: 220, h: 78, flows: ['request', 'monitor'] },
+    { id: 'database', x: 526, y: 418, w: 236, h: 78, flows: ['request', 'event', 'security', 'monitor'] },
+    { id: 'backup', x: 796, y: 418, w: 230, h: 78, flows: ['security', 'monitor'] }
   ];
 
   function renderArchitectureDiagram() {
@@ -131,7 +157,7 @@
       caption.innerHTML = `<span>⚡</span><span>${escapeHtml(flowInfo.description)}</span>`;
     }
 
-    const isK8sDimmed = activeFlow !== 'all' && !['request', 'event', 'cicd', 'monitor'].includes(activeFlow);
+    const isK8sDimmed = activeFlow !== 'all' && !['request', 'event', 'cicd', 'security', 'monitor'].includes(activeFlow);
 
     const edgesSvg = ARCH_EDGES.map(e => {
       const isMatch = activeFlow === 'all' || e.flows.includes(activeFlow);
@@ -153,15 +179,15 @@
       return `
         <g class="${cls}" data-arch-node="${n.id}" tabindex="0" role="button" aria-label="${escapeHtml(comp.name)}">
           <rect class="arch-node-rect" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="10" />
-          <text class="arch-node-icon" x="${n.x + 14}" y="${n.y + 30}">${comp.icon}</text>
-          <text class="arch-node-title" x="${n.x + 40}" y="${n.y + 29}">${escapeHtml(comp.diagramTitle || comp.name)}</text>
-          <text class="arch-node-sub" x="${n.x + 14}" y="${n.y + 52}">${escapeHtml(comp.short)}</text>
+          <text class="arch-node-icon" x="${n.x + 13}" y="${n.y + 30}">${comp.icon}</text>
+          <text class="arch-node-title" x="${n.x + 38}" y="${n.y + 29}">${escapeHtml(comp.diagramTitle || comp.name)}</text>
+          <text class="arch-node-sub" x="${n.x + 13}" y="${n.y + 52}">${escapeHtml(comp.short)}</text>
         </g>
       `;
     }).join('');
 
     mount.innerHTML = `
-      <svg class="arch-svg" viewBox="0 0 980 518" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Production DevOps System Architecture">
+      <svg class="arch-svg" viewBox="0 0 1080 592" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Production DevOps & Platform Engineering System Architecture">
         <defs>
           <marker id="arrow-default" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--border-strong)" />
@@ -175,32 +201,35 @@
           <marker id="arrow-cicd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--purple)" />
           </marker>
+          <marker id="arrow-security" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--red)" />
+          </marker>
           <marker id="arrow-monitor" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--green)" />
           </marker>
         </defs>
 
         <!-- Zone: Cloud VPC -->
-        <rect class="arch-zone-cloud" x="220" y="34" width="744" height="464" rx="16" />
-        <text class="arch-zone-label" x="238" y="58">☁️ CLOUD INFRASTRUCTURE (AWS / GCP / AZURE · VPC)</text>
+        <rect class="arch-zone-cloud" x="236" y="28" width="832" height="542" rx="16" />
+        <text class="arch-zone-label" x="254" y="52">☁️ CLOUD INFRASTRUCTURE (AWS / GCP / AZURE · MULTI-AZ VPC)</text>
 
         <!-- Zone: Kubernetes Cluster (clickable!) -->
         <g class="arch-node-group ${isK8sDimmed ? 'dimmed' : ''} ${selectedArchId === 'k8s' ? 'selected' : ''}" data-arch-node="k8s" tabindex="0" role="button" aria-label="Kubernetes Cluster">
-          <rect class="arch-zone-k8s arch-node-rect" x="246" y="196" width="414" height="154" rx="14" />
-          <text class="arch-zone-label" x="264" y="219" style="fill:var(--blue);">☸️ KUBERNETES CLUSTER (EKS / GKE · WORKER NODES &amp; PODS)</text>
+          <rect class="arch-zone-k8s arch-node-rect" x="254" y="176" width="534" height="156" rx="14" />
+          <text class="arch-zone-label" x="272" y="199" style="fill:var(--blue);">☸️ KUBERNETES CLUSTER (EKS / GKE · KARPENTER · PODS &amp; WORKLOADS)</text>
         </g>
 
-        <!-- Zone: CI/CD & IaC -->
-        <rect class="arch-zone" x="12" y="196" width="190" height="302" rx="14" />
-        <text class="arch-zone-label" x="26" y="218">DELIVERY &amp; IaC</text>
-
         <!-- Zone: Client Edge -->
-        <rect class="arch-zone" x="12" y="64" width="190" height="118" rx="14" />
-        <text class="arch-zone-label" x="26" y="86">CLIENT / INTERNET</text>
+        <rect class="arch-zone" x="12" y="38" width="206" height="110" rx="14" />
+        <text class="arch-zone-label" x="24" y="58">CLIENT / INTERNET</text>
 
-        <!-- Zone: Data & Streaming -->
-        <rect class="arch-zone" x="246" y="368" width="430" height="118" rx="14" />
-        <text class="arch-zone-label" x="264" y="388">DATA &amp; CACHING TIER</text>
+        <!-- Zone: Platform, CI/CD, GitOps & IaC -->
+        <rect class="arch-zone" x="12" y="166" width="206" height="404" rx="14" />
+        <text class="arch-zone-label" x="24" y="186">PLATFORM · CI/CD · GITOPS</text>
+
+        <!-- Zone: Data, Caching, Storage & DR -->
+        <rect class="arch-zone" x="254" y="372" width="798" height="166" rx="14" />
+        <text class="arch-zone-label" x="272" y="396">DATA, CACHING, OBJECT STORAGE &amp; DISASTER RECOVERY</text>
 
         <!-- Connections -->
         ${edgesSvg}

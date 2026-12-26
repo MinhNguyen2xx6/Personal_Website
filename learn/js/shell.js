@@ -39,10 +39,14 @@
     const base = getBaseUrl();
 
     const groups = [
-      { label: 'Foundations & App', ids: ['linux-networking', 'network-security', 'backend-db', 'docker'] },
+      { label: 'Foundations & Scripting', ids: ['linux-networking', 'scripting-git', 'network-security'] },
+      { label: 'Containers, Proxy & Data', ids: ['docker', 'reverse-proxy-lb', 'backend-db'] },
       { label: 'CI/CD Pipelines', ids: ['github-actions', 'gitlab-ci', 'jenkins'] },
-      { label: 'Distributed, Cloud & IaC', ids: ['distributed-computing', 'aws', 'terraform'] },
-      { label: 'Scale & Observability', ids: ['kubernetes', 'kafka', 'monitoring'] }
+      { label: 'Cloud, IaC & Config', ids: ['distributed-computing', 'aws', 'terraform', 'ansible'] },
+      { label: 'K8s, GitOps & Streaming', ids: ['kubernetes', 'k8s-gitops', 'kafka'] },
+      { label: 'Security & Resilience', ids: ['devsecops-secrets', 'caching-backup-dr'] },
+      { label: 'Observability & SRE', ids: ['monitoring', 'logging-tracing-sre'] },
+      { label: 'FinOps & Platform (IDP)', ids: ['finops', 'idp-platform-eng'] }
     ];
 
     const groupHtml = groups.map(group => {
@@ -151,7 +155,7 @@
       <div class="search-modal" role="dialog" aria-modal="true" aria-label="Tìm kiếm chủ đề DevOps">
         <div class="search-modal-input-row">
           <i class="fa-solid fa-magnifying-glass" style="color:var(--text-muted)"></i>
-          <input type="text" class="search-modal-input" id="quick-search-input" placeholder="Tìm An toàn mạng (NT101), Hệ tính toán phân bố, AWS, Docker, Kubernetes..." autocomplete="off">
+          <input type="text" class="search-modal-input" id="quick-search-input" placeholder="Tìm Bash/Git, Ansible, Helm/Argo CD, Nginx, Vault, Loki, FinOps, Backstage..." autocomplete="off">
           <span class="kbd-hint">ESC</span>
         </div>
         <div class="search-modal-results" id="quick-search-results"></div>
