@@ -113,6 +113,7 @@
       </div>
 
       <div class="sidebar-footer">
+        <div id="sidebar-auth-slot"></div>
         <div class="sidebar-progress-box">
           <div class="sidebar-progress-top">
             <span>Tiến độ tổng</span>
@@ -136,6 +137,9 @@
     `;
 
     bindShellEvents(activeId);
+    if (window.LearnAuth && window.LearnAuth.refreshSidebarSlot) {
+      window.LearnAuth.refreshSidebarSlot();
+    }
   }
 
   function ensureSearchModal() {

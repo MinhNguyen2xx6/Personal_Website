@@ -1,37 +1,60 @@
 // Persistent progress & preferences storage for DevOps Learning Hub
 
 (function () {
-  const STORAGE_KEY = 'minhng_devops_learn_v1';
+  const BASE_STORAGE_KEY = 'minhng_devops_learn_v1';
+  let activeStorageKey = BASE_STORAGE_KEY;
+  const changeListeners = new Set();
 
   function getDefaultState() {
     return {
-      topics: {} // { [topicId]: { readSections: [], answers: { [qId]: { selected, correct } }, bookmarks: [] } }
+      topics: {} // { [topicId]: { readSections: [], answers: { [qId]: { selected, correct, updatedAt } }, bookmarks: [], examHistory: [] } }
     };
   }
 
-  function loadState() {
+  function normalizeState(parsed) {
+    if (!parsed || typeof parsed !== 'object') return getDefaultState();
+    const topics = parsed.topics && typeof parsed.topics === 'object' ? { ...parsed.topics } : {};
+    if (topics.cloud && !topics.aws) {
+      topics.aws = topics.cloud;
+      delete topics.cloud;
+    }
+    return {
+      ...getDefaultState(),
+      ...parsed,
+      topics
+    };
+  }
+
+  function loadStateByKey(key) {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return getDefaultState();
-      const parsed = JSON.parse(raw);
-      const topics = parsed.topics || {};
-      if (topics.cloud && !topics.aws) {
-        topics.aws = topics.cloud;
-        delete topics.cloud;
-      }
-      return {
-        ...getDefaultState(),
-        ...parsed,
-        topics
-      };
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      return normalizeState(JSON.parse(raw));
     } catch {
-      return getDefaultState();
+      return null;
     }
   }
 
-  function saveState(state) {
+  function loadState() {
+    return loadStateByKey(activeStorageKey) || getDefaultState();
+  }
+
+  function emitChange(state) {
+    changeListeners.forEach(fn => {
+      try {
+        fn(state);
+      } catch (err) {
+        console.warn('Storage subscriber error:', err);
+      }
+    });
+  }
+
+  function saveState(state, opts = {}) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(activeStorageKey, JSON.stringify(state));
+      if (opts.silent !== true) {
+        emitChange(state);
+      }
     } catch (err) {
       console.warn('Could not save learning progress:', err);
     }
@@ -42,16 +65,107 @@
       state.topics[topicId] = {
         readSections: [],
         answers: {},
-        bookmarks: []
+        bookmarks: [],
+        examHistory: []
       };
+    } else if (!Array.isArray(state.topics[topicId].examHistory)) {
+      state.topics[topicId].examHistory = [];
     }
     return state.topics[topicId];
   }
 
+  function mergeTopicObjects(localT, remoteT) {
+    const a = localT || { readSections: [], answers: {}, bookmarks: [], examHistory: [] };
+    const b = remoteT || { readSections: [], answers: {}, bookmarks: [], examHistory: [] };
+
+    const readSections = Array.from(new Set([...(a.readSections || []), ...(b.readSections || [])]));
+    const bookmarks = Array.from(new Set([...(a.bookmarks || []), ...(b.bookmarks || [])]));
+
+    const answers = { ...(a.answers || {}) };
+    for (const [qId, rec] of Object.entries(b.answers || {})) {
+      const existing = answers[qId];
+      if (!existing || Number(rec.updatedAt || 0) >= Number(existing.updatedAt || 0)) {
+        answers[qId] = rec;
+      }
+    }
+
+    const histMap = new Map();
+    for (const entry of [...(a.examHistory || []), ...(b.examHistory || [])]) {
+      if (entry && entry.createdAt) {
+        histMap.set(`${entry.createdAt}_${entry.mode}_${entry.score}`, entry);
+      }
+    }
+    const examHistory = Array.from(histMap.values())
+      .sort((x, y) => Number(y.createdAt || 0) - Number(x.createdAt || 0))
+      .slice(0, 30);
+
+    return { readSections, answers, bookmarks, examHistory };
+  }
+
   window.LearnStorage = {
+    setActiveUser(user) {
+      const nextKey = user && user.uid && user.uid !== 'guest'
+        ? `${BASE_STORAGE_KEY}_u_${String(user.uid).replace(/[^a-zA-Z0-9_-]/g, '_')}`
+        : BASE_STORAGE_KEY;
+
+      if (nextKey !== BASE_STORAGE_KEY && !loadStateByKey(nextKey)) {
+        // Migrate existing anonymous local progress on first login so nothing is lost
+        const legacy = loadStateByKey(BASE_STORAGE_KEY);
+        if (legacy && Object.keys(legacy.topics || {}).length > 0) {
+          try {
+            localStorage.setItem(nextKey, JSON.stringify(legacy));
+          } catch {
+            // ignore
+          }
+        }
+      }
+      activeStorageKey = nextKey;
+    },
+
+    exportState() {
+      return loadState();
+    },
+
+    mergeRemoteState(remoteRaw) {
+      const remote = normalizeState(remoteRaw);
+      const local = loadState();
+      const mergedTopics = { ...local.topics };
+      for (const [topicId, rTopic] of Object.entries(remote.topics || {})) {
+        mergedTopics[topicId] = mergeTopicObjects(mergedTopics[topicId], rTopic);
+      }
+      saveState({ topics: mergedTopics }, { silent: true });
+    },
+
+    subscribe(fn) {
+      changeListeners.add(fn);
+      return () => changeListeners.delete(fn);
+    },
+
     getTopicProgress(topicId) {
       const state = loadState();
       return ensureTopic(state, topicId);
+    },
+
+    recordExamResult(topicId, result) {
+      const state = loadState();
+      const t = ensureTopic(state, topicId);
+      t.examHistory.unshift({
+        mode: result.mode,
+        label: result.label || result.mode,
+        score: Number(result.score || 0),
+        total: Number(result.total || 0),
+        pct: Number(result.pct || 0),
+        elapsedMs: Number(result.elapsedMs || 0),
+        timedOut: Boolean(result.timedOut),
+        createdAt: Date.now()
+      });
+      t.examHistory = t.examHistory.slice(0, 30);
+      saveState(state);
+    },
+
+    getExamHistory(topicId) {
+      const t = this.getTopicProgress(topicId);
+      return Array.isArray(t.examHistory) ? t.examHistory : [];
     },
 
     toggleSectionRead(topicId, sectionId) {

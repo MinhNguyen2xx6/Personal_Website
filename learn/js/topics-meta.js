@@ -102,9 +102,9 @@ window.DEVOPS_TOPICS = [
     category: 'Distributed & Cloud',
     stage: 4,
     accent: 'green',
-    tags: ['NT533', 'Week 1–2', 'Cloud 01–14', 'Tra cứu 81 khái niệm', 'Hadoop/HBase'],
-    description: 'Trọng tâm thi Hệ tính toán phân bố & Cloud Computing (NT533 — Đề đóng, Trắc nghiệm + Tự luận): Week 1–2 (Laws, Cluster), Cloud 01–14 (Ảo hóa, OpenStack/Azure/FaaS, Hadoop/HBase, K8s/Microservices/Controllers), Bảng tra cứu 81 khái niệm, 200 câu TN và mục Tham khảo thêm (15–18).',
-    questionCount: 200,
+    tags: ['NT533', 'Week 1–2', 'Cloud 01–14', '90 Khái niệm', '350 Câu · Đề 30p/40p'],
+    description: 'Trọng tâm thi Hệ tính toán phân bố & Cloud Computing (NT533 — Đề đóng): Week 1–2 (Laws, Cluster), Cloud 01–14 (Ảo hóa, OpenStack/Azure/FaaS, Docker Swarm vs K8s, Hadoop/HBase), Bảng tra cứu 90 khái niệm, 350 câu TN (gồm 150 câu chuẩn đề thi thật có đếm ngược 30p/40p) và Tự luận mẫu.',
+    questionCount: 350,
     theoryCount: 15
   },
   {

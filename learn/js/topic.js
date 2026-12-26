@@ -33,7 +33,7 @@
   let glossaryScope = 'all'; // 'all' | 'exam' | 'reference'
 
   // Quiz state
-  let quizMode = 'practice'; // 'practice' | 'exam20' | 'exam40' | 'exam65' | 'wrong' | 'bookmarked'
+  let quizMode = 'practice'; // 'practice' | 'exam20' | 'exam30' | 'exam40' | 'exam65' | 'wrong' | 'bookmarked'
   let filterDifficulty = 'all';
   let filterCategory = 'all';
   let isShuffled = false;
@@ -45,6 +45,9 @@
   let examAnswers = {}; // { [qId]: selectedIndex }
   let examSubmitted = false;
   let examStartTime = 0;
+  let examEndTime = 0;
+  let examDurationMs = 0; // > 0 means countdown mode (e.g. 30m or 40m)
+  let examTimedOut = false;
   let examTimerInterval = null;
   let examSize = 20;
 
@@ -166,7 +169,7 @@
   }
 
   function isExamMode() {
-    return quizMode === 'exam20' || quizMode === 'exam40' || quizMode === 'exam65';
+    return quizMode === 'exam20' || quizMode === 'exam30' || quizMode === 'exam40' || quizMode === 'exam65';
   }
 
   function updateTabLabels() {
@@ -1319,21 +1322,68 @@
     return `${m}:${s}`;
   }
 
-  function startExamMode(size = 20) {
+  function getExamRemainingMs() {
+    if (!examDurationMs) return 0;
+    const refTime = examSubmitted && examEndTime ? examEndTime : Date.now();
+    return Math.max(0, examDurationMs - (refTime - examStartTime));
+  }
+
+  function getExamTimerText() {
+    if (examDurationMs > 0) {
+      return formatElapsed(getExamRemainingMs());
+    }
+    const refTime = examSubmitted && examEndTime ? examEndTime : Date.now();
+    return formatElapsed(refTime - examStartTime);
+  }
+
+  function getExamTimerTagClass() {
+    if (!examDurationMs || examSubmitted) return 'blue';
+    const rem = getExamRemainingMs();
+    if (rem <= 60 * 1000) return 'red';
+    if (rem <= 5 * 60 * 1000) return 'amber';
+    return 'blue';
+  }
+
+  function startExamMode(size = 20, minutes = 0) {
     stopExamTimer();
     examSize = size;
-    quizMode = size === 65 ? 'exam65' : size === 40 ? 'exam40' : 'exam20';
+    examDurationMs = minutes > 0 ? minutes * 60 * 1000 : 0;
+    examTimedOut = false;
+    quizMode = size === 65 ? 'exam65' : size === 40 ? 'exam40' : size === 30 ? 'exam30' : 'exam20';
     examAnswers = {};
     examSubmitted = false;
     examStartTime = Date.now();
-    activeQuestions = shuffleArray(topicData.questions).slice(0, Math.min(size, topicData.questions.length));
+    examEndTime = 0;
+
+    // For real-exam countdown modes (30p/40p), prefer examStyle questions if available, and exclude reference-only questions
+    let pool = topicData.questions.slice();
+    if (quizMode === 'exam30' || quizMode === 'exam40') {
+      const examStylePool = pool.filter(q => q.examStyle === true);
+      if (examStylePool.length >= size) {
+        pool = examStylePool;
+      } else {
+        const nonRef = pool.filter(q => !String(q.category || '').toLowerCase().includes('tham khảo'));
+        if (nonRef.length >= size) pool = nonRef;
+      }
+    }
+
+    activeQuestions = shuffleArray(pool).slice(0, Math.min(size, pool.length));
     currentIndex = 0;
     navRangePage = 0;
 
     examTimerInterval = setInterval(() => {
+      if (examSubmitted) return;
       const timerEl = document.getElementById('exam-timer-display');
-      if (timerEl && !examSubmitted) {
-        timerEl.textContent = formatElapsed(Date.now() - examStartTime);
+      const timerTag = document.getElementById('exam-timer-tag');
+      if (timerEl) {
+        timerEl.textContent = getExamTimerText();
+      }
+      if (timerTag) {
+        timerTag.className = `notion-tag ${getExamTimerTagClass()}`;
+      }
+      if (examDurationMs > 0 && getExamRemainingMs() <= 0) {
+        examTimedOut = true;
+        submitExam();
       }
     }, 1000);
 
@@ -1396,14 +1446,37 @@
   function submitExam() {
     if (examSubmitted) return;
     examSubmitted = true;
+    examEndTime = Date.now();
     stopExamTimer();
 
+    let correctCount = 0;
     for (const q of activeQuestions) {
       const sel = examAnswers[String(q.id)];
       if (typeof sel === 'number') {
-        window.LearnStorage.recordAnswer(topicData.id, q.id, sel, sel === q.answer);
+        const ok = sel === q.answer;
+        if (ok) correctCount++;
+        window.LearnStorage.recordAnswer(topicData.id, q.id, sel, ok);
       }
     }
+
+    const total = activeQuestions.length;
+    const pct = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+    if (window.LearnStorage && window.LearnStorage.recordExamResult) {
+      const modeLabel =
+        quizMode === 'exam30' ? 'Đề chuẩn 30 câu (30p)' :
+        quizMode === 'exam40' ? 'Đề chuẩn 40 câu (40p)' :
+        quizMode === 'exam65' ? 'SAA-C03 (65 câu)' : 'Thi thử 20 câu';
+      window.LearnStorage.recordExamResult(topicData.id, {
+        mode: quizMode,
+        label: modeLabel,
+        score: correctCount,
+        total,
+        pct,
+        elapsedMs: examEndTime - examStartTime,
+        timedOut: examTimedOut
+      });
+    }
+
     updateHeaderStats();
     renderQuiz();
   }
@@ -1419,36 +1492,59 @@
     const stats = window.LearnStorage.getTopicStats(topicData.id, topicData.questions.length);
 
     const categories = Array.from(new Set(topicData.questions.map(q => q.category))).sort();
-    const has65Exam = topicData.questions.length >= 300;
+    const has65Exam = topicData.id === 'aws' && topicData.questions.length >= 65;
+    const examHistory = window.LearnStorage.getExamHistory ? window.LearnStorage.getExamHistory(topicData.id) : [];
 
     let examBannerHtml = '';
     if (isExamMode() && examSubmitted) {
       const total = activeQuestions.length;
       const correctCount = activeQuestions.filter(q => examAnswers[String(q.id)] === q.answer).length;
       const pct = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+      const spentMs = (examEndTime || Date.now()) - examStartTime;
+      const examScoreOn6 = ((correctCount / Math.max(1, total)) * 6).toFixed(2);
       const verdict = isEn
-        ? (pct >= 80 ? 'Excellent! Ready for AWS SAA-C03 exam level.' : pct >= 72 ? 'Passing range (~720/1000)! Review missed questions to lock it in.' : 'Review the explanations and service matrix, then try again!')
-        : (pct >= 80 ? 'Xuất sắc! Bạn đã nắm rất vững chủ đề này.' : pct >= 72 ? 'Đạt ngưỡng đậu SAA-C03 (~72%)! Hãy xem lại các câu sai để lấp lỗ hổng.' : 'Cần ôn thêm lí thuyết, ma trận dịch vụ và luyện lại bộ câu hỏi nhé!');
+        ? (pct >= 80 ? 'Excellent! Ready for exam level.' : pct >= 72 ? 'Passing range! Review missed questions to lock it in.' : 'Review the explanations and theory, then try again!')
+        : (pct >= 80 ? 'Xuất sắc! Bạn đã sẵn sàng bước vào phòng thi.' : pct >= 65 ? 'Khá tốt! Hãy xem lại kỹ các câu sai bên dưới để đạt điểm tối đa.' : 'Cần ôn thêm lí thuyết, bảng tra cứu khái niệm và làm lại đề nhé!');
       examBannerHtml = `
         <div class="exam-summary-card">
-          <div class="notion-tag ${pct >= 80 ? 'green' : pct >= 72 ? 'amber' : 'red'}">${isEn ? `Mock Exam Result (${total} Qs)` : `Kết quả Thi thử (${total} câu)`}</div>
+          <div style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+            <span class="notion-tag ${pct >= 80 ? 'green' : pct >= 65 ? 'amber' : 'red'}">${isEn ? `Mock Exam Result (${total} Qs)` : `Kết quả Thi thử (${total} câu)`}</span>
+            ${examTimedOut ? `<span class="notion-tag red">⏰ Hết giờ — tự động nộp bài</span>` : ''}
+            ${examDurationMs > 0 ? `<span class="notion-tag blue">Quy đổi phần TN (6đ): ${examScoreOn6} / 6.00đ</span>` : ''}
+          </div>
           <div class="exam-score-big">${correctCount} / ${total} (${pct}%)</div>
-          <p style="color:var(--text-secondary);margin-bottom:14px;">${verdict} · ${isEn ? 'Time' : 'Thời gian'}: ${formatElapsed(Date.now() - examStartTime)}</p>
+          <p style="color:var(--text-secondary);margin-bottom:14px;">${verdict} · ${isEn ? 'Time spent' : 'Thời gian làm'}: ${formatElapsed(spentMs)}${examDurationMs > 0 ? ` / ${formatElapsed(examDurationMs)}` : ''}</p>
           <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
-            <button class="pill-btn primary" type="button" id="retake-exam-btn">🎯 ${isEn ? `New Mock Exam (${examSize} Qs)` : `Làm đề thi mới (${examSize} câu)`}</button>
+            <button class="pill-btn primary" type="button" id="retake-exam-btn">🎯 ${isEn ? `New Mock Exam (${examSize} Qs)` : `Làm đề mới (${examSize} câu${examDurationMs > 0 ? ` · ${Math.round(examDurationMs / 60000)}p` : ''})`}</button>
             <button class="pill-btn" type="button" id="back-practice-btn">📚 ${isEn ? `Back to Practice (${topicData.questions.length})` : `Về chế độ ôn tập ${topicData.questions.length} câu`}</button>
           </div>
         </div>
       `;
     }
 
+    const recentHistoryHtml = examHistory.length && !isExamMode()
+      ? `
+        <div class="quiz-toolbar-row" style="padding-top:6px;border-top:1px dashed var(--border);">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:0.78rem;color:var(--text-secondary);">
+            <span style="font-weight:600;color:var(--text-muted);">🏅 Lịch sử thi gần nhất:</span>
+            ${examHistory.slice(0, 4).map(h => `
+              <span class="notion-tag ${h.pct >= 80 ? 'green' : h.pct >= 65 ? 'amber' : 'red'}" title="Thời gian làm: ${formatElapsed(h.elapsedMs || 0)}">
+                ${escapeHtml(h.label)}: <strong>${h.score}/${h.total}</strong> (${h.pct}%)
+              </span>
+            `).join('')}
+          </div>
+        </div>
+      `
+      : '';
+
     const toolbarHtml = `
       <div class="quiz-toolbar">
         <div class="quiz-toolbar-row">
           <div class="quiz-mode-group">
             <button class="flow-pill ${quizMode === 'practice' ? 'active' : ''}" type="button" data-quiz-mode="practice">📚 ${isEn ? 'Practice' : 'Ôn tập'} (${topicData.questions.length})</button>
-            <button class="flow-pill ${quizMode === 'exam20' ? 'active' : ''}" type="button" data-quiz-mode="exam20">🎯 ${isEn ? 'Mock 20' : 'Thi thử (20 câu)'}</button>
-            <button class="flow-pill ${quizMode === 'exam40' ? 'active' : ''}" type="button" data-quiz-mode="exam40">📝 ${isEn ? 'Mock 40' : 'Thi tổng hợp (40 câu)'}</button>
+            <button class="flow-pill ${quizMode === 'exam30' ? 'active' : ''}" type="button" data-quiz-mode="exam30">⏱️ ${isEn ? 'Timed 30 (30m)' : 'Đề chuẩn 30 câu (30p)'}</button>
+            <button class="flow-pill ${quizMode === 'exam40' ? 'active' : ''}" type="button" data-quiz-mode="exam40">⏱️ ${isEn ? 'Timed 40 (40m)' : 'Đề chuẩn 40 câu (40p)'}</button>
+            <button class="flow-pill ${quizMode === 'exam20' ? 'active' : ''}" type="button" data-quiz-mode="exam20">🎯 ${isEn ? 'Quick 20' : 'Thi nhanh (20 câu)'}</button>
             ${has65Exam ? `<button class="flow-pill ${quizMode === 'exam65' ? 'active' : ''}" type="button" data-quiz-mode="exam65">🏆 ${isEn ? 'SAA-C03 Full (65)' : 'Đề chuẩn SAA-C03 (65 câu)'}</button>` : ''}
             <button class="flow-pill ${quizMode === 'wrong' ? 'active' : ''}" type="button" data-quiz-mode="wrong">❌ ${isEn ? 'Wrong' : 'Câu sai'} (${stats.wrong})</button>
             <button class="flow-pill ${quizMode === 'bookmarked' ? 'active' : ''}" type="button" data-quiz-mode="bookmarked">🔖 ${isEn ? 'Bookmarked' : 'Đánh dấu'} (${stats.bookmarkCount})</button>
@@ -1456,7 +1552,10 @@
 
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             ${isExamMode() ? `
-              <span class="notion-tag blue"><i class="fa-regular fa-clock"></i> <span id="exam-timer-display">${formatElapsed(Date.now() - examStartTime)}</span></span>
+              <span class="notion-tag ${getExamTimerTagClass()}" id="exam-timer-tag" title="${examDurationMs > 0 ? 'Đếm ngược thời gian làm bài' : 'Thời gian đã trôi qua'}">
+                <i class="fa-regular fa-clock"></i>
+                ${examDurationMs > 0 ? 'Còn lại: ' : ''}<span id="exam-timer-display">${getExamTimerText()}</span>
+              </span>
               ${!examSubmitted ? `<button class="pill-btn primary" type="button" id="submit-exam-btn">${isEn ? 'Submit' : 'Nộp bài'} (${Object.keys(examAnswers).length}/${activeQuestions.length})</button>` : ''}
             ` : `
               <button class="pill-btn ${isShuffled ? 'primary' : ''}" type="button" id="toggle-shuffle-btn" title="${isEn ? 'Shuffle questions' : 'Xáo trộn thứ tự câu hỏi'}">
@@ -1488,6 +1587,7 @@
               ${isEn ? 'Shortcuts:' : 'Phím tắt:'} <span class="kbd-hint">A-D</span> ${isEn ? 'select' : 'chọn'} · <span class="kbd-hint">←</span> <span class="kbd-hint">→</span> ${isEn ? 'navigate' : 'chuyển câu'}
             </div>
           </div>
+          ${recentHistoryHtml}
         ` : ''}
       </div>
     `;
@@ -1656,11 +1756,13 @@
       btn.addEventListener('click', () => {
         const mode = btn.getAttribute('data-quiz-mode');
         if (mode === 'exam20') {
-          startExamMode(20);
+          startExamMode(20, 0);
+        } else if (mode === 'exam30') {
+          startExamMode(30, 30);
         } else if (mode === 'exam40') {
-          startExamMode(40);
+          startExamMode(40, 40);
         } else if (mode === 'exam65') {
-          startExamMode(65);
+          startExamMode(65, 130);
         } else {
           quizMode = mode;
           rebuildQuizList(false);
@@ -1726,7 +1828,7 @@
     if (submitExamBtn) submitExamBtn.addEventListener('click', submitExam);
 
     const retakeBtn = document.getElementById('retake-exam-btn');
-    if (retakeBtn) retakeBtn.addEventListener('click', () => startExamMode(examSize));
+    if (retakeBtn) retakeBtn.addEventListener('click', () => startExamMode(examSize, Math.round(examDurationMs / 60000)));
 
     const backPracticeBtn = document.getElementById('back-practice-btn');
     if (backPracticeBtn) {
@@ -1882,7 +1984,7 @@
 
     try {
       const base = getBaseUrl();
-      const res = await fetch(`${base}/learn/data/${encodeURIComponent(id)}.json?v=20261225`);
+      const res = await fetch(`${base}/learn/data/${encodeURIComponent(id)}.json?v=20261226`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       topicData = await res.json();
 
@@ -1909,6 +2011,21 @@
           ? 'services'
           : (hash === '#glossary' && hasGlossary ? 'glossary' : 'theory'));
       switchTab(initialTab);
+
+      if (window.LearnAuth) {
+        window.LearnAuth.onAuthChange(() => {
+          if (!topicData) return;
+          updateHeaderStats();
+          if (!isExamMode()) {
+            rebuildQuizList(true);
+          }
+          if (activeTab === 'theory') renderTheory();
+          else if (activeTab === 'services') renderServicesMatrix();
+          else if (activeTab === 'glossary') renderGlossary();
+          else if (!isExamMode()) renderQuiz();
+        });
+        window.LearnAuth.init();
+      }
     } catch (err) {
       console.error('Failed to load topic data:', err);
       if (statusEl) {

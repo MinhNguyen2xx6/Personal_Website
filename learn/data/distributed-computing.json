@@ -4,7 +4,7 @@
   "shortTitle": "Hệ tính toán phân bố",
   "icon": "🌐",
   "category": "Distributed & Cloud",
-  "description": "Trọng tâm ôn thi Hệ tính toán phân bố & Cloud Computing (NT533 — Đề đóng, Trắc nghiệm + Tự luận): Week 1–2 (Client-Server, Moore/Von Neumann/Amdahl/Gustafson, SMP/AMP, Cluster HA/HPC/HTC, DRBD, PVM/MPI, Gearman), Week 3–11 Cloud Computing Chương 01–14 (Elasticity, Datacenter Pods/Leaf-Spine, VM/Container, VXLAN/NAT/SDN, SAN/NAS/Object, Case Study Eucalyptus/OpenStack/Windows Azure/eyeOS, Automation/K8s, Hadoop HDFS/MapReduce/HBase, Microservices/Controllers, Serverless/OpenFaaS/OpenWhisk), Bảng tra cứu 75 khái niệm cốt lõi, 200 câu trắc nghiệm và mục Tham khảo thêm (Slide 15–18).",
+  "description": "Trọng tâm ôn thi Hệ tính toán phân bố & Cloud Computing (NT533 — Đề đóng, Trắc nghiệm + Tự luận): Week 1–2 (Client-Server, Moore/Von Neumann/Amdahl/Gustafson, SMP/AMP, Message-Passing, Cluster HA/HPC/HTC, DRBD, PVM/MPI, Gearman), Week 3–11 Cloud Computing Chương 01–14 (Elasticity, Datacenter Pods/Leaf-Spine, VM/Container, VXLAN/NAT/SDN, SAN/NAS/Object, Eucalyptus/OpenStack/Windows Azure/eyeOS, Docker Swarm vs Kubernetes, Hadoop HDFS/MapReduce/HBase, Microservices/Controllers, Serverless/OpenFaaS/OpenWhisk), Bảng tra cứu 90 khái niệm, 350 câu trắc nghiệm (gồm 150 câu chuẩn đề thi thật có đếm ngược 30p/40p), tự luận mẫu và mục Tham khảo thêm (Slide 15–18).",
   "references": [
     {
       "label": "Ôn tập Hệ tính toán phân bố — thu4n.dev",
@@ -232,7 +232,9 @@
         "**5 Thế hệ Hệ thống Máy tính (Slideset 01)**: Đến 1940 (máy tính cơ-điện); 1940–1955 (ống chân không, rơ-le); 1955–1965 (Transistor, batch processing); 1965–1980 (Mạch tích hợp IC, time sharing); 1980–2000 (VLSI, Vi xử lý, PC/Workstation); **Thế hệ 5 (2000–nay)**: *\"The network is the computer\"* — Cluster/Cloud/Grid/P2P, Multicore, Ảo hóa (VMware/Xen/KVM/Docker), Mã nguồn mở (Linux/BSD).",
         "**Tần số & Chu kỳ DRAM minh họa Von Neumann Bottleneck**: Công thức `f = 1 / T`. Với **DDR-400 SDRAM**, thời gian truy cập `T = 5 ns` → tương đương tần số chỉ **`200 MHz`** (`1 / (5×10^-9)`); **DDR3-2400** có `T = 0.833 ns` → **`1200 MHz`** — vẫn chậm hơn nhiều so với tốc độ xử lý CPU đa nhân.",
         "**Thí nghiệm Monte Carlo tính π & POV-Ray (Slideset 01)**: Nội tiếp hình tròn bán kính `r` trong hình vuông cạnh `2r` → tỷ lệ số điểm rơi trong hình tròn `AC / AS = π / 4`. Khi dựng hình song song bằng `task-distributor + POV-Ray`: với ảnh nhỏ (`200×150`), phần tuần tự chi phối thể hiện **Định luật Amdahl**; khi tăng độ phân giải lên `6400×4800`, hiệu năng mở rộng tuyến tính thể hiện **Định luật Gustafson**.",
-        "**Bậc độ lớn dữ liệu & Hai quan điểm đối lập**: Thứ tự chuẩn `KB → MB → GB → TB → PB → EB → ZB`. Nhớ 2 câu trích dẫn kinh điển: **Seymour Cray** (*\"Bạn chọn 2 con bò khỏe hay 1024 con gà để cày ruộng?\"* — ủng hộ siêu máy tính ít CPU cực mạnh) đối lập với **W. Gropp, E. Lusk & A. Skjellum (Using MPI, 1996)** (*\"Để kéo xe lớn hơn, thêm nhiều bò dễ hơn là nuôi một con bò khổng lồ\"* — triết lý Cluster/Distributed Computing)."
+        "**Bậc độ lớn dữ liệu & Hai quan điểm đối lập**: Thứ tự chuẩn `KB → MB → GB → TB → PB → EB → ZB`. Nhớ 2 câu trích dẫn kinh điển: **Seymour Cray** (*\"Bạn chọn 2 con bò khỏe hay 1024 con gà để cày ruộng?\"* — ủng hộ siêu máy tính ít CPU cực mạnh) đối lập với **W. Gropp, E. Lusk & A. Skjellum (Using MPI, 1996)** (*\"Để kéo xe lớn hơn, thêm nhiều bò dễ hơn là nuôi một con bò khổng lồ\"* — triết lý Cluster/Distributed Computing).",
+        "**Bài toán KHÔNG phù hợp tính toán song song & Lợi ích Hệ tính toán phân bố (Câu tủ đề thi!)**: Những bài toán mang tính **tuần tự chặt** (kết quả bước sau phụ thuộc trực tiếp vào bước trước, không thể chia tách dữ liệu độc lập, tỷ lệ `1 - P` lớn) **không phù hợp** với tính toán song song. Ngược lại, với bài toán phân tách được, **Hệ tính toán phân bố** mang lại 4 lợi ích lớn: (1) **Mở rộng quy mô (Scalability)** vượt giới hạn đơn máy; (2) **Độ sẵn sàng & chịu lỗi cao (HA / Fault Tolerance)** nhờ dự phòng nhiều nút; (3) **Hiệu quả chi phí** nhờ tận dụng phần cứng thương phẩm (*commodity hardware*) thay vì siêu máy tính; (4) **Chia sẻ tài nguyên & dữ liệu phân tán** linh hoạt.",
+        "**Ưu điểm của Message-Passing (Distributed Memory) so với Shared Memory (Câu tủ đề thi!)**: Không cần phần cứng đồng bộ bộ nhớ chung đắt tiền, **tránh được tranh chấp bus bộ nhớ (Von Neumann contention) và chi phí Cache Coherence**, nhờ đó **dễ dàng mở rộng lên hàng trăm/hàng nghìn nút độc lập** bằng phần cứng phổ thông; đổi lại chi phí lập trình giao tiếp qua mạng cao hơn và độ trễ mạng lớn hơn bus RAM."
       ],
       "table": {
         "headers": [
@@ -821,7 +823,9 @@
         "**Vai trò của Combiner**: Chạy ngay tại nút thực thi Map sau khi sắp xếp khóa cục bộ để **tổng hợp sớm (local aggregation)**, giảm mạnh lượng dữ liệu phải truyền qua mạng trong pha Shuffle. Trong bài toán **WordCount**, Combiner có logic giống hệt Reducer (cộng dồn giá trị cùng từ).",
         "**Hạn chế của Data Parallelism & MapReduce**: Không phải dữ liệu nào cũng chia cắt được; chia mảnh quá nhỏ gây lãng phí thời gian cho I/O; thời gian toàn Job bị quyết định bởi nút chạy chậm nhất (*straggler* / lệch tải); chi phí split/merge/truyền mạng lớn nên **chạy tập dữ liệu nhỏ bằng MapReduce sẽ chậm hơn máy đơn**.",
         "**Công thức toán học của MapReduce & 2 Ví dụ trong Slide 11**: Bước **Split**: ánh xạ từng mục dữ liệu `d → Mi` (Map instance); Bước **Map**: biến đổi dữ liệu thành danh sách `L` các cặp `(Kj, Vj)`; Bước **Shuffle**: ánh xạ mỗi khóa `Kj → Rk` (Reduce instance), hợp nhất & sắp xếp danh sách giá trị của từng khóa trước khi truyền iterator vào **Reduce**. **Ví dụ 1 (Book Word Count)**: `(offset, line)` → Map → `(word, count)` → Reduce → `(word, list of counts)`. **Ví dụ 2 (Animal Image Indexing)**: `(byte offset, figure)` → Map → `(animal, figure file)` → Reduce → `(animal, list of files)`.",
-        "**Tương quan Block Size & Đọc tuần tự giữa HDFS và MapReduce (Slide 11)**: Một HDFS Block (`64/128 MB`) đủ lớn để chứa rất nhiều bản ghi/ảnh — dù bản ghi có thể không khớp khít ranh giới block (gây lãng phí rất nhỏ ở cuối block), thiết kế này tối ưu hóa cực mạnh cho thao tác **đọc tuần tự (sequential read)** của MapReduce."
+        "**Tương quan Block Size & Đọc tuần tự giữa HDFS và MapReduce (Slide 11)**: Một HDFS Block (`64/128 MB`) đủ lớn để chứa rất nhiều bản ghi/ảnh — dù bản ghi có thể không khớp khít ranh giới block (gây lãng phí rất nhỏ ở cuối block), thiết kế này tối ưu hóa cực mạnh cho thao tác **đọc tuần tự (sequential read)** của MapReduce.",
+        "**Output của Mapper lưu ở đâu? (Cực kỳ hay ra thi!)**: Dữ liệu trung gian do **Mapper** sinh ra được lưu trên **đĩa cục bộ (Local Disk)** của chính nút chạy Mapper — **KHÔNG lưu trên HDFS** (vì chỉ là dữ liệu tạm, nếu ghi lên HDFS sẽ lãng phí chi phí nhân bản 3 bản sao; nếu nút Mapper chết thì JobTracker chỉ cần chạy lại Map task đó trên nút khác). Sau khi job hoàn tất, dữ liệu trung gian này bị xóa; **CHỈ Output cuối cùng của Reducer mới được ghi bền vững xuống HDFS**.",
+        "**Xử lý khi một Task MapReduce thất bại (Fault Tolerance — Câu tủ đề thi!)**: Khi một Map task hoặc Reduce task gặp lỗi (exception, crash) hoặc TaskTracker ngừng gửi Heartbeat quá thời gian chờ, **JobTracker (Master) tự động phát hiện và lập lịch chạy lại (re-execute)** task đó trên một nút khỏe mạnh khác (chỉ khi vượt quá số lần thử lại tối đa mặc định mới đánh dấu cả Job thất bại). Ngoài ra, cơ chế **Speculative Execution** có thể chạy song song một bản sao dự phòng cho các task chạy chậm bất thường (*stragglers*)."
       ],
       "table": {
         "headers": [
@@ -933,12 +937,13 @@
     },
     {
       "id": "automation-orchestration",
-      "title": "12. [Cloud 09–10] Tự động hóa (Automation) & Điều phối Dịch vụ (Orchestration / Kubernetes)",
-      "summary": "Toàn bộ nội dung Slide 09 (Automation Contexts, 7 bước triển khai VM, Lights-out Datacenter, 5 cấp độ tự động hóa, Imperative vs Declarative, Push vs Pull) và Slide 10 (Vòng đời Orchestration, 4 thuộc tính Ephemeral Blocks, 7 chức năng Orchestrator, Kiến trúc Kubernetes Pods, Init Containers & Control Plane).",
+      "title": "12. [Cloud 09–10 & Lab] Automation, Docker Swarm & Kubernetes Orchestration",
+      "summary": "Toàn bộ Slide 09 (Automation 5 cấp độ, Imperative/Declarative, Push/Pull), Slide 10 (Orchestration, Kubernetes Pods, Init Containers, Control Plane) VÀ trọng tâm Lab/Tự luận: Kiến trúc & Quy trình quản lý Cluster trong Docker Swarm (Raft, Spread/Binpack, Routing Mesh) cùng Bảng so sánh Docker Swarm vs Kubernetes về kiến trúc và hiệu suất.",
       "content": [
         "**Tự động hóa (Automation — Slide 09)** hiện diện ở mọi nhóm đối tượng: người dùng cuối (SaaS tự động hoàn toàn backend web/email: SMTP/IMAP/POP, chống spam/phishing, tìm kiếm), doanh nghiệp (triển khai/cập nhật phần mềm, cấu hình server, framework tự động tính toán như Hadoop/Spark/Kubernetes), và **nhà cung cấp Cloud** ở quy mô cực lớn (hàng nghìn thiết bị mạng, hàng trăm nghìn máy chủ, hàng triệu dịch vụ thay đổi liên tục theo yêu cầu tức thì của khách hàng). Chỉ riêng tác vụ triển khai **1 máy ảo (VM Deployment)** đã gồm chuỗi 7+ bước phức tạp: *chọn server → cấu hình hypervisor → cấu hình mạng ảo khách thuê → chọn storage server → gắn virtual disk & nạp image Guest OS → cấp IP → tạo thông tin đăng nhập* — do đó phải phần mềm hóa tối đa (Virtualization + SDN) để tiến tới **\"Lights-out datacenter\"**.",
         "**Điều phối (Orchestration — Slide 10)** là mức tự động hóa **toàn bộ vòng đời dịch vụ (full automation of a service)**: *Deployment → Configuration → Updates → Failure Restoration → Autoscaling*. Nền tảng Orchestration lắp ráp các **khối xây dựng tạm thời (Ephemeral Building Blocks)** — gồm *Map/Reduce* (điều phối bởi **Hadoop & YARN**), *Containers* (**Kubernetes**), và *Virtual Machines* (**OpenStack**). Nhờ 4 thuộc tính của khối tạm thời (**Ephemeral** → deploy/update nhanh; **Replicable** → autoscaling; **Replaceable** → tự phục hồi lỗi; **Composable** → ghép thành dịch vụ phức tạp), Orchestrator giải quyết trọn vẹn 7 bài toán vận hành cốt lõi.",
-        "**Kubernetes (K8s)** là hệ thống điều phối container chuẩn mực nhất hiện nay. Điểm đặc biệt cần ghi nhớ là **Kubernetes quản lý `Pod` chứ không quản lý từng container rời rạc**: một Pod là đơn vị nhỏ nhất có thể lập lịch/quản lý, gồm 1 hoặc một nhóm nhỏ container gắn kết chặt chẽ, luôn được triển khai trên **cùng một máy chủ vật lý**, giao tiếp qua mạng cục bộ host và có thể dùng chung volume lưu trữ (VD trong slide 10: **PEERING pod** gồm OpenVPN + BIRD v4 + BIRD v6 tạo router ảo; **Web pod** gồm Web server + container phụ cập nhật nội dung chung ổ đĩa)."
+        "**Kubernetes (K8s)** là hệ thống điều phối container chuẩn mực nhất hiện nay. Điểm đặc biệt cần ghi nhớ là **Kubernetes quản lý `Pod` chứ không quản lý từng container rời rạc**: một Pod là đơn vị nhỏ nhất có thể lập lịch/quản lý, gồm 1 hoặc một nhóm nhỏ container gắn kết chặt chẽ, luôn được triển khai trên **cùng một máy chủ vật lý**, giao tiếp qua mạng cục bộ host và có thể dùng chung volume lưu trữ (VD trong slide 10: **PEERING pod** gồm OpenVPN + BIRD v4 + BIRD v6 tạo router ảo; **Web pod** gồm Web server + container phụ cập nhật nội dung chung ổ đĩa).",
+        "Bên cạnh Kubernetes, **Docker Swarm** (tích hợp sẵn trong Docker Engine — trọng tâm bài Lab và câu Tự luận đề thi NT533) là công cụ điều phối container gọn nhẹ theo kiến trúc **Manager – Worker**: các **Manager Nodes** sử dụng thuật toán đồng thuận **Raft** (khuyến nghị số lẻ `2N+1` nút như 3 hoặc 5 Manager để chịu lỗi tối đa `N` nút và chống Split-Brain) để duy trì trạng thái cụm nhất quán, nhận yêu cầu quản trị, lập lịch (**Scheduling**) và điều phối; còn các **Worker Nodes** thực thi các **Task** (container thực tế) và báo cáo trạng thái về Manager."
       ],
       "keyPoints": [
         "**5 Nhóm tác vụ tự động hóa trong Datacenter (Slide 09)**: (1) Quản lý tài nguyên ảo (VM, đĩa, mạng, container, autoscale); (2) Giám sát & kế toán (billing, phát hiện hotspot, dự báo mở rộng); (3) **Tối ưu hóa vị trí đặt (Optimization)** (cân bằng tải, tắt server ít tải tiết kiệm điện, **cục bộ hóa lưu lượng mạng** gom VM vào cùng Rack/Pod); (4) An toàn & phục hồi (backup định kỳ, replication, định tuyến vòng tránh thiết bị hỏng, phát hiện bất thường); (5) Cập nhật phần mềm & thực thi chính sách bảo mật (vá lỗ hổng, ACL/firewall, quản lý secrets/chứng chỉ/VPN).",
@@ -946,39 +951,46 @@
         "**Ngôn ngữ cấu hình độc lập hãng, Imperative vs Declarative & Push vs Pull (Slide 09)**: Do mỗi hãng thiết bị mạng/Linux/Web server có cú pháp riêng, công cụ tự động hóa dùng **ngôn ngữ đặc tả độc lập hãng (vendor-independent)** rồi dịch sang định dạng từng hãng. **Imperative** nêu hành động (*\"Tạo user X\"* — dễ vướng corner case nếu user đã có hoặc không có card mạng); **Declarative** nêu trạng thái mong muốn (*\"User X phải tồn tại\"*). **Push**: trung tâm cấu hình đẩy xuống mọi máy (trung tâm phải biết danh sách máy); **Pull**: mỗi máy chạy **agent** chủ động hỏi trung tâm để kéo cấu hình về.",
         "**7 Chức năng cốt lõi của Orchestrator (Slide 10)**: (1) **Optimized placement** (tối ưu mật độ sử dụng server, đặt gần để lưu lượng mạng cục bộ, thỏa yêu cầu riêng của container); (2) **Resource utilization monitoring** (so sánh mức ước lượng của dev với mức dùng thực tế); (3) **Autoscaling** (thêm/bớt instance theo tải); (4) **Load balancing** (phân phối request từ user qua Load Balancer vào các instance khỏe); (5) **Failure recovery** (chuyển tải và thay thế instance hỏng cực nhanh để client không cảm nhận lỗi); (6) **Update rollouts & rollbacks** (nâng cấp cuốn chiếu `v1 → v2` **zero downtime**, dừng sớm nếu phát hiện bản mới lỗi); (7) **Naming & discovery** (định danh động cho hàng trăm instance liên tục sinh/hủy).",
         "**Kubernetes Pod, YAML/JSON Spec & Init Containers (Slide 10)**: Pod được khai báo qua Kubernetes API dạng **JSON hoặc YAML** (gồm tên, container image, biến môi trường, cổng mạng và **metadata** để tìm kiếm/nhắm mục tiêu quản lý). **Init Container** chạy hoàn tất *trước khi* các container ứng dụng trong Pod khởi chạy để thiết lập hoặc kiểm tra môi trường (VD: Init container của PEERING pod cấu hình mạng trước khi khởi động OpenVPN & BIRD).",
-        "**Kiến trúc Kubernetes: Control Plane vs Worker Nodes (Slide 10)**: Cụm chia 2 lớp phần mềm (Orchestration cho operator/dev và Application cho end-user). **Control Plane** gồm 4 thành phần: **API Server** (cổng tiếp nhận yêu cầu), **Scheduler** (chọn node đặt Pod tối ưu), **Controller Manager** (chạy các vòng lặp điều khiển), **Cluster State Store (`etcd`)** (lưu trạng thái toàn cụm). Mỗi **K8s Worker Node** gồm 3 thành phần: **Kubelet** (agent giao tiếp Control Plane quản lý Pod trên node), **Container Runtime** (`containerd`), và **Service Proxy (`kube-proxy`)**."
+        "**Kiến trúc Kubernetes: Control Plane vs Worker Nodes (Slide 10)**: Cụm chia 2 lớp phần mềm (Orchestration cho operator/dev và Application cho end-user). **Control Plane** gồm 4 thành phần: **API Server** (cổng tiếp nhận yêu cầu), **Scheduler** (chọn node đặt Pod tối ưu), **Controller Manager** (chạy các vòng lặp điều khiển), **Cluster State Store (`etcd`)** (lưu trạng thái toàn cụm). Mỗi **K8s Worker Node** gồm 3 thành phần: **Kubelet** (agent giao tiếp Control Plane quản lý Pod trên node), **Container Runtime** (`containerd`), và **Service Proxy (`kube-proxy`)**.",
+        "**Quy trình quản lý Cluster trong Docker Swarm (6 bước chuẩn tự luận!)**: **(1) Khởi tạo cụm**: chạy `docker swarm init` trên Manager đầu tiên để tạo cụm, sinh chứng chỉ TLS tự động và cấp join-token; **(2) Gia nhập nút**: các Manager phụ và Worker dùng `docker swarm join --token <TOKEN> <MANAGER-IP>:2377` để kết nối vào cụm; **(3) Đồng bộ trạng thái bằng Raft**: bầu Leader trong nhóm Manager, nhân bản log trạng thái cụm; **(4) Triển khai & Lập lịch Service**: người dùng khai báo `docker service create --replicas N ...` → **Orchestrator** tách Service thành các **Task** và **Scheduler** phân bổ Task xuống các Worker theo chiến lược **Spread** (mặc định — rải đều lên nút ít container/tài nguyên rảnh nhất), **Binpack** (dồn chặt tối ưu mật độ) hoặc **Random**; **(5) Cân bằng tải nội bộ (Ingress Routing Mesh)**: phân phối lưu lượng tới cổng đã publish theo **Round-Robin (IPVS)** đến các replica khỏe bất kể request đi vào node nào; **(6) Giám sát, Self-healing & Rolling Update**: vòng lặp đối chiếu liên tục phát hiện Task/Node lỗi để tạo lại replica trên node khác và hỗ trợ cập nhật cuốn chiếu / rollback không downtime.",
+        "**So sánh Docker Swarm vs Kubernetes về Kiến trúc & Hiệu suất (Trọng tâm tự luận!)**: **Về Kiến trúc**: Docker Swarm tích hợp sẵn trong Docker Engine, cấu hình cực đơn giản (đơn vị `Service/Task`, Raft tích hợp sẵn, mạng overlay & routing mesh có sẵn); Kubernetes tách biệt rõ Control Plane (`API Server, etcd, Scheduler, Controller Manager`) và Worker (`Kubelet, kube-proxy, containerd`), đơn vị quản lý là **`Pod`**, kiến trúc mô-đun cực linh hoạt (CNI, CSI, CRD, Operator) nhưng cài đặt phức tạp hơn nhiều. **Về Hiệu suất & Mở rộng**: Docker Swarm tiêu thụ **rất ít RAM/CPU**, khởi động nhanh và độ trễ lập lịch thấp cho cụm nhỏ/vừa (vài chục đến vài trăm node); Kubernetes tốn overhead Control Plane ban đầu lớn hơn nhưng **vượt trội hoàn toàn ở quy mô lớn (hàng nghìn node)** nhờ auto-scaling mạnh mẽ (**HPA/VPA/Cluster Autoscaler**), self-healing tinh vi, kiểm soát mạng/tài nguyên sâu và hệ sinh thái production rộng lớn."
       ],
       "table": {
         "headers": [
-          "Thành phần / Khái niệm",
-          "Phân loại",
-          "Vai trò & Ghi nhớ trọng tâm (Slide 09–10)"
+          "Tiêu chí so sánh",
+          "Docker Swarm",
+          "Kubernetes (K8s)"
         ],
         "rows": [
           [
-            "**Imperative vs Declarative**",
-            "Automation Spec",
-            "Imperative = *hành động từng bước* (HOW); Declarative = *trạng thái đích* (WHAT)"
+            "**Kiến trúc tổng thể**",
+            "Tích hợp sẵn trong Docker Engine (**Manager + Worker**), đồng thuận **Raft** tích hợp sẵn, cài đặt 1 lệnh",
+            "Control Plane tách biệt (**API Server, etcd, Scheduler, Controller Manager**) + Worker (**Kubelet, kube-proxy, Runtime**), mô-đun hóa cao"
           ],
           [
-            "**Push vs Pull**",
-            "Config Delivery",
-            "Push = trung tâm đẩy xuống (cần biết mọi máy); Pull = **agent** trên mỗi máy tự kéo về"
+            "**Đơn vị triển khai nhỏ nhất**",
+            "**Task** (1 Container thuộc 1 Service)",
+            "**Pod** (1 hoặc nhiều Container gắn chặt dùng chung mạng cục bộ & volume)"
           ],
           [
-            "**Pod & Init Container**",
-            "K8s Workload",
-            "**Pod** là đơn vị nhỏ nhất (cùng node, cùng mạng cục bộ); **Init Container** chạy trước app để setup/verify"
+            "**Lập lịch & Phân bổ tải**",
+            "Scheduling: **Spread** (mặc định), Binpack, Random; Load Balancing: **Ingress Routing Mesh (Round-Robin / IPVS)** tích hợp sẵn",
+            "**kube-scheduler** nâng cao (Affinity, Taints/Tolerations, Resource Requests/Limits); Service + Ingress Controller + Service Mesh"
           ],
           [
-            "**Control Plane (4 thành phần)**",
-            "K8s Master",
-            "**API Server**, **Scheduler**, **Controller Manager**, **Cluster State Store (`etcd`)**"
+            "**Hiệu suất & Overhead**",
+            "**Rất nhẹ** (ít RAM/CPU), khởi động & phản hồi nhanh, lý tưởng cho cụm nhỏ/vừa và môi trường hạn chế tài nguyên",
+            "Overhead Control Plane lớn hơn ở cụm nhỏ, nhưng **ổn định & mở rộng vượt trội** ở quy mô hàng nghìn node"
           ],
           [
-            "**Worker Node (3 thành phần)**",
-            "K8s Node",
-            "**Kubelet**, **Container Runtime**, **Service Proxy (`kube-proxy`)**"
+            "**Auto-scaling & Self-healing**",
+            "Scale thủ công (`docker service scale`) hoặc cần công cụ ngoài; self-healing cơ bản (tạo lại task lỗi)",
+            "**Auto-scaling mạnh mẽ tích hợp sẵn** (HPA, VPA, Cluster Autoscaler), Liveness/Readiness probes & Reconciliation loop tinh vi"
+          ],
+          [
+            "**Rolling Update & Hệ sinh thái**",
+            "Hỗ trợ Rolling Update/Rollback cơ bản, hệ sinh thái nhỏ gọn, dễ học",
+            "Rolling Update, Canary, Blue-Green, Helm, CRD/Operators — chuẩn công nghiệp Production"
           ]
         ]
       },
@@ -1052,8 +1064,8 @@
     },
     {
       "id": "exam-strategy-essay-design",
-      "title": "14. [Ôn thi NT533] Phạm vi thi (Week 1–2 & Cloud 01–14), Công thức & Mẫu Tự luận",
-      "summary": "Khớp 100% thông báo thi cuối kỳ (Week 1–2 + Week 3–11 Cloud Computing Chương 01–14; Trắc nghiệm + Tự luận; Không dùng tài liệu): bảng 6 công thức tính toán, phân loại đồ án/lab, khung 4 trụ cột tự luận kèm 2 bài mẫu thiết kế hoàn chỉnh.",
+      "title": "14. [Ôn thi NT533] Phạm vi thi, Công thức & Trọn bộ Tự luận Mẫu (Sát đề thật)",
+      "summary": "Bám sát 100% đề thi thật NT533 (Week 1–2 & Cloud 01–14, Trắc nghiệm + Tự luận, Đề đóng): 6 công thức tính toán, bộ dàn ý giải chuẩn cho cả 3 câu Tự luận đề mẫu (Đồ án · MapReduce + WordCount · Docker Swarm & So sánh Swarm vs K8s) cùng 2 mẫu thiết kế hệ thống 4 trụ cột.",
       "content": [
         "Theo tổng hợp thực tế môn **NT533 — Hệ tính toán phân bố (UIT)** từ `thu4n.dev`, bài thi cuối kỳ kéo dài **90 phút**, hình thức **đề đóng (không sử dụng tài liệu)** (lớp Chất lượng cao làm bài bằng tiếng Anh). Cấu trúc điểm chia làm hai phần rõ rệt: **(1) Trắc nghiệm: 30–40 câu (6 điểm)** bao phủ toàn bộ lý thuyết từ Intro, các định luật (Laws), Cluster/Grid, Cloud Computing (IaaS/PaaS/SaaS + ảo hóa Server/Network/Storage), Hadoop (HDFS, MapReduce, DFS, HBase) tới kiến thức bài lab; **(2) Tự luận: 2–3 câu (4 điểm)**, trong đó gần như chắc chắn có câu hỏi liên quan tới **đồ án môn học / bài tập trên lớp** và **1 câu thiết kế / đề xuất giải pháp kiến trúc** cho một bài toán thực tế.",
         "Đối với phần **bài lab và đề tài đồ án**, cần nắm rõ vai trò và phân loại dịch vụ của các hệ thống mã nguồn mở phổ biến trong môn: **Docker & Kubernetes** (2 công nghệ thực hành lab cốt lõi về đóng gói và điều phối container), **OpenStack / Eucalyptus / Apache CloudStack / OpenNebula** (Private IaaS), **AppScale** (Private PaaS tương thích Google App Engine), **OpenFaaS & Apache OpenWhisk** (Private FaaS/Serverless). Với câu hỏi tự luận về đồ án, chỉ cần nắm vững kiến trúc, các thành phần và luồng hoạt động của hệ thống nhóm mình đã triển khai.",
@@ -1096,8 +1108,8 @@
       },
       "code": {
         "lang": "text",
-        "title": "2 Bài mẫu Tự luận Thiết kế Giải pháp (bám sát 4 trụ cột Scalability – Availability – Security – Cost)",
-        "snippet": "=== BÀI MẪU 1: SÀN TMĐT CÓ DỮ LIỆU NHẠY CẢM & ĐỈNH TẢI BLACK FRIDAY ===\n1. Kiến trúc: Hybrid Cloud (Private Cloud OpenStack + Public Cloud IaaS/FaaS).\n   - Private Cloud (OpenStack Nova/Cinder/Neutron/Keystone): lưu CSDL giao dịch/khách hàng.\n   - Public Cloud: chạy Web/API stateless đóng gói Docker + Kubernetes & FaaS.\n2. Bốn trụ cột:\n   - Scalability : Tách Microservices trên K8s (HPA kèm Stabilization Window chống Hysteresis);\n                   burst tải Web sang Public Cloud; tác vụ nền (ảnh/mail) dùng FaaS scale-to-zero.\n   - Availability: Web/API chạy Active-Active sau Load Balancer; DB có replication/failover\n                   (chống SPOF & Split-Brain); dùng Live Migration khi bảo trì máy chủ vật lý.\n   - Security    : Cô lập mạng ảo bằng VXLAN + Virtual Switch; dữ liệu nhạy cảm giữ ở Private\n                   Cloud đáp ứng pháp lý; kết nối mã hóa TLS/VPN và xác thực tập trung (Keystone/SSO).\n   - Cost        : Chuyển CAPEX đỉnh tải sang OPEX (pay-as-you-go), scale-in ngay sau mùa sale;\n                   dùng FaaS trả theo lượt gọi thay vì giữ VM chạy rỗng 24/7.\n\n=== BÀI MẪU 2: HỆ THỐNG LƯU TRỮ & PHÂN TÍCH LOG BIG DATA QUY MÔ PETABYTE ===\n1. Kiến trúc: Apache Hadoop (HDFS + MapReduce) kết hợp Apache HBase trên cụm commodity hardware.\n2. Bốn trụ cột:\n   - Scalability : Mở rộng ngang bằng cách thêm DataNode/TaskTracker và RegionServer; dữ liệu\n                   HDFS chia block 128MB, HBase tự động tách động Region [startKey, endKey].\n   - Availability: HDFS nhân bản r=3 theo chính sách Rack-aware (1 local rack + 2 nút ở 1 remote rack);\n                   JobTracker tự động chạy lại Map/Reduce task lỗi; ZooKeeper điều phối bầu HMaster.\n   - Security    : Triển khai cụm trong mạng riêng cô lập (VLAN/VXLAN), phân quyền truy cập qua\n                   NameNode/Access Control; không phơi bày cổng nội bộ ra Internet.\n   - Cost        : Chạy trên máy chủ phần cứng phổ thông (commodity) thay vì siêu máy tính đắt đỏ;\n                   tận dụng Data Locality và Local Combiner giảm tối đa chi phí băng thông mạng Shuffle."
+        "title": "TRỌN BỘ DÀN Ý TỰ LUẬN MẪU (3 Câu đề thật trong ảnh + Bài thiết kế giải pháp 4 trụ cột)",
+        "snippet": "======================================================================\nCÂU TỰ LUẬN 1 (ĐỀ THẬT): TRÌNH BÀY ĐỒ ÁN MÔN HỌC & ĐÓNG GÓP CỦA BẠN\n======================================================================\n- Mục tiêu & Bài toán đồ án (VD: Triển khai Private Cloud OpenStack / OpenFaaS / K8s Cluster).\n- Kiến trúc tổng thể: vẽ sơ đồ các node/thành phần chính (Controller/Compute/Network/Storage).\n- Công nghệ & giao thức sử dụng (REST API, KVM/Docker, VXLAN/Neutron, Load Balancer...).\n- Đóng góp cá nhân cụ thể: liệt kê rõ phần mình trực tiếp cài đặt, cấu hình, viết script,\n  kiểm thử tải/failover và vấn đề khó đã xử lý thành công.\n\n======================================================================\nCÂU TỰ LUẬN 2 (ĐỀ THẬT): GIẢI THÍCH CÁCH HOẠT ĐỘNG CỦA MAPREDUCE + VÍ DỤ\n======================================================================\n1. Khái niệm: MapReduce là mô hình lập trình phân tán xử lý dữ liệu lớn song song độc quyền\n   trên các cặp <key, value>, gồm 1 Master (JobTracker) và các Slave (TaskTracker).\n2. 5 bước hoạt động chuẩn:\n   (1) Input Split   : Chia dữ liệu trên HDFS thành các mảnh độc lập giao cho các Mapper\n                       (ưu tiên Data Locality — chạy ngay tại nút chứa dữ liệu).\n   (2) Map Phase     : Mỗi Mapper biến đổi <k1, v1> -> danh sách <k2, v2> trung gian,\n                       lưu tạm trên ĐĨA CỤC BỘ (Local Disk — KHÔNG lưu trên HDFS).\n   (3) Combine (tùy) : Local Combiner gom cục bộ các cặp cùng khóa ngay tại nút Mapper.\n   (4) Shuffle & Sort: Dùng hàm băm (Hash) trên khóa k2 để gom & sắp xếp mọi giá trị\n                       cùng khóa về đúng 1 Reducer dạng <k2, list(v2)>.\n   (5) Reduce Phase  : Mỗi Reducer tổng hợp danh sách giá trị -> xuất <k3, v3> ghi lên HDFS.\n   * Chịu lỗi: Nếu 1 task thất bại, JobTracker tự động lập lịch chạy lại trên nút khỏe khác.\n3. Ví dụ WordCount:\n   - Input: File 1 \"Hello World Bye World\" | File 2 \"Hello Hadoop Goodbye Hadoop\"\n   - Map 1 -> <Hello,1>,<World,1>,<Bye,1>,<World,1> --Combine--> <Bye,1>,<Hello,1>,<World,2>\n   - Map 2 -> <Hello,1>,<Hadoop,1>,<Goodbye,1>,<Hadoop,1> --Combine--> <Goodbye,1>,<Hadoop,2>,<Hello,1>\n   - Shuffle -> <Bye,[1]>, <Goodbye,[1]>, <Hadoop,[2]>, <Hello,[1,1]>, <World,[2]>\n   - Reduce (Output ghi HDFS) -> <Bye,1>, <Goodbye,1>, <Hadoop,2>, <Hello,2>, <World,2>.\n\n======================================================================\nCÂU TỰ LUẬN 3 (ĐỀ THẬT): QUY TRÌNH QUẢN LÝ CLUSTER DOCKER SWARM &\nSO SÁNH DOCKER SWARM VS KUBERNETES VỀ KIẾN TRÚC VÀ HIỆU SUẤT\n======================================================================\nA. Quy trình quản lý Cluster trong Docker Swarm:\n   1. Khởi tạo (Init)     : Manager đầu chạy `docker swarm init` -> lập cụm, bật TLS, sinh token.\n   2. Gia nhập (Join)     : Manager phụ & Worker chạy `docker swarm join` vào cổng 2377.\n   3. Đồng thuận (Raft)   : Nhóm Manager (số lẻ 2N+1, chịu lỗi N nút) bầu Leader & đồng bộ state.\n   4. Triển khai & Lập lịch: `docker service create` -> Orchestrator tách thành Task -> Scheduler\n                            phân bổ Task xuống Worker (mặc định Spread; ngoài ra Binpack/Random).\n   5. Cân bằng tải        : Ingress Routing Mesh phân phối lưu lượng (Round-Robin/IPVS) tới replicas.\n   6. Giám sát & Phục hồi : Self-healing tự tạo lại Task nếu Container/Node lỗi; Rolling Update/Rollback.\nB. So sánh Docker Swarm vs Kubernetes:\n   1. Kiến trúc:\n      - Docker Swarm: tích hợp sẵn Docker Engine, đơn giản (Manager/Worker, Raft tích hợp,\n        đơn vị Service/Task, overlay & Routing Mesh sẵn có).\n      - Kubernetes  : Control Plane tách biệt (API Server, etcd, Scheduler, Controller Manager)\n        + Worker (Kubelet, kube-proxy, containerd), đơn vị Pod, mở rộng mạnh (CNI/CSI/CRD).\n   2. Hiệu suất & Mở rộng:\n      - Docker Swarm: overhead cực thấp, khởi động nhanh, phù hợp cụm nhỏ/vừa & ít tài nguyên.\n      - Kubernetes  : tốn tài nguyên Control Plane hơn ở cụm nhỏ nhưng vượt trội ở quy mô lớn\n        (hàng nghìn node), có Auto-scaling (HPA/VPA/CA) & self-healing mạnh mẽ hơn.\n\n======================================================================\nCÂU TỰ LUẬN 4 (MẪU THIẾT KẾ GIẢI PHÁP — 4 TRỤ CỘT)\n======================================================================\n- Luôn phân tích đủ 4 trụ cột: (1) Scalability (Hybrid Cloud bursting, K8s HPA + Stabilization\n  Window, FaaS scale-to-zero, Hadoop Data Parallelism), (2) Availability (Active-Active LB,\n  Failover chống SPOF/Split-Brain, HDFS Rack-aware r=3), (3) Security (Private Cloud dữ liệu\n  nhạy cảm, cô lập VXLAN, TLS/VPN, Keystone/SSO), (4) Cost (chuyển CAPEX->OPEX, pay-as-you-go,\n  Data Locality & Combiner)."
       },
       "callout": {
         "type": "tip",
@@ -3953,6 +3965,2256 @@
       ],
       "answer": 2,
       "explanation": "Lời khuyên đúc kết từ thu4n.dev cho câu tự luận thiết kế giải pháp: luôn bám chắc 4 trụ cột Scalability, Availability, Security và Cost để giải pháp toàn diện và ăn trọn điểm."
+    },
+    {
+      "id": 201,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Mô hình/bài toán nào KHÔNG phù hợp với tính toán song song?",
+      "options": [
+        "Bài toán Chia để trị (Divide & Conquer) tách được thành các phần độc lập",
+        "Bài toán tuần tự chặt mà kết quả bước sau phụ thuộc trực tiếp vào bước trước",
+        "Mô phỏng Monte Carlo tạo hàng tỷ điểm ngẫu nhiên độc lập",
+        "Dựng hình (render) từng khung hình độc lập của một bộ phim 3D"
+      ],
+      "answer": 1,
+      "explanation": "Tính toán song song đòi hỏi bài toán có thể tách thành các tác vụ độc lập; bài toán tuần tự chặt có phụ thuộc dữ liệu nối tiếp không thể chạy song song hiệu quả."
+    },
+    {
+      "id": 202,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Lợi ích cốt lõi của Hệ tính toán phân bố (Distributed Computing) là gì?",
+      "options": [
+        "Loại bỏ hoàn toàn nhu cầu kết nối mạng giữa các máy tính",
+        "Tăng khả năng mở rộng, nâng cao độ sẵn sàng/chịu lỗi và tối ưu chi phí nhờ dùng phần cứng phổ thông",
+        "Giảm số lượng máy tính xuống còn duy nhất một máy đơn",
+        "Đảm bảo không bao giờ xảy ra lỗi phần cứng"
+      ],
+      "answer": 1,
+      "explanation": "Hệ tính toán phân bố kết hợp nhiều máy tính độc lập để mở rộng năng lực tính toán/lưu trữ, tăng độ tin cậy (fault tolerance) và giảm chi phí so với siêu máy tính đơn khối."
+    },
+    {
+      "id": 203,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "intermediate",
+      "examStyle": true,
+      "question": "Ưu điểm chính của mô hình Message-Passing (Distributed Memory) so với Shared Memory là gì?",
+      "options": [
+        "Mọi CPU đều chia sẻ cùng một không gian địa chỉ RAM vật lý",
+        "Tốc độ truyền dữ liệu qua mạng luôn nhanh hơn tốc độ truy cập bus bộ nhớ cục bộ",
+        "Dễ mở rộng quy mô lớn trên nhiều nút độc lập mà không cần phần cứng đồng bộ bộ nhớ chung đắt tiền hay lo tranh chấp bus RAM",
+        "Lập trình viên không cần quan tâm đến giao tiếp giữa các tiến trình"
+      ],
+      "answer": 2,
+      "explanation": "Message-Passing trên Distributed Memory tránh được Von Neumann bus contention và chi phí Cache Coherence phần cứng của Shared Memory, giúp mở rộng lên hàng nghìn nút bằng phần cứng phổ thông."
+    },
+    {
+      "id": 204,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Định luật Amdahl cho rằng hiệu suất tăng tốc của tính toán song song bị giới hạn chủ yếu bởi yếu tố nào?",
+      "options": [
+        "Số lượng màn hình gắn vào hệ thống",
+        "Hệ điều hành mã nguồn mở hay trả phí",
+        "Dung lượng ổ đĩa cứng của máy chủ",
+        "Phần tuần tự (sequential portion `1 - P`) không thể song song hóa"
+      ],
+      "answer": 3,
+      "explanation": "Theo Định luật Amdahl: `S <= 1 / (1 - P)` — phần tuần tự `1 - P` quyết định trần tăng tốc tối đa dù có vô hạn CPU."
+    },
+    {
+      "id": 205,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong MPI, hàm `MPI_Reduce` được sử dụng để làm gì?",
+      "options": [
+        "Chặn mọi tiến trình tại một rào chắn đồng bộ",
+        "Khởi tạo môi trường MPI và tạo `MPI_COMM_WORLD`",
+        "Thu gom giá trị từ tất cả các tiến trình, áp dụng phép toán tổng hợp (như SUM, MAX, MIN) và lưu kết quả tại một tiến trình root",
+        "Gửi cùng một dữ liệu từ root tới tất cả các tiến trình"
+      ],
+      "answer": 2,
+      "explanation": "`MPI_Reduce` gộp dữ liệu từ mọi tiến trình trong communicator bằng một toán tử `MPI_Op` (VD `MPI_SUM`) về một tiến trình `root`."
+    },
+    {
+      "id": 206,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong Cluster Active/Passive, cơ chế nào đảm bảo tính liên tục dịch vụ khi nút chính (active) gặp sự cố?",
+      "options": [
+        "Khởi động lại toàn bộ mạng LAN của công ty",
+        "Failover — tự động chuyển dịch vụ sang nút dự phòng (passive) tiếp quản",
+        "Sharding dữ liệu sang 100 nút khác nhau",
+        "Nén dữ liệu bằng thuật toán Huffman"
+      ],
+      "answer": 1,
+      "explanation": "Khi nút active lỗi, cơ chế Failover (thường giám sát bằng Heartbeat) tự động chuyển toàn bộ dịch vụ sang nút passive đang chờ sẵn."
+    },
+    {
+      "id": 207,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong mô hình Client–Server, ai là bên chủ động khởi tạo kết nối?",
+      "options": [
+        "Client (consumer)",
+        "DNS Root Server",
+        "Switch tầng 2",
+        "Server (producer)"
+      ],
+      "answer": 0,
+      "explanation": "Client là người tiêu thụ dịch vụ và luôn là bên chủ động thiết lập kết nối tới Server theo một giao thức xác định."
+    },
+    {
+      "id": 208,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Loại Client nào chỉ làm tác vụ hiển thị giao diện (Display UI)?",
+      "options": [
+        "Fat Client",
+        "Text-Terminal / X-Terminal",
+        "Applet Client",
+        "Thin Client"
+      ],
+      "answer": 1,
+      "explanation": "Text-Terminal / X-Terminal chỉ thực hiện tác vụ (1) Display UI."
+    },
+    {
+      "id": 209,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Loại Client nào thực hiện hiển thị UI (1) và tính toán UI (2), còn xử lý dữ liệu nằm trên Server?",
+      "options": [
+        "Applet Client",
+        "Text-Terminal",
+        "Thin Client / Zero Client",
+        "Fat Client"
+      ],
+      "answer": 2,
+      "explanation": "Thin/Zero Client đảm nhiệm tác vụ (1) Display UI và (2) Calculation of UI."
+    },
+    {
+      "id": 210,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Loại Client nào đang là tiêu chuẩn sử dụng phổ biến nhất hiện nay?",
+      "options": [
+        "X-Terminal",
+        "Text-Terminal",
+        "Zero Client",
+        "Fat Client"
+      ],
+      "answer": 3,
+      "explanation": "Fat Client (PC, laptop hiện đại thực hiện tác vụ 1, 2 và 3) là tiêu chuẩn phổ biến nhất hiện nay."
+    },
+    {
+      "id": 211,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Định luật Moore phát biểu hiện đại nói về sự tăng gấp đôi mỗi ~2 năm của đại lượng nào?",
+      "options": [
+        "Số lượng transistor trên một con chip tích hợp",
+        "Số lượng nút tối đa trong một Cluster",
+        "Dung lượng bộ nhớ đệm L1 Cache",
+        "Tốc độ đường truyền Internet toàn cầu"
+      ],
+      "answer": 0,
+      "explanation": "Định luật Moore (quy luật thực nghiệm) ngày nay phát biểu số transistor trên chip tăng gấp đôi khoảng mỗi 2 năm."
+    },
+    {
+      "id": 212,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Nút thắt cổ chai Von Neumann xảy ra tại vị trí nào trong máy tính?",
+      "options": [
+        "Cổng giao tiếp giữa màn hình và card đồ họa",
+        "Đường truyền cáp quang giữa hai Datacenter",
+        "Tuyến bus chung giữa CPU và bộ nhớ chính (truyền cả lệnh và dữ liệu)",
+        "Cổng kết nối giữa bàn phím và bo mạch chủ"
+      ],
+      "answer": 2,
+      "explanation": "Lệnh và dữ liệu chia sẻ cùng một tuyến bus giữa CPU và DRAM chậm tạo ra Von Neumann Bottleneck."
+    },
+    {
+      "id": 213,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Công nghệ bộ nhớ nào giúp giảm tác động của Von Neumann Bottleneck?",
+      "options": [
+        "Ổ đĩa quang DVD",
+        "SRAM Cache đặt gần CPU",
+        "Ổ đĩa cứng HDD quay chậm",
+        "Băng từ sao lưu (Magnetic Tape)"
+      ],
+      "answer": 1,
+      "explanation": "Cache sử dụng SRAM có tốc độ truy cập gần bằng CPU, giảm số lần CPU phải chờ DRAM qua bus chính."
+    },
+    {
+      "id": 214,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "intermediate",
+      "examStyle": true,
+      "question": "Theo Định luật Amdahl (bỏ qua `o(N)`), nếu phần tuần tự chiếm 10% (`1 - P = 0.1`), SpeedUp tối đa với vô hạn CPU là bao nhiêu?",
+      "options": [
+        "9",
+        "100",
+        "Vô cực",
+        "10"
+      ],
+      "answer": 3,
+      "explanation": "`S_max = 1 / (1 - P) = 1 / 0.1 = 10`."
+    },
+    {
+      "id": 215,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "intermediate",
+      "examStyle": true,
+      "question": "Công thức SpeedUp của Định luật Gustafson là gì?",
+      "options": [
+        "`S = N / (1 - P)`",
+        "`S = (1 - P) + N * P`",
+        "`S = 1 / ((1 - P) + P / N)`",
+        "`S = P / N`"
+      ],
+      "answer": 1,
+      "explanation": "Định luật Gustafson (1988) mở rộng kích thước bài toán theo số CPU `N`: `S = (1 - P) + N * P`."
+    },
+    {
+      "id": 216,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "intermediate",
+      "examStyle": true,
+      "question": "Trong kiến trúc Shared Memory, đặc điểm của SMP (Symmetric Multiprocessing) là gì?",
+      "options": [
+        "Mỗi CPU chỉ đọc được RAM riêng của mình qua mạng Ethernet",
+        "Tiến trình phân phối động cho mọi CPU và mọi CPU truy cập bộ nhớ với tốc độ như nhau",
+        "Mỗi CPU bị khóa cứng vào một tác vụ duy nhất",
+        "Chỉ có 1 CPU duy nhất chạy hệ điều hành"
+      ],
+      "answer": 1,
+      "explanation": "SMP cho phép phân phối động tiến trình đều cho mọi CPU với quyền và tốc độ truy cập bộ nhớ đồng nhất."
+    },
+    {
+      "id": 217,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Bộ xử lý IBM Cell (1 PPE + 8 SPE) là ví dụ điển hình của kiến trúc nào?",
+      "options": [
+        "Serverless FaaS",
+        "Symmetric Multiprocessing (SMP)",
+        "Distributed Memory Cluster",
+        "Asymmetric Multiprocessing (AMP)"
+      ],
+      "answer": 3,
+      "explanation": "IBM Cell và DEC VAX-11/782 là ví dụ của AMP (gán vai trò cố định cho từng CPU)."
+    },
+    {
+      "id": 218,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Một Cluster máy tính cần tối thiểu bao nhiêu nút (nodes)?",
+      "options": [
+        "4 nút",
+        "2 nút",
+        "16 nút",
+        "8 nút"
+      ],
+      "answer": 1,
+      "explanation": "Theo định nghĩa, một Cluster gồm tối thiểu 2 nút độc lập kết nối qua mạng."
+    },
+    {
+      "id": 219,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Cụm máy tính tận dụng các máy trạm văn phòng ngoài giờ làm việc được gọi là gì?",
+      "options": [
+        "SAN Cluster",
+        "Beowulf Cluster",
+        "COWs / NOWs (Clusters/Networks of Workstations)",
+        "Wulfpack Cluster"
+      ],
+      "answer": 2,
+      "explanation": "COWs / NOWs (Feierabendcluster) là cụm chỉ dùng máy trạm vào khung giờ nhất định."
+    },
+    {
+      "id": 220,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Loại lắp đặt Cluster nào đặt toàn bộ nút trong cùng 1 phòng/rack để dùng mạng tốc độ cao?",
+      "options": [
+        "Edge-wide",
+        "Multi-Region",
+        "Campus-wide",
+        "Glass-house"
+      ],
+      "answer": 3,
+      "explanation": "Glass-house đặt tập trung 1 phòng/rack cho băng thông cao và dễ bảo trì, nhưng rủi ro sập cả cụm khi mất điện."
+    },
+    {
+      "id": 221,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Công thức tính Availability của hệ thống là gì?",
+      "options": [
+        "`mean(downtime) / (mean(uptime) + mean(downtime))`",
+        "`mean(uptime) / mean(downtime)`",
+        "`mean(uptime) + mean(downtime)`",
+        "`mean(uptime) / (mean(uptime) + mean(downtime))`"
+      ],
+      "answer": 3,
+      "explanation": "Availability = `MTBF / (MTBF + MTTR)`."
+    },
+    {
+      "id": 222,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Hiện tượng Split-Brain trong HA Cluster xảy ra khi nào?",
+      "options": [
+        "Ổ đĩa cứng bị phân mảnh",
+        "Các nút vẫn chạy bình thường nhưng đứt đường truyền liên lạc giữa chúng, khiến mỗi nút tự nhận là Primary",
+        "Tất cả các nút đều bị mất điện cùng lúc",
+        "CPU đạt 100% tải trong 5 giây"
+      ],
+      "answer": 1,
+      "explanation": "Split-Brain xảy ra khi mất kết nối giữa các nút cụm đang hoạt động, dẫn tới xung đột quyền Primary và hỏng nhất quán dữ liệu."
+    },
+    {
+      "id": 223,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "DRBD (Distributed Replicated Block Device) trong Linux hoạt động tương đương cơ chế nào qua mạng TCP?",
+      "options": [
+        "Cân bằng tải HTTP Layer 7",
+        "RAID 0 ở tầng ứng dụng web",
+        "RAID 1 qua TCP ở tầng block trong Linux kernel",
+        "Giao thức DNS phân giải tên miền"
+      ],
+      "answer": 2,
+      "explanation": "DRBD hoạt động ở tầng block của Linux kernel, nhân bản ghi từ Primary sang Secondary như RAID 1 qua TCP."
+    },
+    {
+      "id": 224,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong Shared Disk Clustering, giao thức nào cung cấp truy cập mức block (SAN-like) trên mạng TCP/IP chuẩn?",
+      "options": [
+        "NFS",
+        "iSCSI",
+        "HTTP",
+        "SMTP"
+      ],
+      "answer": 1,
+      "explanation": "iSCSI chạy giao thức SCSI trên nền TCP/IP, mang lại truy cập mức block tương tự SAN mà không cần cáp Fibre Channel đắt đỏ."
+    },
+    {
+      "id": 225,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Cụm máy tính dùng để xử lý rất nhiều request web nhỏ độc lập trong thời gian ngắn (không chia nhỏ tác vụ) thuộc loại nào?",
+      "options": [
+        "Shared Disk Active/Passive",
+        "High Throughput Clustering (HTC)",
+        "Beowulf Cluster",
+        "High Performance Clustering (HPC)"
+      ],
+      "answer": 1,
+      "explanation": "Nhiều tác vụ nhỏ độc lập (Web server, Search engine) thuộc HTC; một tác vụ tính toán khổng lồ chia nhỏ (Divide & Conquer) thuộc HPC."
+    },
+    {
+      "id": 226,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Beowulf Cluster sử dụng hệ điều hành nào?",
+      "options": [
+        "Hệ điều hành mã nguồn mở/miễn phí (Linux)",
+        "Windows Server (trả phí)",
+        "macOS",
+        "Chỉ chạy trên DOS"
+      ],
+      "answer": 0,
+      "explanation": "Cụm HPC dùng OS miễn phí (Linux) gọi là Beowulf; dùng Windows gọi là Wulfpack."
+    },
+    {
+      "id": 227,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Giữa PVM và MPI, thư viện nào tối ưu cho môi trường ĐỒNG NHẤT (Homogeneous) và chú trọng hiệu năng & bảo mật?",
+      "options": [
+        "Gearman",
+        "MPI",
+        "DRBD",
+        "PVM"
+      ],
+      "answer": 1,
+      "explanation": "MPI (không có daemon) tối ưu cho Homogeneous, Performance & Security; PVM (có daemon) mạnh về Heterogeneous & Portability."
+    },
+    {
+      "id": 228,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong MPI, hàm nào gửi CÙNG một dữ liệu từ tiến trình root tới tất cả các tiến trình khác?",
+      "options": [
+        "`MPI_Gather`",
+        "`MPI_Bcast`",
+        "`MPI_Recv`",
+        "`MPI_Scatter`"
+      ],
+      "answer": 1,
+      "explanation": "`MPI_Bcast` phát quảng bá cùng một dữ liệu 1-to-many; `MPI_Scatter` chia nhỏ mảng thành các mảnh khác nhau gửi tới từng tiến trình."
+    },
+    {
+      "id": 229,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong MPI, hàm nào là phép đảo ngược của `MPI_Scatter` (gom dữ liệu từ nhiều tiến trình về 1 tiến trình root)?",
+      "options": [
+        "`MPI_Barrier`",
+        "`MPI_Gather`",
+        "`MPI_Bcast`",
+        "`MPI_Init`"
+      ],
+      "answer": 1,
+      "explanation": "`MPI_Gather` thu thập dữ liệu many-to-one về tiến trình root."
+    },
+    {
+      "id": 230,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Hàm `MPI_Allgather` tương đương với chuỗi 2 thao tác nào?",
+      "options": [
+        "`MPI_Init` theo sau bởi `MPI_Finalize`",
+        "`MPI_Barrier` theo sau bởi `MPI_Wtime`",
+        "`MPI_Gather` theo sau bởi `MPI_Bcast`",
+        "`MPI_Send` theo sau bởi `MPI_Abort`"
+      ],
+      "answer": 2,
+      "explanation": "`MPI_Allgather` thực hiện giao tiếp many-to-many, tương đương gom tất cả rồi phát lại cho mọi tiến trình."
+    },
+    {
+      "id": 231,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Hàm `MPI_Wtime()` trong MPI dùng để làm gì?",
+      "options": [
+        "Kết thúc môi trường MPI",
+        "Lấy tên máy chủ phần cứng",
+        "Đo thời gian thực thi (trả về số giây dạng số thực double)",
+        "Đợi các tiến trình tại điểm đồng bộ"
+      ],
+      "answer": 2,
+      "explanation": "`MPI_Wtime()` trả về mốc thời gian tính bằng giây để đo hiệu năng chương trình MPI."
+    },
+    {
+      "id": 232,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong Gearman, 3 vai trò của các máy tính tham gia là gì?",
+      "options": [
+        "Client, Job Server, Worker",
+        "Master, Backup, Proxy",
+        "Sender, Router, Receiver",
+        "NameNode, DataNode, Client"
+      ],
+      "answer": 0,
+      "explanation": "Client gửi job cho Job Server; Job Server phân phối job cho các Worker đã đăng ký."
+    },
+    {
+      "id": 233,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Gearman sử dụng cổng mạng mặc định nào và có điểm yếu bảo mật gì?",
+      "options": [
+        "Port 4730 — không mã hóa và không có cơ chế xác thực",
+        "Port 8080 — có sẵn SSO",
+        "Port 22 — mã hóa hoàn toàn bằng SSH",
+        "Port 443 — bắt buộc TLS 1.3 hai chiều"
+      ],
+      "answer": 0,
+      "explanation": "Gearman chạy port 4730 không mã hóa và không xác thực, chỉ nên dùng trong mạng riêng an toàn."
+    },
+    {
+      "id": 234,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong kiến trúc HA Cluster Shared Nothing, ưu điểm lớn nhất về mặt hiệu năng là gì?",
+      "options": [
+        "Chi phí mua ổ đĩa rẻ nhất vì dùng chung 1 đĩa",
+        "Chạy được cả trên mạng dial-up",
+        "Không cần quản lý khóa (lock management), không tốn protocol overhead và lý thuyết mở rộng tuyến tính",
+        "Không cần sao chép dữ liệu dự phòng"
+      ],
+      "answer": 2,
+      "explanation": "Shared Nothing loại bỏ tranh chấp khóa tài nguyên chung, nhưng tốn chi phí mua lưu trữ riêng cho từng nút."
+    },
+    {
+      "id": 235,
+      "category": "Đề thi thật · Week 1–2 (Laws & Cluster)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Khi nút bị lỗi trong HA Cluster đã khôi phục hoạt động và báo lại cho Load Balancer để nhận tác vụ mới, quá trình này gọi là gì?",
+      "options": [
+        "Failover",
+        "Failback",
+        "Live Migration",
+        "Split-Brain"
+      ],
+      "answer": 1,
+      "explanation": "Failover là chuyển tác vụ khi nút lỗi; Failback là đưa nút đã phục hồi quay trở lại cụm nhận việc."
+    },
+    {
+      "id": 236,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "AWS, Google Cloud Platform và Microsoft Azure thuộc dạng điện toán đám mây nào?",
+      "options": [
+        "Public Cloud",
+        "Community Cloud cục bộ",
+        "Desktop Computing",
+        "Private Cloud"
+      ],
+      "answer": 0,
+      "explanation": "AWS, GCP và Microsoft Azure là các nhà cung cấp Public Cloud thương mại lớn nhất phục vụ đa khách thuê (outsourcing)."
+    },
+    {
+      "id": 237,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong Cloud Computing, thuật ngữ \"Elasticity\" (Tính đàn hồi) là gì?",
+      "options": [
+        "Khả năng cài đặt nhiều trình duyệt trên cùng một máy",
+        "Khả năng kéo dài tuổi thọ ổ đĩa cứng vật lý",
+        "Khả năng tự động tăng và giảm lượng tài nguyên tính toán linh hoạt theo nhu cầu thực tế",
+        "Khả năng mã hóa toàn bộ gói tin mạng"
+      ],
+      "answer": 2,
+      "explanation": "Elasticity cho phép khách thuê mở rộng nhanh khi tải tăng đột biến (Black Friday) và thu hẹp lại khi thấp điểm để chỉ trả phí theo mức dùng."
+    },
+    {
+      "id": 238,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Hai công nghệ nền tảng cốt lõi tạo nên Cloud Computing là gì?",
+      "options": [
+        "Ảo hóa (Virtualization) và Dịch vụ Web (Web Services)",
+        "Cáp đồng trục và máy in laser",
+        "Hệ thống tập tin FAT32 và BIOS",
+        "Trình biên dịch C và bộ nhớ băng từ"
+      ],
+      "answer": 0,
+      "explanation": "Virtualization trừu tượng hóa tài nguyên vật lý; Web Services (RPC/SOAP/REST) kết nối và tự động hóa các dịch vụ qua mạng."
+    },
+    {
+      "id": 239,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong Web Services, giao thức REST có đặc trưng giao tiếp nào?",
+      "options": [
+        "Bắt buộc đóng gói XML trong thân HTTP POST",
+        "Luôn giữ trạng thái phiên (Stateful) trên Switch",
+        "Chỉ hoạt động qua kết nối trực tiếp PCIe",
+        "Phi trạng thái (Stateless) qua giao diện HTTP"
+      ],
+      "answer": 3,
+      "explanation": "REST dùng giao diện HTTP cho giao tiếp stateless; còn SOAP dựa trên XML đặt trong body của HTTP POST."
+    },
+    {
+      "id": 240,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Bản thỏa thuận cam kết chất lượng dịch vụ giữa nhà cung cấp Cloud và khách hàng gọi là gì?",
+      "options": [
+        "SAN (Storage Area Network)",
+        "SMP (Symmetric Multiprocessing)",
+        "SDN (Software-Defined Networking)",
+        "SLA (Service Level Agreement)"
+      ],
+      "answer": 3,
+      "explanation": "Mỗi dịch vụ Cloud được cung cấp như một sản phẩm kèm SLA quy định cam kết độ sẵn sàng và chất lượng."
+    },
+    {
+      "id": 241,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Mô hình triển khai Cloud nào kết hợp Private Cloud (lưu dữ liệu nhạy cảm) với Public Cloud (hấp thụ tải đột biến)?",
+      "options": [
+        "Private Cloud thuần",
+        "Hybrid Cloud",
+        "Public Cloud thuần",
+        "Standalone Server"
+      ],
+      "answer": 1,
+      "explanation": "Hybrid Cloud kết hợp quyền kiểm soát dữ liệu của Private Cloud với tính mở rộng linh hoạt của Public Cloud."
+    },
+    {
+      "id": 242,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Mục tiêu chính khi doanh nghiệp áp dụng chiến lược Multi-Cloud là gì?",
+      "options": [
+        "Tránh bị khóa chặt vào một nhà cung cấp (Vendor Lock-in)",
+        "Loại bỏ hoàn toàn chi phí mạng",
+        "Không cần đội ngũ kỹ thuật vận hành",
+        "Tăng độ phụ thuộc vào duy nhất một hãng Cloud"
+      ],
+      "answer": 0,
+      "explanation": "Multi-Cloud giúp phân tán rủi ro và tránh Vendor Lock-in dù làm tăng độ phức tạp quản trị và di chuyển dữ liệu."
+    },
+    {
+      "id": 243,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong mô hình IaaS, lớp nào sau đây do NHÀ CUNG CẤP quản lý?",
+      "options": [
+        "Hệ điều hành khách (Guest OS) và mã nguồn ứng dụng",
+        "Dữ liệu nghiệp vụ của khách hàng",
+        "Phần cứng vật lý (Server, Network, Storage) và lớp Ảo hóa (Virtualization)",
+        "Toàn bộ cấu hình ứng dụng bên trong VM"
+      ],
+      "answer": 2,
+      "explanation": "Ở IaaS, nhà cung cấp lo hạ tầng vật lý + ảo hóa; khách hàng tự quản lý từ OS, Middleware, Data đến Applications."
+    },
+    {
+      "id": 244,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong mô hình PaaS, khách hàng chỉ tập trung quản lý hai lớp nào?",
+      "options": [
+        "Lớp ảo hóa và hệ điều hành",
+        "Hệ thống làm mát và nguồn điện Datacenter",
+        "Ứng dụng (Applications) và Dữ liệu (Data)",
+        "Phần cứng máy chủ và mạng vật lý"
+      ],
+      "answer": 2,
+      "explanation": "PaaS trừu tượng hóa hạ tầng, OS và middleware để dev chỉ quản lý Applications và Data."
+    },
+    {
+      "id": 245,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Dịch vụ nào sau đây là ví dụ điển hình của SaaS?",
+      "options": [
+        "Google Workspace / Office 365 / Salesforce",
+        "KVM Hypervisor",
+        "Amazon EC2",
+        "OpenStack Nova"
+      ],
+      "answer": 0,
+      "explanation": "Google Workspace, Office 365, Salesforce, Dropbox, Zoom, eyeOS là các dịch vụ SaaS dùng trực tiếp qua trình duyệt."
+    },
+    {
+      "id": 246,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Đơn vị xây dựng nguyên khối gồm 12–16 rack trong Cloud Datacenter hiện đại được gọi là gì?",
+      "options": [
+        "Container",
+        "Pod",
+        "Bucket",
+        "Namespace"
+      ],
+      "answer": 1,
+      "explanation": "Datacenter được lắp ghép từ các Pod (12–16 racks kèm PDU) độc lập nhằm chuẩn hóa triển khai và cô lập miền lỗi."
+    },
+    {
+      "id": 247,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Lưu lượng giao tiếp nội bộ giữa các máy chủ bên trong Datacenter được gọi là gì?",
+      "options": [
+        "North–South Traffic",
+        "External Ingress",
+        "Public Broadcast",
+        "East–West Traffic"
+      ],
+      "answer": 3,
+      "explanation": "East–West là lưu lượng nội bộ Server↔Server / Pod↔Pod; North–South là lưu lượng đi ra/vào giữa Internet và Datacenter."
+    },
+    {
+      "id": 248,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Cơ chế nào giúp kiến trúc mạng Leaf–Spine chia đều lưu lượng East–West qua các đường song song đồng chi phí?",
+      "options": [
+        "Spanning Tree Blocking",
+        "DHCP",
+        "ARP Flooding",
+        "ECMP (Equal Cost Multipath)"
+      ],
+      "answer": 3,
+      "explanation": "Các switch Leaf–Spine dùng ECMP để phân bổ đều tải (VD 25% qua mỗi Spine khi có 4 Spine) và tự định tuyến lại khi có nhánh lỗi."
+    },
+    {
+      "id": 249,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Giao tiếp giữa 2 máy chủ nằm trong CÙNG một Rack đi qua thiết bị mạng nào?",
+      "options": [
+        "Phải đi qua Internet Router",
+        "Phải đi lên Super-Spine switch",
+        "Phải đi qua Spine switch của Pod khác",
+        "Chỉ đi qua Top-of-Rack (ToR) switch"
+      ],
+      "answer": 3,
+      "explanation": "Cùng Rack → ToR; cùng Pod khác Rack → ToR + Spine; khác Pod → Super-Spine."
+    },
+    {
+      "id": 250,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Kỹ thuật đẩy tính toán IP checksum, TCP segmentation và mã hóa xuống card mạng gọi là gì?",
+      "options": [
+        "NIC Offloading",
+        "Live Migration",
+        "Paravirtualization",
+        "Link Flooding"
+      ],
+      "answer": 0,
+      "explanation": "NIC Offloading giúp giải phóng CPU máy chủ cho các tác vụ tính toán ứng dụng."
+    },
+    {
+      "id": 251,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Kỹ thuật gộp nhiều liên kết mạng vật lý thành một liên kết logic tăng băng thông gọi là gì?",
+      "options": [
+        "Packet Tagging",
+        "Link Aggregation (Bonding)",
+        "Data Sharding",
+        "Memory Swapping"
+      ],
+      "answer": 1,
+      "explanation": "Link Aggregation (bonding) kết hợp nhiều cổng Ethernet thành 1 đường logic dung lượng cao hơn."
+    },
+    {
+      "id": 252,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong Full Virtualization có hỗ trợ phần cứng, Hypervisor chạy ở vòng đặc quyền nào?",
+      "options": [
+        "Ring 0",
+        "Ring -1",
+        "Ring 4",
+        "Ring 3"
+      ],
+      "answer": 1,
+      "explanation": "Apps ở Ring 3, Guest OS ở Ring 0 và Hypervisor ở Ring -1."
+    },
+    {
+      "id": 253,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Kỹ thuật ảo hóa nào đạt hiệu năng cao bằng cách SỬA ĐỔI mã nguồn Guest OS để gọi Hypervisor?",
+      "options": [
+        "Full Virtualization",
+        "Containerization",
+        "Paravirtualization",
+        "Software Emulation"
+      ],
+      "answer": 2,
+      "explanation": "Paravirtualization thay các lệnh đặc quyền trong Guest OS bằng hypercalls gửi tới Hypervisor."
+    },
+    {
+      "id": 254,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Hypervisor chạy trực tiếp trên phần cứng máy chủ không cần Host OS (VD KVM, Xen, ESXi) thuộc loại nào?",
+      "options": [
+        "Type-1 Hypervisor (Bare-metal)",
+        "Bytecode Interpreter",
+        "Type-2 Hypervisor (Hosted)",
+        "Container Runtime"
+      ],
+      "answer": 0,
+      "explanation": "Type-1 chạy trực tiếp trên phần cứng (chuẩn Datacenter); Type-2 (như VirtualBox) chạy trên Host OS."
+    },
+    {
+      "id": 255,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "intermediate",
+      "examStyle": true,
+      "question": "Trong Live Migration của máy ảo, giai đoạn đầu tiên (Pre-copy) thực hiện việc gì?",
+      "options": [
+        "Xóa sạch bộ nhớ RAM của VM",
+        "Tắt nguồn hẳn VM trước khi sao chép ổ cứng",
+        "Sao chép toàn bộ bộ nhớ RAM của VM sang server đích trong khi VM vẫn đang chạy",
+        "Cài mới lại hệ điều hành trên server đích"
+      ],
+      "answer": 2,
+      "explanation": "Live Migration gồm 3 pha: (1) Pre-copy (chép RAM khi VM chạy), (2) Stop-and-copy (chép dirty pages), (3) Post-copy (đồng bộ trạng thái CPU & I/O)."
+    },
+    {
+      "id": 256,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Cơ chế nhân Linux nào tạo nên sự cô lập (PID, Network, Mount, User, IPC, UTS) cho Container?",
+      "options": [
+        "Linux Namespaces",
+        "Fibre Channel",
+        "Nested Page Tables",
+        "Hyper-V Ring -1"
+      ],
+      "answer": 0,
+      "explanation": "Container chia sẻ nhân Host OS và cô lập tiến trình/mạng/file bằng Linux Namespaces kết hợp cgroups."
+    },
+    {
+      "id": 257,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "So với Virtual Machines, ưu điểm nổi trội của Containers đối với Autoscaling là gì?",
+      "options": [
+        "Chạy được hệ điều hành Windows nguyên bản bên trên nhân Linux",
+        "Cô lập phần cứng hoàn toàn ở mức Ring -1",
+        "Không cần sử dụng bất kỳ hệ điều hành nào",
+        "Khởi động/tắt cực nhanh và overhead tài nguyên rất nhỏ vì dùng chung Host OS Kernel"
+      ],
+      "answer": 3,
+      "explanation": "Containers khởi động trong mili-giây/giây và không phải gánh Guest OS riêng như VMs."
+    },
+    {
+      "id": 258,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Phát biểu nào ĐÚNG về hình ảnh (Image) trong Docker?",
+      "options": [
+        "Mọi thay đổi trong container tự động ghi vĩnh viễn vào image gốc khi restart",
+        "Docker bắt buộc cài đầy đủ bộ giao diện desktop trong mỗi image",
+        "Docker image không thể chia sẻ qua Registry",
+        "Image chỉ đọc (read-only), đóng gói sẵn ứng dụng & thư viện, đảm bảo chạy tái lập nhất quán"
+      ],
+      "answer": 3,
+      "explanation": "Docker image bất biến (read-only), giúp container luôn khởi động từ trạng thái đã biết."
+    },
+    {
+      "id": 259,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Container Runtime chuẩn hóa mã nguồn mở được dùng bởi Docker và Kubernetes có tên là gì?",
+      "options": [
+        "`namenode`",
+        "`containerd`",
+        "`libvirtd`",
+        "`gearman`"
+      ],
+      "answer": 1,
+      "explanation": "`containerd` là runtime chuẩn mở chịu trách nhiệm tạo/hủy và cấu hình namespaces cho container."
+    },
+    {
+      "id": 260,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Khác biệt chính giữa LXC và Docker là gì?",
+      "options": [
+        "LXC không hỗ trợ hệ điều hành Linux",
+        "LXC không dùng Linux Namespaces",
+        "LXC giống VM hơn (image lớn, chạy nhiều app, giữ trạng thái bền vững); Docker gọn nhẹ chạy 1 app với image bất biến",
+        "Docker chỉ chạy được trên Windows"
+      ],
+      "answer": 2,
+      "explanation": "LXC tiếp cận theo kiểu OS-container giữ trạng thái bền vững; Docker hướng tới application-container nhỏ gọn."
+    },
+    {
+      "id": 261,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "VLAN bị giới hạn tối đa bao nhiêu mạng ảo do trường định danh chỉ có 12-bit?",
+      "options": [
+        "65,536 VLANs",
+        "16 triệu VLANs",
+        "4,096 VLANs",
+        "256 VLANs"
+      ],
+      "answer": 2,
+      "explanation": "2^12 = 4,096 VLANs — không đủ cho Cloud Datacenter có hàng chục nghìn khách thuê."
+    },
+    {
+      "id": 262,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "VXLAN tạo hàng triệu mạng ảo chồng lấn (Overlay) bằng kỹ thuật nào?",
+      "options": [
+        "Cấm tái sử dụng địa chỉ IP riêng",
+        "Gắn thêm 4 bit vào địa chỉ MAC",
+        "Thay thế hoàn toàn giao thức IP bằng Bluetooth",
+        "Đóng gói (Encapsulation) gói Ethernet gốc vào gói Ethernet/IP/UDP mới có Outer Header"
+      ],
+      "answer": 3,
+      "explanation": "VXLAN đóng gói gói gốc trong UDP/IP/Ethernet mới để định tuyến xuyên suốt qua mạng Underlay."
+    },
+    {
+      "id": 263,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Chức năng chính của NAT trong mạng ảo Cloud dùng IPv4 là gì?",
+      "options": [
+        "Phân chia tập tin thành các block 128 MB",
+        "Mã hóa dữ liệu lưu trên ổ cứng",
+        "Phân giải tên miền sang địa chỉ IP",
+        "Dịch cặp `(Private IP:Port)` sang `(Public IP:Port)` để các VM dùng IP riêng giao tiếp được với Internet"
+      ],
+      "answer": 3,
+      "explanation": "Do IPv4 32-bit khan hiếm, NAT cho phép nhiều mạng ảo dùng trùng Private IP vẫn truy cập được Internet."
+    },
+    {
+      "id": 264,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Giao thức phổ biến nào được SDN Centralized Controller dùng để đẩy luật định tuyến xuống switch?",
+      "options": [
+        "POP3",
+        "OpenFlow",
+        "SMTP",
+        "FTP"
+      ],
+      "answer": 1,
+      "explanation": "SDN tách mặt phẳng điều khiển về bộ điều khiển trung tâm và cấu hình các switch qua OpenFlow."
+    },
+    {
+      "id": 265,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong giao diện đĩa cứng (Block Interface), thao tác sửa 1 byte trên đĩa diễn ra như thế nào?",
+      "options": [
+        "Đọc toàn bộ block (512B/4KB), sửa byte đó rồi ghi lại toàn bộ block",
+        "Chỉ gửi lệnh HTTP PATCH",
+        "Ghi đè trực tiếp đúng 1 byte không cần đọc block",
+        "Xóa toàn bộ phân vùng đĩa"
+      ],
+      "answer": 0,
+      "explanation": "Ổ đĩa cứng đọc/ghi theo đơn vị block cố định, không hỗ trợ đọc/ghi lẻ một phần của block."
+    },
+    {
+      "id": 266,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Loại lưu trữ nào cung cấp giao diện tập tin (File Interface) và dễ mount trực tiếp vào Container?",
+      "options": [
+        "SAN (Storage Area Network)",
+        "NAS (Network Attached Storage)",
+        "CPU Register",
+        "PCIe Local Raw Disk"
+      ],
+      "answer": 1,
+      "explanation": "NAS cung cấp Network Filesystem nên dễ chia sẻ và mount trực tiếp vào mọi ứng dụng kể cả container."
+    },
+    {
+      "id": 267,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Loại lưu trữ đám mây nào hoàn toàn độc lập với hệ điều hành và mở rộng số lượng đối tượng gần như vô hạn?",
+      "options": [
+        "Object Storage (VD: Amazon S3, OpenStack Swift)",
+        "Block Storage cục bộ (DAS)",
+        "Hệ thống file FAT32",
+        "Bộ nhớ đệm L2 Cache"
+      ],
+      "answer": 0,
+      "explanation": "Object Storage định nghĩa giao diện riêng (HTTP/REST API), độc lập OS và mở rộng quy mô cực lớn."
+    },
+    {
+      "id": 268,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Hạ tầng chạy chung mạng Ethernet tiêu chuẩn cho cả lưu lượng ứng dụng lẫn lưu lượng lưu trữ được gọi là gì?",
+      "options": [
+        "Dedicated Fibre Channel SAN",
+        "Hyper-converged Infrastructure",
+        "Campus-wide Beowulf",
+        "Direct Attached Storage"
+      ],
+      "answer": 1,
+      "explanation": "Hyper-converged Infrastructure hội tụ lưu lượng ứng dụng và lưu trữ trên cùng hạ tầng mạng Ethernet."
+    },
+    {
+      "id": 269,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Rủi ro Vendor Lock-in có thể xuất hiện ở tầng dịch vụ Cloud nào?",
+      "options": [
+        "Không xuất hiện trong Cloud Computing",
+        "Chỉ duy nhất tầng IaaS",
+        "Chỉ duy nhất tầng SaaS",
+        "Cả ba tầng: IaaS, PaaS và SaaS"
+      ],
+      "answer": 3,
+      "explanation": "Vendor Lock-in xảy ra ở cả IaaS, PaaS và SaaS khi phụ thuộc API, công cụ quản trị hoặc định dạng dữ liệu đặc thù."
+    },
+    {
+      "id": 270,
+      "category": "Đề thi thật · Cloud & Ảo hóa (01–08)",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong máy chủ ảo hóa, thành phần nào cô lập mạng giữa các VM chạy trên CÙNG một máy chủ vật lý?",
+      "options": [
+        "Router biên BGP ngoài Internet",
+        "DNS Resolver công cộng",
+        "Ổ đĩa SAN",
+        "Virtual Switch bên trong máy chủ vật lý"
+      ],
+      "answer": 3,
+      "explanation": "Virtual Switch do nhà cung cấp Cloud quản lý nằm ngay trong máy chủ vật lý để kiểm soát và cô lập lưu lượng giữa các VM cùng host."
+    },
+    {
+      "id": 271,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "OpenStack hỗ trợ chủ yếu mô hình dịch vụ đám mây nào và các dịch vụ của nó giao tiếp qua giao thức gì?",
+      "options": [
+        "Chỉ làm cơ sở dữ liệu quan hệ; giao tiếp qua TDS",
+        "SaaS soạn thảo văn bản; giao tiếp thuần SOAP",
+        "Chỉ làm công cụ biên dịch C++; giao tiếp qua MPI",
+        "IaaS (Compute, Storage, Network, Image, Identity, Dashboard); giao tiếp thuần REST (không SOAP)"
+      ],
+      "answer": 3,
+      "explanation": "OpenStack là nền tảng Private/Public IaaS mã nguồn mở gồm Nova, Swift, Glance, Cinder, Neutron, Horizon, Keystone giao tiếp hoàn toàn qua REST API."
+    },
+    {
+      "id": 272,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong OpenStack, dịch vụ nào quản lý máy ảo (Compute, tương thích EC2 API)?",
+      "options": [
+        "Keystone",
+        "Swift",
+        "Cinder",
+        "Nova"
+      ],
+      "answer": 3,
+      "explanation": "Nova là dịch vụ Compute của OpenStack."
+    },
+    {
+      "id": 273,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong OpenStack, dịch vụ nào cung cấp lưu trữ đối tượng (Object Storage, tương thích S3 API)?",
+      "options": [
+        "Horizon",
+        "Swift",
+        "Cinder",
+        "Neutron"
+      ],
+      "answer": 1,
+      "explanation": "Swift cung cấp Object Storage phân tán tự nhân bản tương thích S3 API; Cinder là Block Storage."
+    },
+    {
+      "id": 274,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong OpenStack, dịch vụ nào cung cấp lưu trữ khối (Block Storage, tương thích EBS API) gắn vào máy ảo Nova?",
+      "options": [
+        "Keystone",
+        "Swift",
+        "Glance",
+        "Cinder"
+      ],
+      "answer": 3,
+      "explanation": "Cinder quản lý virtual block volumes gắn/tháo cho Nova instances."
+    },
+    {
+      "id": 275,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong OpenStack, dịch vụ nào quản lý tìm kiếm, đăng ký và cung cấp ảnh máy ảo (Raw, AMI, qcow2, VMDK...)?",
+      "options": [
+        "Glance",
+        "Nova",
+        "Horizon",
+        "Neutron"
+      ],
+      "answer": 0,
+      "explanation": "Glance là Image Service của OpenStack, hỗ trợ Raw, AMI, VHD, VDI, qcow2, VMDK và OVF."
+    },
+    {
+      "id": 276,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong OpenStack, dịch vụ nào quản lý mạng ảo và cấp phát địa chỉ IP?",
+      "options": [
+        "Swift",
+        "Horizon",
+        "Neutron",
+        "Keystone"
+      ],
+      "answer": 2,
+      "explanation": "Neutron là dịch vụ Networking của OpenStack."
+    },
+    {
+      "id": 277,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong OpenStack, dịch vụ nào cung cấp xác thực người dùng trung tâm (Identity Service)?",
+      "options": [
+        "Cinder",
+        "Horizon",
+        "Glance",
+        "Keystone"
+      ],
+      "answer": 3,
+      "explanation": "Keystone quản lý danh bạ người dùng và xác thực cho toàn bộ các dịch vụ OpenStack; Horizon là giao diện web Dashboard."
+    },
+    {
+      "id": 278,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong kiến trúc Eucalyptus, mỗi hạ tầng toàn hệ thống yêu cầu chính xác bao nhiêu Cloud Controller (CLC)?",
+      "options": [
+        "1 CLC cho mỗi máy ảo",
+        "Đúng 1 CLC duy nhất (meta-scheduler)",
+        "1 CLC trên mỗi máy chủ vật lý",
+        "Không cần CLC"
+      ],
+      "answer": 1,
+      "explanation": "Eucalyptus có đúng 1 CLC cho toàn hạ tầng, 1 CC và 1 SC cho mỗi site, và 1 NC trên mỗi nút vật lý."
+    },
+    {
+      "id": 279,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Thành phần Walrus trong Eucalyptus tương đương dịch vụ nào của AWS và có hạn chế kiến trúc gì?",
+      "options": [
+        "Tương đương Amazon S3 (lưu VM images), nhưng chỉ chạy single-node (không phân tán)",
+        "Tương đương Route 53, phân giải DNS toàn cầu",
+        "Tương đương Amazon RDS, hỗ trợ T-SQL",
+        "Tương đương Amazon EC2, chạy trên mọi nút vật lý"
+      ],
+      "answer": 0,
+      "explanation": "Walrus dùng S3 REST API nhưng chỉ chạy single-node (có thể thay bằng Riak Cloud Storage)."
+    },
+    {
+      "id": 280,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "intermediate",
+      "examStyle": true,
+      "question": "Trong Eucalyptus, khi Node Controller (NC) chưa có sẵn VM image cần khởi chạy, image được truyền tới NC bằng cách nào?",
+      "options": [
+        "Storage Controller broadcast image qua UDP",
+        "NC tự tải trực tiếp từ DockerHub qua HTTP",
+        "NC yêu cầu từ CLC, sau đó CLC truyền image từ Walrus xuống NC qua giao thức SCP",
+        "Người dùng phải chép bằng USB vào từng máy chủ"
+      ],
+      "answer": 2,
+      "explanation": "NC hỏi CLC → CLC lấy từ Walrus và gửi tới NC bằng SCP."
+    },
+    {
+      "id": 281,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong mạng ảo hóa của Eucalyptus, thành phần nào cấp địa chỉ IP và thành phần nào cấp địa chỉ MAC cho VM?",
+      "options": [
+        "IP do Hypervisor cấp; MAC do người dùng tự nhập",
+        "Eucalyptus không sử dụng địa chỉ MAC",
+        "Cả IP và MAC đều do Walrus cấp",
+        "IP do Eucalyptus cấp; MAC do Hypervisor cấp"
+      ],
+      "answer": 3,
+      "explanation": "Theo Slide 05 Case Study: IP do Eucalyptus cấp, MAC do Hypervisor cấp, và bảng ánh xạ IP/MAC do Eucalyptus duy trì."
+    },
+    {
+      "id": 282,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Eucalyptus sử dụng giao thức Web Services nào để giao tiếp giữa các thành phần?",
+      "options": [
+        "Thuần gRPC",
+        "Thuần REST (không SOAP)",
+        "SOAP + REST",
+        "Thuần TDS"
+      ],
+      "answer": 2,
+      "explanation": "Eucalyptus dùng SOAP + REST; OpenStack dùng thuần REST."
+    },
+    {
+      "id": 283,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Apache CloudStack và OpenNebula thuộc mô hình dịch vụ Cloud nào?",
+      "options": [
+        "PaaS",
+        "IaaS (Private Cloud)",
+        "SaaS",
+        "FaaS"
+      ],
+      "answer": 1,
+      "explanation": "OpenStack, Eucalyptus, Apache CloudStack và OpenNebula đều là nền tảng Private Cloud IaaS."
+    },
+    {
+      "id": 284,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "AppScale thuộc mô hình dịch vụ Cloud nào?",
+      "options": [
+        "PaaS (mã nguồn mở tương thích Google App Engine)",
+        "IaaS",
+        "Storage-as-a-Service",
+        "SaaS"
+      ],
+      "answer": 0,
+      "explanation": "AppScale là nền tảng Private PaaS mã nguồn mở."
+    },
+    {
+      "id": 285,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Ba thành phần chính của Microsoft Windows Azure Platform (PaaS Case Study) là gì?",
+      "options": [
+        "HDFS, MapReduce và HBase",
+        "Gateway, Watchdog và Prometheus",
+        "Nova, Glance và Neutron",
+        "Windows Azure, SQL Azure và AppFabric"
+      ],
+      "answer": 3,
+      "explanation": "Windows Azure Platform gồm Windows Azure (Compute/Storage/Fabric), SQL Azure (DBMS) và AppFabric (Service Bus/Access Control)."
+    },
+    {
+      "id": 286,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong Windows Azure Compute, Web Role và Worker Role khác nhau ở điểm nào?",
+      "options": [
+        "Worker Role chỉ chạy trên trình duyệt client",
+        "Web Role tương tác trực tiếp với người dùng; Worker Role xử lý các tác vụ phân tán chạy nền từ Web Role",
+        "Web Role lưu cơ sở dữ liệu SQL; Worker Role làm tường lửa",
+        "Cả hai đều không chạy trên VM Hyper-V"
+      ],
+      "answer": 1,
+      "explanation": "Web Role phục vụ giao tiếp người dùng (IIS 7/.NET), Worker Role xử lý nền; mỗi dịch vụ cần ít nhất 1 role."
+    },
+    {
+      "id": 287,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Ba loại lưu trữ của Windows Azure Storage là gì?",
+      "options": [
+        "HDFS, HFile và HLog",
+        "Blob, Table và Queue",
+        "SAN, NAS và DAS",
+        "EBS, EFS và S3"
+      ],
+      "answer": 1,
+      "explanation": "Windows Azure Storage cung cấp Blob (file văn bản/nhị phân), Table (cấu trúc nhẹ) và Queue (hàng đợi 8 KB/slice)."
+    },
+    {
+      "id": 288,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "intermediate",
+      "examStyle": true,
+      "question": "Trong Windows Azure Blob Storage, kích thước tối đa mỗi block của Block Blob và dung lượng tối đa của Page Blob lần lượt là bao nhiêu?",
+      "options": [
+        "Block Blob: 8 KB; Page Blob: 10 GB",
+        "Block Blob: 4 MB/block; Page Blob: 1 TB (đọc/ghi ngẫu nhiên qua X-Driver)",
+        "Block Blob: 1 TB; Page Blob: 4 MB",
+        "Block Blob: 64 MB; Page Blob: 128 MB"
+      ],
+      "answer": 1,
+      "explanation": "Block Blob hỗ trợ đọc/ghi theo đoạn tối đa 4 MB mỗi block; Page Blob hỗ trợ đọc/ghi ngẫu nhiên lên tới 1 TB."
+    },
+    {
+      "id": 289,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Kích thước mỗi mẩu tin (slice) trong Windows Azure Queue Storage là bao nhiêu?",
+      "options": [
+        "64 MB",
+        "4 MB",
+        "8 KB",
+        "10 GB"
+      ],
+      "answer": 2,
+      "explanation": "Azure Queue gồm các slice 8 KB dùng cho giao tiếp giữa frontend và backend."
+    },
+    {
+      "id": 290,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong Windows Azure, thành phần nào chạy bên trong từng VM để báo cáo trạng thái về Fabric Controller?",
+      "options": [
+        "Node Controller",
+        "TaskTracker",
+        "Fabric Agent",
+        "Kubelet"
+      ],
+      "answer": 2,
+      "explanation": "Mỗi VM có một Fabric Agent báo cáo trạng thái về Fabric Controller."
+    },
+    {
+      "id": 291,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "SQL Azure sử dụng giao thức truyền thông nào và giới hạn kích thước mỗi database đơn (trong slide NT533) là bao nhiêu?",
+      "options": [
+        "Giao thức TDS; tối đa 10 GB",
+        "Giao thức SOAP; tối đa 1 TB",
+        "Giao thức SSH; tối đa 64 MB",
+        "Giao thức MQTT; tối đa 8 KB"
+      ],
+      "answer": 0,
+      "explanation": "SQL Azure dùng T-SQL, giao tiếp qua giao thức TDS và có giới hạn 10 GB/DB trong kiến trúc slide NT533."
+    },
+    {
+      "id": 292,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Hai cơ chế giao tiếp của AppFabric Service Bus là gì?",
+      "options": [
+        "Pre-copy và Post-copy",
+        "Message Relay và Direct Connect",
+        "Active và Passive",
+        "Push và Pull"
+      ],
+      "answer": 1,
+      "explanation": "Service Bus hỗ trợ Message Relay (đứng giữa trung chuyển) và Direct Connect (dò thiết lập kênh trực tiếp)."
+    },
+    {
+      "id": 293,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Dịch vụ Access Control trong AppFabric cung cấp cơ chế bảo mật gì?",
+      "options": [
+        "Sao lưu dữ liệu định kỳ lên băng từ",
+        "Tạo mạng riêng VXLAN",
+        "Xác thực/phân quyền dạng Single Sign-On (SSO) chỉ cần 1 token cho nhiều dịch vụ",
+        "Chia file thành block 128 MB"
+      ],
+      "answer": 2,
+      "explanation": "AppFabric Access Control cung cấp SSO (Authentication & Authorization) cho Service Bus."
+    },
+    {
+      "id": 294,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "eyeOS thuộc mô hình dịch vụ Cloud nào và xây dựng trên nền tảng gì?",
+      "options": [
+        "Hệ điều hành nhân thực thay thế Linux",
+        "SaaS (WebOS chạy trên trình duyệt), xây dựng trên nền tảng LAMP",
+        "FaaS chạy trên Apache Kafka",
+        "IaaS quản lý máy ảo KVM"
+      ],
+      "answer": 1,
+      "explanation": "eyeOS là một open-source browser-based web desktop (SaaS/WebOS) dựa trên LAMP."
+    },
+    {
+      "id": 295,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Function as a Service (FaaS / Serverless) là phân nhánh của mô hình dịch vụ nào và có đặc điểm thanh toán ra sao?",
+      "options": [
+        "Phân nhánh của PaaS; thanh toán theo lượt gọi (payment per invocation) và hỗ trợ scale-to-zero",
+        "Chỉ áp dụng cho máy chủ vật lý tại chỗ",
+        "Phân nhánh của IaaS; bắt buộc thuê cố định theo năm",
+        "Phân nhánh của SaaS; miễn phí hoàn toàn"
+      ],
+      "answer": 0,
+      "explanation": "FaaS chạy các hàm stateless hướng sự kiện, scale về 0 khi không có tải và tính phí theo lượt gọi."
+    },
+    {
+      "id": 296,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Nhược điểm đặc trưng của FaaS đối với các ứng dụng cực nhạy độ trễ là gì?",
+      "options": [
+        "Không hỗ trợ kích hoạt qua HTTP",
+        "Không thể mở rộng khi tăng đột biến tải",
+        "Độ trễ khởi động nguội (Cold Start) khi tạo instance hàm mới để xử lý sự kiện",
+        "Phải tự cài đặt và vá lỗi nhân Linux"
+      ],
+      "answer": 2,
+      "explanation": "Khởi tạo container/runtime hàm khi đang ở trạng thái 0 instance tạo thêm độ trễ (Cold Start)."
+    },
+    {
+      "id": 297,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Thành phần nào trong kiến trúc OpenFaaS thu thập metrics để phục vụ tự động mở rộng (autoscaling)?",
+      "options": [
+        "Prometheus",
+        "CouchDB",
+        "ZooKeeper",
+        "Glance"
+      ],
+      "answer": 0,
+      "explanation": "OpenFaaS tích hợp sẵn Prometheus thu thập metrics kết hợp Gateway API, Function Watchdog và Docker Swarm/K8s."
+    },
+    {
+      "id": 298,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong Apache OpenWhisk, thành phần nào đóng vai trò hàng đợi tin nhắn giữa Controller và Invoker?",
+      "options": [
+        "Nginx",
+        "CouchDB",
+        "Apache Kafka",
+        "MinIO"
+      ],
+      "answer": 2,
+      "explanation": "Chuỗi kiến trúc OpenWhisk: Nginx → Controller (hỏi CouchDB) → Kafka → Invoker (Docker container)."
+    },
+    {
+      "id": 299,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong Apache OpenWhisk, thành phần nào liên kết một sự kiện (Trigger) với một hàm thực thi (Action)?",
+      "options": [
+        "Bucket",
+        "Watchdog",
+        "Pod",
+        "Rule"
+      ],
+      "answer": 3,
+      "explanation": "Mô hình lập trình OpenWhisk: Trigger (sự kiện) → Rule (liên kết) → Action (hàm thực thi)."
+    },
+    {
+      "id": 300,
+      "category": "Đề thi thật · IaaS/PaaS/SaaS/FaaS",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Dịch vụ Public FaaS nào được xây dựng trực tiếp trên nền Apache OpenWhisk giúp tránh Vendor Lock-in?",
+      "options": [
+        "Google Drive",
+        "AWS Elastic Beanstalk",
+        "IBM Cloud Functions",
+        "Amazon S3"
+      ],
+      "answer": 2,
+      "explanation": "Apache OpenWhisk là nền tảng của IBM Cloud Functions, cho phép port hàm giữa Private và Public Cloud không bị khóa nhà cung cấp."
+    },
+    {
+      "id": 301,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Node nào trong HDFS chịu trách nhiệm quản lý metadata (namespace, ánh xạ file→block→DataNode) của hệ thống?",
+      "options": [
+        "NameNode",
+        "TaskTracker",
+        "RegionServer",
+        "DataNode"
+      ],
+      "answer": 0,
+      "explanation": "NameNode (Master) quản lý File System Namespace, quyền truy cập và bảng ánh xạ File → Blocks → DataNodes."
+    },
+    {
+      "id": 302,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong MapReduce, khi một task (Map hoặc Reduce) thất bại thì điều gì xảy ra?",
+      "options": [
+        "Task đó bị bỏ qua và trả về kết quả thiếu dữ liệu",
+        "Toàn bộ dữ liệu trên HDFS bị xóa sạch lập tức",
+        "Người dùng phải khởi động lại toàn bộ cụm máy chủ bằng tay",
+        "Framework (JobTracker) tự động phát hiện lỗi và lập lịch chạy lại (re-execute) task đó trên một nút khỏe mạnh khác"
+      ],
+      "answer": 3,
+      "explanation": "MapReduce có cơ chế chịu lỗi tự động: JobTracker giám sát TaskTracker và tự động chạy lại các task thất bại trên nút khác."
+    },
+    {
+      "id": 303,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "intermediate",
+      "examStyle": true,
+      "question": "Output (dữ liệu trung gian) của Mapper trong MapReduce được lưu ở đâu?",
+      "options": [
+        "Gửi thẳng sang máy tính cá nhân của Client",
+        "Trên đĩa cục bộ (Local Disk) của nút chạy Mapper, KHÔNG lưu trên HDFS",
+        "Ghi trực tiếp vào HDFS với 3 bản sao nhân bản",
+        "Lưu hoàn toàn trong RAM của NameNode"
+      ],
+      "answer": 1,
+      "explanation": "Output của Mapper chỉ là dữ liệu trung gian nên được ghi xuống Local Disk của nút Mapper (tránh tốn chi phí nhân bản HDFS) và bị xóa sau khi job hoàn tất; chỉ output cuối cùng của Reducer mới ghi lên HDFS."
+    },
+    {
+      "id": 304,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "HDFS lưu trữ dữ liệu như thế nào?",
+      "options": [
+        "Chia file thành các gói 512 byte lưu trên RAM không có bản sao",
+        "Lưu nguyên vẹn toàn bộ file Petabyte vào duy nhất một ổ cứng của NameNode",
+        "Chia file thành các Block kích thước lớn (64 MB / 128 MB) và phân tán kèm nhân bản nhiều bản sao (mặc định 3) trên các DataNode",
+        "Chỉ lưu dưới dạng bảng quan hệ SQL chuẩn hóa"
+      ],
+      "answer": 2,
+      "explanation": "HDFS cắt file thành các block lớn (mọi block cùng kích thước trừ block cuối) và nhân bản trên nhiều DataNode theo chính sách Rack-aware."
+    },
+    {
+      "id": 305,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "MapReduce là gì?",
+      "options": [
+        "Mô hình lập trình và framework xử lý song song dữ liệu lớn phân tán theo các cặp `<key, value>` qua pha Map và pha Reduce",
+        "Giao thức định tuyến mạng tầng 3",
+        "Công cụ tạo máy ảo tương đương KVM",
+        "Hệ quản trị cơ sở dữ liệu quan hệ thay thế PostgreSQL"
+      ],
+      "answer": 0,
+      "explanation": "MapReduce chia nhỏ dữ liệu lớn để xử lý song song (Map) rồi gom/tổng hợp kết quả (Shuffle & Reduce) độc quyền trên các cặp `<key, value>`."
+    },
+    {
+      "id": 306,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Output cuối cùng của pha Reduce trong Hadoop MapReduce thường được lưu ở đâu?",
+      "options": [
+        "Trong file cấu hình của ZooKeeper",
+        "Chỉ nằm tạm trên RAM của TaskTracker rồi mất luôn",
+        "Trên hệ thống tập tin phân tán HDFS (có nhân bản bền vững)",
+        "Trên bộ nhớ đệm L1 Cache của CPU"
+      ],
+      "answer": 2,
+      "explanation": "Khác với Mapper output (lưu Local Disk), output cuối cùng của Reducer được ghi bền vững xuống HDFS."
+    },
+    {
+      "id": 307,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Apache Hadoop được viết bằng ngôn ngữ lập trình nào và có 2 tầng cốt lõi nào?",
+      "options": [
+        "Go — gồm tầng DNS và tầng Load Balancer",
+        "C++ — gồm tầng Mạng (VXLAN) và tầng Web (Nginx)",
+        "Java — gồm tầng Lưu trữ (HDFS) và tầng Xử lý (MapReduce)",
+        "Python — gồm tầng Container và tầng Hypervisor"
+      ],
+      "answer": 2,
+      "explanation": "Hadoop viết bằng Java gồm 2 tầng chính: HDFS (storage) và MapReduce (processing)."
+    },
+    {
+      "id": 308,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "HDFS được thiết kế lấy cảm hứng từ hệ thống nào của Google?",
+      "options": [
+        "Google File System (GFS)",
+        "Google Chrome OS",
+        "Google Bigtable",
+        "Google Spanner"
+      ],
+      "answer": 0,
+      "explanation": "HDFS dựa trên Google File System (GFS); HBase dựa trên Google Bigtable."
+    },
+    {
+      "id": 309,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Mô hình nhất quán (Coherency model) của HDFS là gì?",
+      "options": [
+        "Write-Once-Read-Many (chỉ đọc và ghi nối đuôi, không sửa nội dung đã ghi)",
+        "Sửa ngẫu nhiên trực tiếp mọi byte giữa file",
+        "Ghi nhiều lần nhưng không cho đọc",
+        "Xóa file ngay sau lần đọc đầu tiên"
+      ],
+      "answer": 0,
+      "explanation": "HDFS tối ưu cho đọc tuần tự batch theo mô hình Write-Once-Read-Many (append-only)."
+    },
+    {
+      "id": 310,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Nguyên lý \"Data Locality\" trong Hadoop nghĩa là gì?",
+      "options": [
+        "Di chuyển tác vụ tính toán đến chạy ngay tại nút đang chứa dữ liệu thay vì chuyển dữ liệu lớn qua mạng",
+        "Gom toàn bộ dữ liệu về nút NameNode trước khi chạy Map",
+        "Nén dữ liệu giảm kích thước 10 lần",
+        "Chỉ lưu dữ liệu trên máy tính cá nhân không nối mạng"
+      ],
+      "answer": 0,
+      "explanation": "\"Moving Computation is Cheaper than Moving Data\" — giúp giảm nghẽn mạng và tăng thông lượng cụm."
+    },
+    {
+      "id": 311,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Hai loại tín hiệu mà DataNode gửi định kỳ về NameNode là gì?",
+      "options": [
+        "Trigger và Rule",
+        "SYN và ACK",
+        "GET và POST",
+        "Heartbeat và Blockreport"
+      ],
+      "answer": 3,
+      "explanation": "Heartbeat báo nút còn sống; Blockreport liệt kê danh sách toàn bộ block đang lưu trên DataNode."
+    },
+    {
+      "id": 312,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "intermediate",
+      "examStyle": true,
+      "question": "Với hệ số nhân bản `r = 3`, chính sách Rack-aware của HDFS đặt 3 bản sao như thế nào?",
+      "options": [
+        "Đặt trên 3 rack hoàn toàn khác nhau",
+        "2 bản sao ở NameNode và 1 bản sao ở Client",
+        "1 bản sao ở local rack, 1 bản sao ở remote rack, và 1 bản sao trên nút khác cùng remote rack đó",
+        "Cả 3 bản sao ở cùng 1 nút trong local rack"
+      ],
+      "answer": 2,
+      "explanation": "Chính sách 1 (local rack) + 2 (cùng 1 remote rack) vừa chịu lỗi sập cả 1 rack vừa tối ưu băng thông ghi liên rack."
+    },
+    {
+      "id": 313,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Hệ thống cây thư mục Namespace của HDFS có hỗ trợ hard link hay soft link không?",
+      "options": [
+        "Hỗ trợ đầy đủ cả hard link và soft link",
+        "Chỉ hỗ trợ hard link",
+        "Chỉ hỗ trợ soft link",
+        "Không hỗ trợ cả hard link lẫn soft link"
+      ],
+      "answer": 3,
+      "explanation": "HDFS dùng cây thư mục phân cấp truyền thống nhưng không hỗ trợ hard link hay soft link."
+    },
+    {
+      "id": 314,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong kiến trúc MapReduce cổ điển, hai thành phần Master và Slave có tên là gì?",
+      "options": [
+        "HMaster và RegionServer",
+        "JobTracker (Master) và TaskTracker (Slave)",
+        "Controller và Invoker",
+        "CLC và NC"
+      ],
+      "answer": 1,
+      "explanation": "1 Master JobTracker lập lịch/giám sát/chạy lại task lỗi; mỗi nút cụm chạy 1 Slave TaskTracker."
+    },
+    {
+      "id": 315,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Vai trò của Combiner trong MapReduce là gì?",
+      "options": [
+        "Phân chia file gốc thành các block 64 MB",
+        "Thay thế hoàn toàn NameNode trong HDFS",
+        "Sắp xếp dữ liệu trên máy Client",
+        "Tổng hợp cục bộ (local aggregation) đầu ra của từng Mapper trước pha Shuffle để giảm lưu lượng mạng"
+      ],
+      "answer": 3,
+      "explanation": "Combiner gom các cặp cùng khóa ngay tại nút Mapper trước khi truyền qua mạng sang Reducer."
+    },
+    {
+      "id": 316,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong pha Shuffle của MapReduce, kỹ thuật nào giúp phân bố các khóa đồng đều tới các Reducer mà không cần bảng ánh xạ lớn?",
+      "options": [
+        "Hàm băm (Hash Function) áp dụng trên khóa",
+        "Gửi tất cả khóa về duy nhất 1 Reducer",
+        "Chọn ngẫu nhiên Reducer cho từng cặp kể cả trùng khóa",
+        "Phân loại chỉ theo chữ cái đầu tiên của khóa"
+      ],
+      "answer": 0,
+      "explanation": "Băm toàn bộ khóa vừa đảm bảo cùng khóa về đúng 1 Reducer, vừa rải đều tải tránh lệch khóa (data skew)."
+    },
+    {
+      "id": 317,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "intermediate",
+      "examStyle": true,
+      "question": "Trong bài toán WordCount, với dòng đầu vào `Hello World Bye World`, sau pha Map và Local Combiner kết quả của Mapper đó là gì?",
+      "options": [
+        "`<Hello, 1>`, `<World, 1>`, `<Bye, 1>`, `<World, 1>`",
+        "`<Hello, 2>`, `<World, 2>`, `<Bye, 1>`",
+        "`<World, 4>`",
+        "`<Bye, 1>`, `<Hello, 1>`, `<World, 2>`"
+      ],
+      "answer": 3,
+      "explanation": "Local Combiner sắp xếp theo khóa và cộng dồn 2 lần xuất hiện của `World` thành `<World, 2>`."
+    },
+    {
+      "id": 318,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Apache HBase là loại cơ sở dữ liệu nào và mô phỏng theo hệ thống nào của Google?",
+      "options": [
+        "CSDL phân tán phi quan hệ hướng cột (column-oriented), mô phỏng Google Bigtable",
+        "Bộ nhớ đệm Key-Value thuần RAM, mô phỏng Memcached",
+        "CSDL quan hệ SQL, mô phỏng Oracle",
+        "Hệ thống tập tin phân tán, mô phỏng GFS"
+      ],
+      "answer": 0,
+      "explanation": "HBase là NoSQL phân tán hướng cột dựa trên Google Bigtable, lưu trữ bền vững trên HDFS."
+    },
+    {
+      "id": 319,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong HBase, thành phần nào xử lý trực tiếp yêu cầu đọc/ghi của Client, flush cache xuống HDFS và giữ HLog?",
+      "options": [
+        "JobTracker",
+        "HMaster",
+        "ZooKeeper",
+        "RegionServer (TabletServer)"
+      ],
+      "answer": 3,
+      "explanation": "RegionServer phục vụ các Regions, xử lý Client R/W, flush cache ra HDFS và duy trì HLog; HMaster chỉ gán Region và cân bằng tải."
+    },
+    {
+      "id": 320,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Thành phần nào cung cấp khóa phân tán, định vị `-ROOT-` region và bầu chọn HMaster trong HBase?",
+      "options": [
+        "Apache ZooKeeper",
+        "Apache Kafka",
+        "Horizon",
+        "NameNode"
+      ],
+      "answer": 0,
+      "explanation": "ZooKeeper đảm nhận coordination, distributed locking, định vị `-ROOT-` region và master election/recovery cho HBase."
+    },
+    {
+      "id": 321,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Dữ liệu bền vững của HBase được lưu trên HDFS dưới dạng tệp gì?",
+      "options": [
+        "CSV",
+        "VMDK",
+        "HFile (tương đương SSTable trong Bigtable)",
+        "qcow2"
+      ],
+      "answer": 2,
+      "explanation": "HBase lưu bền vững dưới dạng HFile trên HDFS nên hiệu năng HBase phụ thuộc trực tiếp vào HDFS."
+    },
+    {
+      "id": 322,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong HBase, các hàng (Rows) được sắp xếp theo thứ tự nào?",
+      "options": [
+        "Thứ tự địa chỉ IP của RegionServer",
+        "Thứ tự kích thước cột lớn đến nhỏ",
+        "Thứ tự từ điển theo byte (byte-lexicographic) của Row Key",
+        "Thứ tự ngẫu nhiên theo hàm băm MD5"
+      ],
+      "answer": 2,
+      "explanation": "Hàng trong HBase sắp xếp byte-lexicographic theo Row Key và tự tách động thành các Region `[startKey, endKey]`."
+    },
+    {
+      "id": 323,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong HBase, đơn vị tinh chỉnh hiệu năng (unit of performance tuning) là gì?",
+      "options": [
+        "Column Family",
+        "Table Name",
+        "HLog",
+        "Timestamp"
+      ],
+      "answer": 0,
+      "explanation": "Cột được gom vào Column Family (`<family>:<label>`) và lưu tách riêng vật lý nên Column Family là đơn vị tinh chỉnh hiệu năng."
+    },
+    {
+      "id": 324,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "intermediate",
+      "examStyle": true,
+      "question": "Ở góc nhìn lưu trữ vật lý (Physical View), một bảng HBase có 3 Column Families được lưu trữ như thế nào?",
+      "options": [
+        "Lưu hoàn toàn trên ZooKeeper",
+        "Gộp toàn bộ các cột nằm liền kề trên cùng 1 dòng duy nhất",
+        "Chỉ lưu duy nhất Column Family đầu tiên",
+        "Tách thành 3 nhóm tệp/bảng vật lý riêng biệt tương ứng từng Column Family"
+      ],
+      "answer": 3,
+      "explanation": "Conceptual View nhìn như 1 bảng lớn; Physical View tách theo từng Column Family."
+    },
+    {
+      "id": 325,
+      "category": "Đề thi thật · Hadoop, HDFS, MR & HBase",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Vì sao không nên dùng Hadoop MapReduce cho tập dữ liệu rất nhỏ?",
+      "options": [
+        "Hadoop không đọc được file nhỏ hơn 1 TB",
+        "HDFS sẽ tự động xóa file nhỏ",
+        "MapReduce chỉ chạy được trên Windows",
+        "Chi phí phụ trội (split, shuffle qua mạng, khởi tạo task, I/O) khiến chạy chậm hơn máy đơn"
+      ],
+      "answer": 3,
+      "explanation": "Overhead phân tán và truyền mạng làm MapReduce chỉ phát huy sức mạnh trên tập dữ liệu rất lớn."
+    },
+    {
+      "id": 326,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong Kubernetes, một \"Pod\" đại diện cho điều gì?",
+      "options": [
+        "Đơn vị triển khai và quản lý nhỏ nhất gồm 1 hoặc vài container gắn chặt chạy chung 1 node và mạng cục bộ",
+        "Một máy ảo Hyper-V chạy hệ điều hành Windows",
+        "Một bản sao lưu ổ cứng trên Amazon S3",
+        "Toàn bộ một trung tâm dữ liệu vật lý"
+      ],
+      "answer": 0,
+      "explanation": "Kubernetes quản lý Pod (không quản lý container rời rạc); các container trong cùng Pod chia sẻ mạng cục bộ và có thể dùng chung volume."
+    },
+    {
+      "id": 327,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "intermediate",
+      "examStyle": true,
+      "question": "Hệ thống quản lý container Docker Swarm sử dụng thuật toán/chiến lược nào để lập lịch phân bổ container (scheduling) và cân bằng tải lưu lượng (load balancing)?",
+      "options": [
+        "Chỉ dùng thuật toán Dijkstra tìm đường ngắn nhất",
+        "Chiến lược lập lịch Spread (mặc định — phân bổ đều theo số container/tài nguyên, ngoài ra có Binpack/Random) và cân bằng tải Round-Robin qua Ingress Routing Mesh",
+        "Không có cơ chế lập lịch hay cân bằng tải tích hợp sẵn",
+        "Chỉ dùng hàm băm MapReduce Shuffle"
+      ],
+      "answer": 1,
+      "explanation": "Docker Swarm mặc định dùng chiến lược **Spread** (rải đều container/task lên các node ít tải nhất; bên cạnh Binpack/Random) và cân bằng tải nội bộ bằng **Ingress Routing Mesh (Round-Robin / IPVS)**."
+    },
+    {
+      "id": 328,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "intermediate",
+      "examStyle": true,
+      "question": "Các Manager Node trong Docker Swarm sử dụng thuật toán đồng thuận (consensus algorithm) nào để duy trì trạng thái cụm nhất quán?",
+      "options": [
+        "Raft Consensus Algorithm",
+        "Amdahl Algorithm",
+        "Bellman-Ford Algorithm",
+        "RSA Encryption"
+      ],
+      "answer": 0,
+      "explanation": "Docker Swarm tích hợp sẵn thuật toán đồng thuận **Raft** giữa các Manager nodes (yêu cầu số lẻ `2N+1` Manager để chịu lỗi tối đa `N` nút và tránh Split-Brain)."
+    },
+    {
+      "id": 329,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Hai loại vai trò nút (Node Roles) trong một cụm Docker Swarm là gì?",
+      "options": [
+        "JobTracker và TaskTracker",
+        "Manager Node (quản trị, lập lịch, đồng thuận Raft) và Worker Node (thực thi các Task/Container)",
+        "Web Role và Worker Role",
+        "NameNode và DataNode"
+      ],
+      "answer": 1,
+      "explanation": "Cụm Docker Swarm gồm Manager nodes (điều phối & duy trì trạng thái cụm) và Worker nodes (chạy container tasks)."
+    },
+    {
+      "id": 330,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Lệnh nào dùng để khởi tạo một cụm Docker Swarm mới trên Manager Node và lệnh nào để Worker Node gia nhập cụm?",
+      "options": [
+        "`docker start cluster` và `docker login`",
+        "`kubectl init` và `kubectl join`",
+        "`mpirun` và `mpicc`",
+        "`docker swarm init` và `docker swarm join --token <TOKEN> <MANAGER-IP>:2377`"
+      ],
+      "answer": 3,
+      "explanation": "`docker swarm init` khởi tạo cụm và sinh join-token; các node khác dùng `docker swarm join` kết nối vào cổng 2377."
+    },
+    {
+      "id": 331,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "intermediate",
+      "examStyle": true,
+      "question": "Để chịu được lỗi sập tối đa 2 Manager Node trong Docker Swarm (theo cơ chế Raft Quorum `2N+1`), cụm cần tối thiểu bao nhiêu Manager Node?",
+      "options": [
+        "5 Manager Nodes",
+        "3 Manager Nodes",
+        "2 Manager Nodes",
+        "4 Manager Nodes"
+      ],
+      "answer": 0,
+      "explanation": "Theo Raft, cụm cần đa số phiếu (`quorum = floor(M/2) + 1`), nên muốn chịu lỗi `N = 2` nút cần tối thiểu `2*2 + 1 = 5` Manager nodes."
+    },
+    {
+      "id": 332,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "intermediate",
+      "examStyle": true,
+      "question": "So sánh Docker Swarm và Kubernetes về mặt KIẾN TRÚC, nhận định nào ĐÚNG?",
+      "options": [
+        "Docker Swarm yêu cầu cài riêng cụm etcd và CNI plugin phức tạp hơn Kubernetes",
+        "Docker Swarm tích hợp sẵn trong Docker Engine, nhẹ, cấu hình đơn giản (đơn vị Service/Task); Kubernetes có Control Plane tách biệt (API Server, etcd, Scheduler, Controller Manager), đơn vị Pod, phức tạp hơn nhưng cực kỳ linh hoạt",
+        "Docker Swarm không hỗ trợ Rolling Update hay cân bằng tải",
+        "Kubernetes chỉ chạy được trên 1 máy đơn không hỗ trợ cụm nhiều node"
+      ],
+      "answer": 1,
+      "explanation": "Docker Swarm gọn nhẹ tích hợp ngay trong Docker Engine; Kubernetes mô-đun hóa cao, hỗ trợ mở rộng (CRD/Operators) và quản trị phức tạp hơn."
+    },
+    {
+      "id": 333,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "intermediate",
+      "examStyle": true,
+      "question": "So sánh Docker Swarm và Kubernetes về mặt HIỆU SUẤT và KHẢ NĂNG MỞ RỘNG, phát biểu nào ĐÚNG?",
+      "options": [
+        "Kubernetes không hỗ trợ tự động mở rộng (autoscaling)",
+        "Docker Swarm luôn mở rộng tốt hơn Kubernetes ở cụm trên 5.000 node",
+        "Docker Swarm có sẵn HPA tích hợp đầy đủ hơn Kubernetes",
+        "Docker Swarm tiêu tốn ít RAM/CPU và khởi động nhanh cho cụm nhỏ/vừa; Kubernetes vượt trội ở quy mô lớn (hàng nghìn node), hỗ trợ auto-scaling (HPA/Cluster Autoscaler) và self-healing mạnh mẽ hơn"
+      ],
+      "answer": 3,
+      "explanation": "Swarm thắng về độ nhẹ & tốc độ triển khai cụm nhỏ/vừa; Kubernetes thắng áp đảo về khả năng mở rộng production quy mô lớn, autoscaling (HPA) và hệ sinh thái."
+    },
+    {
+      "id": 334,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Cơ chế Ingress Routing Mesh trong Docker Swarm giúp làm gì?",
+      "options": [
+        "Cho phép gửi request tới bất kỳ node nào trong Swarm trên cổng đã publish và tự động định tuyến/cân bằng tải tới container đang chạy dịch vụ đó",
+        "Biên dịch mã nguồn Java thành Docker image",
+        "Thay thế hệ điều hành Linux trên Worker node",
+        "Lưu trữ lâu dài các tệp hình ảnh 100 GB"
+      ],
+      "answer": 0,
+      "explanation": "Routing Mesh định tuyến lưu lượng đến bất kỳ nút nào trong cụm tới đúng container replica khả dụng (kể cả khi nút nhận request không chạy container đó)."
+    },
+    {
+      "id": 335,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong Kubernetes, thành phần nào thuộc Control Plane chịu trách nhiệm chọn Worker Node phù hợp để đặt Pod mới?",
+      "options": [
+        "Container Runtime (`containerd`)",
+        "Service Proxy (`kube-proxy`)",
+        "Scheduler (`kube-scheduler`)",
+        "Kubelet"
+      ],
+      "answer": 2,
+      "explanation": "Scheduler thuộc Control Plane quyết định đặt Pod lên node nào dựa trên tài nguyên và ràng buộc."
+    },
+    {
+      "id": 336,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong Kubernetes, agent chạy trên mỗi Worker Node giao tiếp với API Server để quản lý vòng đời các Pod trên node đó là gì?",
+      "options": [
+        "Kubelet",
+        "Controller Manager",
+        "Scheduler",
+        "etcd"
+      ],
+      "answer": 0,
+      "explanation": "Mỗi Worker Node chạy 3 thành phần chính: Kubelet, Container Runtime và Service Proxy (`kube-proxy`)."
+    },
+    {
+      "id": 337,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong Kubernetes Pod, vai trò của Init Container là gì?",
+      "options": [
+        "Thay thế API Server khi Master gặp sự cố",
+        "Làm giao diện web quản trị cụm",
+        "Chạy sau khi container ứng dụng bị lỗi để xóa log",
+        "Chạy hoàn tất trước các container ứng dụng để thiết lập hoặc kiểm tra môi trường khởi tạo"
+      ],
+      "answer": 3,
+      "explanation": "Init container chạy trước app containers để setup/verify môi trường (VD thiết lập mạng trong PEERING pod)."
+    },
+    {
+      "id": 338,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Ba cặp Khối xây dựng (Building Blocks) ↔ Hệ điều phối (Orchestrator) chuẩn trong Slide 10 là gì?",
+      "options": [
+        "TCP ↔ DNS; UDP ↔ NAT; IP ↔ VLAN",
+        "VMs ↔ Hadoop; Containers ↔ Walrus; MapReduce ↔ Horizon",
+        "Map/Reduce ↔ Hadoop & YARN; Containers ↔ Kubernetes; VMs ↔ OpenStack",
+        "HTML ↔ Nginx; SQL ↔ Redis; CSS ↔ Kafka"
+      ],
+      "answer": 2,
+      "explanation": "Slide 10 nêu rõ 3 ví dụ: Map/Reduce (Hadoop & YARN), Containers (Kubernetes), Virtual Machines (OpenStack)."
+    },
+    {
+      "id": 339,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Khác biệt giữa đặc tả tự động hóa kiểu Declarative và Imperative là gì?",
+      "options": [
+        "Declarative chỉ chạy được trên Windows",
+        "Hai kiểu đặc tả hoàn toàn giống nhau",
+        "Imperative không cần viết lệnh nào",
+        "Declarative mô tả trạng thái kết quả mong muốn (WHAT); Imperative chỉ rõ từng hành động cần thực thi (HOW)"
+      ],
+      "answer": 3,
+      "explanation": "Declarative khai báo kết quả đích (VD Kubernetes YAML); Imperative ra lệnh từng bước."
+    },
+    {
+      "id": 340,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong mô hình phân phối cấu hình kiểu Pull, yêu cầu bắt buộc trên mỗi máy con được quản lý là gì?",
+      "options": [
+        "Phải chạy một Agent trên mỗi thiết bị để chủ động hỏi trung tâm cập nhật cấu hình",
+        "Máy trung tâm phải mở SSH tới mọi máy con liên tục",
+        "Mỗi máy con phải chạy một hypervisor riêng",
+        "Không cần cài bất kỳ phần mềm nào trên máy con"
+      ],
+      "answer": 0,
+      "explanation": "Push: trung tâm đẩy xuống (cần biết mọi máy); Pull: mỗi máy chạy agent tự kéo cấu hình từ trung tâm."
+    },
+    {
+      "id": 341,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Cấp độ cao nhất trong 5 cấp độ tự động hóa Datacenter (Slide 09) là gì?",
+      "options": [
+        "Monitoring & Measurement",
+        "Trends & Prediction",
+        "Automated Troubleshooting (tự khắc phục/định tuyến tránh lỗi, thường dùng thống kê nâng cao hoặc AI)",
+        "Deployment & Configuration"
+      ],
+      "answer": 2,
+      "explanation": "5 cấp độ: Deployment & Config → Monitoring → Trends & Prediction → Root Cause Analysis → Automated Troubleshooting."
+    },
+    {
+      "id": 342,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Ưu điểm vận hành nổi bật của kiến trúc Microservices so với Monolithic là gì?",
+      "options": [
+        "Cô lập lỗi tốt, triển khai nhanh và có thể scale độc lập từng dịch vụ theo đúng nhu cầu tải",
+        "Không cần giao tiếp qua mạng nhờ dùng chung shared memory",
+        "Loại bỏ hoàn toàn nguy cơ lỗi dây chuyền",
+        "Giảm số lượng thành phần cần giám sát xuống còn 1"
+      ],
+      "answer": 0,
+      "explanation": "Microservices giúp scale hạt mịn từng chức năng, cô lập lỗi và nâng cấp độc lập."
+    },
+    {
+      "id": 343,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Hiện tượng một microservice bị lỗi kéo theo hàng loạt microservice gọi nó cùng sập được gọi là gì?",
+      "options": [
+        "Link Aggregation",
+        "Cascading errors (Lỗi dây chuyền)",
+        "Live Migration",
+        "Data Locality"
+      ],
+      "answer": 1,
+      "explanation": "Cascading errors là một trong 6 nhược điểm lớn của kiến trúc Microservices trong Slide 12."
+    },
+    {
+      "id": 344,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Giữa JSON, XML, Pickle và ProtoBuf, định dạng nào mã hóa NHỊ PHÂN và ĐỘC LẬP NGÔN NGỮ (language-agnostic)?",
+      "options": [
+        "ProtoBuf (Protocol Buffers)",
+        "XML (dạng văn bản Text)",
+        "Pickle (chỉ riêng Python)",
+        "JSON (dạng văn bản Text)"
+      ],
+      "answer": 0,
+      "explanation": "ProtoBuf và Cap'n Proto là mã hóa nhị phân nhỏ gọn, nhanh và độc lập ngôn ngữ; Pickle riêng Python; JSON/XML là Text."
+    },
+    {
+      "id": 345,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Lợi ích cốt lõi của Service Mesh Proxy trong kiến trúc Microservices là gì?",
+      "options": [
+        "Lưu trữ toàn bộ dữ liệu thay thế cơ sở dữ liệu",
+        "Thay thế hoàn toàn Docker và Kubernetes",
+        "Cung cấp Load Balancing, Discovery, Security và Monitoring cho giao tiếp dịch vụ mà KHÔNG cần sửa mã nguồn ứng dụng",
+        "Gộp tất cả microservices lại thành 1 file thực thi duy nhất"
+      ],
+      "answer": 2,
+      "explanation": "Proxy agent của Service Mesh hiểu giao thức phổ biến và trung gian hóa mọi kết nối dịch vụ một cách trong suốt."
+    },
+    {
+      "id": 346,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong giám sát nút hệ phân tán (Slide 13), phép thăm dò nào kiểm tra được cả mạng, ứng dụng VÀ cơ sở dữ liệu?",
+      "options": [
+        "ARP request",
+        "Ping",
+        "Simple request",
+        "Complex request"
+      ],
+      "answer": 3,
+      "explanation": "Ping chỉ kiểm tra mạng; Simple request kiểm tra mạng + app; Complex request kiểm tra mạng + app + DB."
+    },
+    {
+      "id": 347,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Nguyên lý hoạt động cốt lõi của một vòng lặp điều khiển (Control Loop) trong Kubernetes là gì?",
+      "options": [
+        "Tắt ngẫu nhiên các Pod mỗi 5 phút",
+        "Chỉ chạy duy nhất 1 lần khi cài đặt hệ điều hành rồi dừng hẳn",
+        "Liên tục so sánh Trạng thái hiện tại (Current State) với Trạng thái mong muốn (Desired State) và thực hiện hành động điều chỉnh",
+        "Yêu cầu quản trị viên nhấn nút xác nhận cho từng gói tin"
+      ],
+      "answer": 2,
+      "explanation": "Kubernetes Controllers chạy control loop vô hạn để đưa Current State tiến về Desired State."
+    },
+    {
+      "id": 348,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "intermediate",
+      "examStyle": true,
+      "question": "Trong Autoscaling, hiện tượng Hysteresis dễ dẫn tới hậu quả gì nếu bộ điều khiển không có Stabilization Window?",
+      "options": [
+        "Biến ứng dụng thành kiến trúc Monolithic",
+        "Ngắt vĩnh viễn kết nối tới cơ sở dữ liệu",
+        "Dao động mất ổn định (Instability) — scale-out thừa rồi scale-in quá mạnh lặp đi lặp lại",
+        "Tăng dung lượng ổ đĩa cứng lên gấp đôi"
+      ],
+      "answer": 2,
+      "explanation": "Vì Pod mới cần thời gian khởi động và nhận tải từ LB, phản ứng quá sớm khi chưa có stabilization window gây dao động bất ổn."
+    },
+    {
+      "id": 349,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Ưu điểm của cơ chế điều khiển Event-based so với Polling định kỳ trong Kubernetes Controller là gì?",
+      "options": [
+        "Giảm overhead hệ thống và phản ứng nhanh hơn vì chỉ hành động khi có sự kiện đổi trạng thái",
+        "Không cần API Server",
+        "Chỉ hoạt động khi không có tải",
+        "Không cần theo dõi tài nguyên"
+      ],
+      "answer": 0,
+      "explanation": "Event-based control nhận thông báo ngay khi có thay đổi thay vì tốn tài nguyên hỏi định kỳ."
+    },
+    {
+      "id": 350,
+      "category": "Đề thi thật · Docker Swarm, K8s & Controllers",
+      "difficulty": "basic",
+      "examStyle": true,
+      "question": "Trong Kubernetes, Controller nào chịu trách nhiệm phát hiện và phản ứng khi một Worker Node bị ngừng hoạt động (fail)?",
+      "options": [
+        "Token controller",
+        "Node controller",
+        "Endpoints controller",
+        "Job controller"
+      ],
+      "answer": 1,
+      "explanation": "Node controller theo dõi và phản ứng khi node sập; Job controller quản lý tác vụ chạy 1 lần đến hoàn tất; Endpoints controller lo naming/discovery."
     }
   ],
   "glossary": [
@@ -4765,6 +7027,96 @@
       "scope": "reference",
       "definition": "Đối phó độ phức tạp nội tại (nhân bản trạng thái, tương tác hàm mũ, độ trễ, deadlock) bằng: **(1) Prototypes**, **(2) Analytical Models**, **(3) Extensive Automated Testing (CI/CD)**.",
       "note": "Thuộc Slide 18 (Handling Complexity) — **tham khảo thêm**."
+    },
+    {
+      "term": "Docker Swarm (Manager / Worker & Raft)",
+      "abbr": "Container Orchestration · Lab & Tự luận",
+      "category": "Cloud 09–10 & 12–13: Cloud-Native",
+      "chapter": "Chương 12 · Cloud 10 & Lab",
+      "sectionId": "automation-orchestration",
+      "scope": "exam",
+      "definition": "Hệ điều phối tích hợp sẵn trong Docker Engine gồm **Manager Nodes** (quản trị, lập lịch, đồng thuận **Raft** cần số lẻ `2N+1` nút để chịu lỗi `N` nút) và **Worker Nodes** (chạy container **Task**).",
+      "note": "Lệnh: `docker swarm init`, `docker swarm join --token ... <IP>:2377`, `docker service create`."
+    },
+    {
+      "term": "Docker Swarm Scheduling & Routing Mesh",
+      "abbr": "Spread / Binpack / Round-Robin",
+      "category": "Cloud 09–10 & 12–13: Cloud-Native",
+      "chapter": "Chương 12 · Cloud 10 & Lab",
+      "sectionId": "automation-orchestration",
+      "scope": "exam",
+      "definition": "Scheduler phân bổ Task theo chiến lược **Spread** (mặc định — rải đều các nút), **Binpack** (dồn chặt), hoặc **Random**. **Ingress Routing Mesh** cân bằng tải nội bộ bằng **Round-Robin (IPVS)** tới mọi replica bất kể request vào nút nào.",
+      "note": "Rất hay ra trắc nghiệm dạng: *\"Docker sử dụng thuật toán/cơ chế nào để phân bổ tải?\"*"
+    },
+    {
+      "term": "Docker Swarm vs Kubernetes",
+      "abbr": "Kiến trúc & Hiệu suất · Tự luận",
+      "category": "Cloud 09–10 & 12–13: Cloud-Native",
+      "chapter": "Chương 12 & 14",
+      "sectionId": "automation-orchestration",
+      "scope": "exam",
+      "definition": "**Swarm**: tích hợp Docker Engine, đơn vị `Service/Task`, rất nhẹ & cài nhanh cho cụm nhỏ/vừa. **K8s**: Control Plane tách biệt (`API Server, etcd, Scheduler, Controller Manager`), đơn vị `Pod`, mở rộng hàng nghìn node & auto-scaling (**HPA**) mạnh vượt trội.",
+      "note": "Câu tự luận kinh điển trong đề thi thật NT533!"
+    },
+    {
+      "term": "Mapper Output vs Reducer Output",
+      "abbr": "Local Disk vs HDFS",
+      "category": "Cloud 11: Hadoop & HBase",
+      "chapter": "Chương 10 · Cloud 11 & thu4n",
+      "sectionId": "hadoop-hdfs-mapreduce",
+      "scope": "exam",
+      "definition": "**Output của Mapper** lưu tạm trên **đĩa cục bộ (Local Disk)** của nút chạy Mapper (**KHÔNG** lưu HDFS để tránh tốn nhân bản 3x) và bị xóa sau khi job xong. **Output của Reducer** được ghi bền vững xuống **HDFS**.",
+      "note": "Câu bẫy trắc nghiệm cực hay ra thi: thấy HDFS là chọn nhầm ngay nếu không nhớ!"
+    },
+    {
+      "term": "MapReduce Task Failure & Speculative Execution",
+      "abbr": "Chịu lỗi tự động trong MapReduce",
+      "category": "Cloud 11: Hadoop & HBase",
+      "chapter": "Chương 10 · Cloud 11 & thu4n",
+      "sectionId": "hadoop-hdfs-mapreduce",
+      "scope": "exam",
+      "definition": "Khi 1 Map/Reduce task thất bại hoặc mất Heartbeat, **JobTracker tự động lập lịch chạy lại (re-execute)** task đó trên nút khỏe khác. **Speculative Execution** chạy thêm bản dự phòng cho task chậm bất thường (*straggler*).",
+      "note": "Giúp toàn bộ Job không bị sập khi 1 trong hàng nghìn máy chủ gặp sự cố."
+    },
+    {
+      "term": "Message-Passing vs Shared Memory",
+      "abbr": "Ưu điểm Distributed Memory",
+      "category": "Week 1: Client-Server & Laws",
+      "chapter": "Chương 1 · Slideset 01",
+      "sectionId": "fundamentals-laws",
+      "scope": "exam",
+      "definition": "**Message-Passing** (trên Distributed Memory) tránh tranh chấp bus bộ nhớ chung & chi phí phần cứng Cache Coherence, nên **mở rộng quy mô cực tốt trên hàng nghìn nút phổ thông**; bù lại truyền qua mạng chậm hơn RAM cục bộ.",
+      "note": "Hai thư viện Message-Passing chuẩn trong môn học là **PVM** và **MPI**."
+    },
+    {
+      "term": "Bài toán KHÔNG phù hợp tính toán song song",
+      "abbr": "Tuần tự chặt (Strict Sequential)",
+      "category": "Week 1: Client-Server & Laws",
+      "chapter": "Chương 1 · Slideset 01",
+      "sectionId": "fundamentals-laws",
+      "scope": "exam",
+      "definition": "Các bài toán có **phụ thuộc dữ liệu tuần tự chặt** (bước sau bắt buộc chờ kết quả bước trước) hoặc dữ liệu không thể chia tách độc lập (`1 - P` quá lớn → Định luật Amdahl chặn cứng SpeedUp).",
+      "note": "Đối lập với các bài toán *Divide & Conquer* hay *Embarrassingly Parallel* (Monte Carlo, Render khung hình)."
+    },
+    {
+      "term": "MPI_Reduce",
+      "abbr": "Hàm gom & tổng hợp MPI",
+      "category": "Week 2: Cluster Computing",
+      "chapter": "Chương 2 · Slideset 02",
+      "sectionId": "cluster-computing",
+      "scope": "exam",
+      "definition": "`MPI_Reduce(sendbuf, recvbuf, count, datatype, op, root, comm)`: thu gom dữ liệu từ **mọi tiến trình** trong communicator, áp dụng phép toán tổng hợp `MPI_Op` (`MPI_SUM`, `MPI_MAX`, `MPI_MIN`...) và lưu kết quả tại tiến trình `root`.",
+      "note": "Ví dụ kinh điển trong Slideset 02: gom tổng `mysum` từ các tiến trình về process `0` để tính gần đúng số `π`."
+    },
+    {
+      "term": "Lợi ích Hệ tính toán phân bố",
+      "abbr": "Scalability · HA · Cost · Sharing",
+      "category": "Week 1: Client-Server & Laws",
+      "chapter": "Chương 1 · Slideset 01",
+      "sectionId": "fundamentals-laws",
+      "scope": "exam",
+      "definition": "4 lợi ích cốt lõi: **(1) Khả năng mở rộng (Scalability)** vượt giới hạn đơn máy, **(2) Độ tin cậy & chịu lỗi cao (Fault Tolerance / HA)**, **(3) Tối ưu chi phí** nhờ dùng phần cứng phổ thông, và **(4) Chia sẻ tài nguyên/dữ liệu linh hoạt**.",
+      "note": "Nhược điểm đi kèm: độ trễ mạng, phức tạp đồng bộ/quản trị và xác suất xuất hiện lỗi nút cao hơn máy đơn."
     }
   ]
 }

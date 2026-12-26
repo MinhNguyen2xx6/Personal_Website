@@ -319,6 +319,14 @@
     });
   }
 
+  function refreshAll() {
+    renderSidebar('hub');
+    renderHeroStats();
+    renderRoadmap();
+    renderArchInspector();
+    renderTopicsGrid();
+  }
+
   function init() {
     window.LearnTheme.init();
     renderSidebar('hub');
@@ -327,6 +335,11 @@
     renderArchitectureDiagram();
     renderArchInspector();
     renderTopicsGrid();
+
+    if (window.LearnAuth) {
+      window.LearnAuth.onAuthChange(() => refreshAll());
+      window.LearnAuth.init();
+    }
 
     // View tabs
     document.querySelectorAll('[data-view-tab]').forEach(btn => {
